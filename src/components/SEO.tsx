@@ -87,10 +87,16 @@ export const SEO = ({
 
   return (
     <Helmet prioritizeSeoTags>
-      <html lang="sv" />
+      <html lang={url === SITE_URL + "/en" ? "en" : "sv"} />
       <title>{fullTitle}</title>
       <meta name="description" content={safeDescription} />
       <link rel="canonical" href={url} />
+      <meta httpEquiv="content-language" content={url === SITE_URL + "/en" ? "en" : "sv"} />
+      {(url === SITE_URL + "/" || url === SITE_URL + "/en") && [
+        <link key="sv" rel="alternate" hrefLang="sv" href={SITE_URL + "/"} />,
+        <link key="en" rel="alternate" hrefLang="en" href={SITE_URL + "/en"} />,
+        <link key="default" rel="alternate" hrefLang="x-default" href={SITE_URL + "/"} />,
+      ]}
       <meta
         name="robots"
         content={
@@ -110,7 +116,7 @@ export const SEO = ({
       <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content={ogImageAlt} />
       <meta property="og:site_name" content={SITE_NAME} />
-      <meta property="og:locale" content="sv_SE" />
+      <meta property="og:locale" content={url === SITE_URL + "/en" ? "en_US" : "sv_SE"} />
 
       {ogType === "article" && article?.publishedTime && (
         <meta property="article:published_time" content={article.publishedTime} />
@@ -135,7 +141,7 @@ export const SEO = ({
 
       {jsonLdArray.map((schema, index) => (
         <script key={index} type="application/ld+json">
-          {JSON.stringify(schema)}
+          {JSON.stringify(schema).replace(/</g, "\\u003c")}
         </script>
       ))}
     </Helmet>
@@ -208,3 +214,11 @@ export function buildBreadcrumbSchema(items: { name: string; url: string }[]): R
     })),
   };
 }
+
+export interface Question { q: string; a: string }
+export const faqSchema = (questions: Question[]) => ({
+  "@context": "https://schema.org", "@type": "FAQPage",
+  mainEntity: questions.map(({ q, a }) => ({
+    "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a },
+  })),
+});

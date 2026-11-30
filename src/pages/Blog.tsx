@@ -6,7 +6,7 @@ import { articles } from "@/lib/articles";
 import { setSEOMeta, setJsonLd, setBreadcrumb, SITE_URL } from "@/lib/seoHelpers";
 
 const formatDate = (d: string) =>
-  new Date(d).toLocaleDateString("sv-SE", { year: "numeric", month: "short", day: "numeric" });
+  new Date(d).toLocaleDateString("sv-SE", { timeZone: "UTC", year: "numeric", month: "short", day: "numeric" });
 
 const Blog = () => {
   const [featured, ...rest] = articles;

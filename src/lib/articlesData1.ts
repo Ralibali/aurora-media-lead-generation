@@ -69,7 +69,7 @@ export const articles1to6: Article[] = [
       },
     ],
     relatedSlugs: [
-      "lovable-eller-bolt-eller-emergent",
+      "lovable-vs-bolt-vs-cursor-2026",
       "vad-kostar-saas-utveckling-2026",
       "bygga-saas-pa-2-veckor",
       "ai-kodning-sverige-2026",
@@ -294,7 +294,7 @@ export const articles1to6: Article[] = [
       "bygga-saas-med-ai-2026",
       "mvp-utveckling-for-startup",
       "vad-kostar-saas-utveckling-2026",
-      "lovable-eller-bolt-eller-emergent",
+      "lovable-vs-bolt-vs-cursor-2026",
     ],
   },
   {
@@ -366,7 +366,7 @@ export const articles1to6: Article[] = [
     ],
     relatedSlugs: [
       "bygga-saas-med-ai-2026",
-      "lovable-eller-bolt-eller-emergent",
+      "lovable-vs-bolt-vs-cursor-2026",
       "saas-utvecklare-linkoping",
       "traditionell-webbyra-vs-ai-byggare",
     ],

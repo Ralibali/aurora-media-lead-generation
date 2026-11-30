@@ -1,7 +1,9 @@
 import AnalyticsConsent from './components/AnalyticsConsent';
+import { redirectDestination } from "@/lib/routePolicy";
 import editorialArticles from "@/content/editorial/articles.json";
 import { ContactModalProvider } from "@/components/ContactModal";
 import { SEO } from "@/components/SEO";
+import { organizationSchema, websiteSchema } from "@/lib/seoHelpers";
 import { getPortfolioBySlug, isPortfolioDraft } from "@/data/portfolio";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -44,7 +46,7 @@ const WebbyraLinkoping = lazy(() => import("./pages/WebbyraLinkoping"));
 const DigitalMarknadsforingLinkoping = lazy(() => import("./pages/DigitalMarknadsforingLinkoping"));
 const SeoByraLinkoping = lazy(() => import("./pages/SeoByraLinkoping"));
 const AiAutomationLinkoping = lazy(() => import("./pages/AiAutomationLinkoping"));
-const AiKonsultLinkoping = lazy(() => import("./pages/AiKonsultLinkoping"));
+const FortnoxIntegration = lazy(() => import("./pages/FortnoxIntegration"));
 const GoogleAdsLinkoping = lazy(() => import("./pages/GoogleAdsLinkoping"));
 const ApputvecklingLinkoping = lazy(() => import("./pages/ApputvecklingLinkoping"));
 // Admin routes are all lazy-loaded so a failing chunk or a module-init throw
@@ -170,17 +172,17 @@ type SEOConfig = {
   noindex?: boolean;
 };
 
-const seoMap: Record<string, SEOConfig> = {
+export const seoMap: Record<string, SEOConfig> = {
   "/": {
-    title: "AI-system och automation för företag | Aurora Media",
+    title: "Aurora Media AB – AI-byrå i Linköping för SaaS och system",
     description:
-      "Mindre manuellt arbete. Mer tid för affären. Aurora Media i Linköping bygger AI-lösningar, integrationer och interna system. Börja med ett kostnadsfritt samtal.",
+      "Aurora Media AB bygger SaaS, interna system och Fortnox-integrationer för företag. Träffa vår AI-byrå i Linköping och få pris på ert första arbetsflöde.",
     canonical: "https://auroramedia.se/",
   },
   "/index": {
-    title: "AI-system och automation för företag | Aurora Media",
+    title: "Aurora Media AB – AI-byrå i Linköping för SaaS och system",
     description:
-      "Mindre manuellt arbete. Mer tid för affären. Aurora Media i Linköping bygger AI-lösningar, integrationer och interna system. Börja med ett kostnadsfritt samtal.",
+      "Aurora Media AB bygger SaaS, interna system och Fortnox-integrationer för företag. Träffa vår AI-byrå i Linköping och få pris på ert första arbetsflöde.",
     canonical: "https://auroramedia.se/",
   },
   "/aurora-plan": {
@@ -255,10 +257,10 @@ const seoMap: Record<string, SEOConfig> = {
     description: "AI-automation i Linköping: mejl, dokument, offerthantering, Fortnox- och Visma-integrationer. Bygg bort manuellt Excel-arbete med lokal partner.",
     canonical: "https://auroramedia.se/ai-automation-linkoping",
   },
-  "/ai-konsult-linkoping": {
-    title: "AI-konsult i Linköping – strategi, implementation & utbildning",
-    description: "AI-konsult i Linköping. Vi hjälper er välja rätt AI-verktyg, bygga interna assistenter och utbilda teamet. Fast pris, GDPR, EU-datalagring.",
-    canonical: "https://auroramedia.se/ai-konsult-linkoping",
+  "/fortnox-integration": {
+    title: "Fortnox-integration för SaaS och interna system | Aurora Media",
+    description: "Koppla order, fakturor och ekonomiska underlag mellan Fortnox, e-handel och interna system. Se när API eller SIE passar och hur vi prissätter arbetet.",
+    canonical: "https://auroramedia.se/fortnox-integration",
   },
   "/google-ads-linkoping": {
     title: "Google Ads-byrå i Linköping – kampanjer som konverterar",
@@ -275,6 +277,16 @@ const seoMap: Record<string, SEOConfig> = {
     description:
       "Aurora Media builds SaaS, AI solutions and custom software for ambitious businesses.",
     canonical: "https://auroramedia.se/en",
+  },
+  "/produkter": {
+    title: "Produkter och plattformar | Aurora Media AB",
+    description: "Utforska Aurora Medias gemensamma plattform, branschsystem och egna digitala produkter – från Aurora Care till Aurora Transport och StayBoost.",
+    canonical: "https://auroramedia.se/produkter",
+  },
+  "/process": {
+    title: "Så jobbar vi — process från samtal till lansering | Aurora Media",
+    description: "Från första samtal till offert, utveckling, test och kodöverlämning. Läs hur vi avgränsar ett bygge och hur ni följer arbetet.",
+    canonical: "https://auroramedia.se/process",
   },
   "/arbete": {
     title: "Arbete & projekt | Aurora Media AB",
@@ -574,6 +586,12 @@ function getDynamicSeo(pathname: string): SEOConfig {
   };
 }
 
+function CanonicalRoute({ children }: { children: React.ReactNode }) {
+  const { pathname, search, hash } = useLocation();
+  const destination = redirectDestination(pathname);
+  return destination ? <Navigate replace to={{ pathname: destination, search, hash }} /> : <>{children}</>;
+}
+
 function RouteSEO() {
   const { pathname } = useLocation();
   const is404 =
@@ -604,6 +622,7 @@ function RouteSEO() {
       canonical={seo.canonical}
       ogImage={seo.ogImage}
       noindex={seo.noindex}
+      jsonLd={[organizationSchema, websiteSchema]}
     />
   );
 }
@@ -616,18 +635,17 @@ function PreviewOnlyV5() {
   return isPreview ? <IndexV5 /> : <Navigate to="/" replace />;
 }
 
-const App = () => (
+export const RoutedApp = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      <BrowserRouter>
         <AnalyticsConsent />
         <RouteSEO />
         <ContactModalProvider>
           <div className="min-h-screen">
             <Suspense fallback={<PageFallback />}>
-            <Routes>
+            <CanonicalRoute><Routes>
 <Route path="/portal" element={<AuroraPortal />} />
 <Route path="/portal/care/*" element={<AuroraCareModule />} />
 <Route path="/portal/sight/*" element={<AuroraSightModule />} />
@@ -636,7 +654,6 @@ const App = () => (
 <Route path="/portal/papers/*" element={<AuroraPapersModule />} />
 
               <Route path="/" element={<Index />} />
-              <Route path="/index" element={<Navigate to="/" replace />} />
               <Route path="/v5" element={<PreviewOnlyV5 />} />
               <Route path="/ai-karta" element={<AiKarta />} />
               <Route path="/ai-karta/start" element={<AiKartaStart />} />
@@ -680,12 +697,8 @@ const App = () => (
               <Route path="/merchant-rescue" element={<AuroraMerchantRescue />} />
               <Route path="/app-release" element={<AuroraAppLaunch />} />
               <Route path="/webbyra-linkoping" element={<WebbyraLinkoping />} />
-              <Route path="/webbbyra-linkoping" element={<Navigate to="/webbyra-linkoping" replace />} />
               <Route path="/blogg" element={<Blog />} />
-              <Route path="/blog" element={<Navigate to="/blogg" replace />} />
-              <Route path="/artiklar" element={<Navigate to="/blogg" replace />} />
               <Route path="/blogg/:slug" element={<BlogPost />} />
-              <Route path="/artiklar/:slug" element={<BlogPost />} />
               <Route path="/metodik" element={<Metodik />} />
               <Route path="/redaktionell-policy" element={<RedaktionellPolicy />} />
               <Route path="/integritetspolicy" element={<Integritetspolicy />} />
@@ -719,7 +732,7 @@ const App = () => (
               <Route path="/digital-marknadsforing-linkoping" element={<DigitalMarknadsforingLinkoping />} />
               <Route path="/seo-byra-linkoping" element={<SeoByraLinkoping />} />
               <Route path="/ai-automation-linkoping" element={<AiAutomationLinkoping />} />
-              <Route path="/ai-konsult-linkoping" element={<AiKonsultLinkoping />} />
+              <Route path="/fortnox-integration" element={<FortnoxIntegration />} />
               <Route path="/google-ads-linkoping" element={<GoogleAdsLinkoping />} />
               <Route path="/apputveckling-linkoping" element={<ApputvecklingLinkoping />} />
               <Route path="/verktyg" element={<Suspense fallback={<VerktygFallback />}><VerktygIndex /></Suspense>} />
@@ -731,13 +744,14 @@ const App = () => (
               <Route path="/verktyg/prompt-generator" element={<Suspense fallback={<VerktygFallback />}><PromptGenerator /></Suspense>} />
               <Route path="/:cityPage" element={<CityPage />} />
               <Route path="*" element={<NotFound />} />
-            </Routes>
+            </Routes></CanonicalRoute>
             </Suspense>
           </div>
         </ContactModalProvider>
-      </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
 );
 
-export default App;
+export default function App() {
+  return <BrowserRouter><RoutedApp /></BrowserRouter>;
+}

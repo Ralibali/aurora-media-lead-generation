@@ -1,31 +1,206 @@
 {
-  "redirects": [
-    { "source": "/om-oss-2", "destination": "/om", "permanent": true },
-    { "source": "/om-oss-2/", "destination": "/om", "permanent": true },
-    { "source": "/post-3", "destination": "/blogg", "permanent": true },
-    { "source": "/post-3/", "destination": "/blogg", "permanent": true },
-    { "source": "/post-5", "destination": "/blogg", "permanent": true },
-    { "source": "/post-5/", "destination": "/blogg", "permanent": true },
-    { "source": "/blog", "destination": "/blogg", "permanent": true },
-    { "source": "/blog/", "destination": "/blogg", "permanent": true },
-    { "source": "/artiklar", "destination": "/blogg", "permanent": true },
-    { "source": "/artiklar/", "destination": "/blogg", "permanent": true },
-    { "source": "/artiklar/:slug", "destination": "/blogg/:slug", "permanent": true },
-    { "source": "/webbbyra-linkoping", "destination": "/webbyra-linkoping", "permanent": true },
-    { "source": "/webbbyra-linkoping/", "destination": "/webbyra-linkoping", "permanent": true }
-  ],
-  "headers": [
+  "routes": [
     {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-        { "key": "X-Frame-Options", "value": "DENY" }
-      ]
+      "src": "/(.*)",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "X-Frame-Options": "DENY"
+      },
+      "continue": true
+    },
+    {
+      "src": "^/index/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/"
+      }
+    },
+    {
+      "src": "^/sitewatch/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/aurora-watch"
+      }
+    },
+    {
+      "src": "^/aurora-care/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/care"
+      }
+    },
+    {
+      "src": "^/aurora-sight/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/ai-synlighet"
+      }
+    },
+    {
+      "src": "^/aurora-local/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/lokal-synlighet"
+      }
+    },
+    {
+      "src": "^/aurora-voice/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/ai-receptionist"
+      }
+    },
+    {
+      "src": "^/contact-2/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/kontakt"
+      }
+    },
+    {
+      "src": "^/om-oss-2/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/om"
+      }
+    },
+    {
+      "src": "^/post-3/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg"
+      }
+    },
+    {
+      "src": "^/post-5/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg"
+      }
+    },
+    {
+      "src": "^/blog/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg"
+      }
+    },
+    {
+      "src": "^/artiklar/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg"
+      }
+    },
+    {
+      "src": "^/webbbyra-linkoping/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/webbyra-linkoping"
+      }
+    },
+    {
+      "src": "^/ai-konsult-linkoping/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/ai-byra-linkoping"
+      }
+    },
+    {
+      "src": "^/blogg/fortnox-integration-saas/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/fortnox-integration"
+      }
+    },
+    {
+      "src": "^/artiklar/fortnox-integration-saas/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/fortnox-integration"
+      }
+    },
+    {
+      "src": "^/blogg/lovable-eller-bolt-eller-emergent/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg/lovable-vs-bolt-vs-cursor-2026"
+      }
+    },
+    {
+      "src": "^/artiklar/lovable-eller-bolt-eller-emergent/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg/lovable-vs-bolt-vs-cursor-2026"
+      }
+    },
+    {
+      "src": "^/blogg/ai-for-foretag-linkoping-2026/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg/ai-for-foretag-linkoping"
+      }
+    },
+    {
+      "src": "^/artiklar/ai-for-foretag-linkoping-2026/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg/ai-for-foretag-linkoping"
+      }
+    },
+    {
+      "src": "^/artiklar/([^/]+)/?$",
+      "status": 301,
+      "headers": {
+        "Location": "/blogg/$1"
+      }
+    },
+    {
+      "src": "^(/blocks-01|/blocks-03|/cases|/checka-in|/destination|/elements/hotspot|/elements/logo|/elements/pages/our-stores|/elements/pages/size-chart)/?$",
+      "status": 410,
+      "dest": "/410.html",
+      "headers": {
+        "X-Robots-Tag": "noindex"
+      }
+    },
+    {
+      "src": "^/(.+)/$",
+      "status": 301,
+      "headers": {
+        "Location": "/$1"
+      }
+    },
+    {
+      "src": "^/(admin|portal)(/.*)?$",
+      "dest": "/app-shell.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow"
+      }
+    },
+    {
+      "src": "^(/ai-karta/start|/ai-karta/resultat|/aurora-plan|/v5)$",
+      "dest": "/app-shell.html",
+      "headers": {
+        "X-Robots-Tag": "noindex, nofollow"
+      }
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/([a-z0-9/-]+)$",
+      "dest": "/$1/index.html",
+      "check": true
+    },
+    {
+      "src": "/(.*)",
+      "status": 404,
+      "dest": "/404.html",
+      "headers": {
+        "X-Robots-Tag": "noindex"
+      }
     }
-  ],
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

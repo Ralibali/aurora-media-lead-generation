@@ -1,16 +1,8 @@
-import { useEffect } from "react";
+import { SEO, buildBreadcrumbSchema, faqSchema, SITE_URL } from "@/components/SEO";
 import { ArrowRight, Check, MapPin, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
-import {
-  setSEOMeta,
-  setBreadcrumb,
-  setJsonLd,
-  removeJsonLd,
-  organizationSchema,
-  SITE_URL,
-} from "@/lib/seoHelpers";
 
 const PROBLEMS = [
   {
@@ -66,13 +58,13 @@ const CASES = [
   {
     name: "Bergs Slussar Glamping",
     meta: "Eget verksamhetsprojekt · Linköping",
-    desc: "Digital bokning, gästkommunikation och försäljning av tillval för en lokal besöksverksamhet vid Göta kanal.",
+    desc: "På vår glamping vid Göta kanal hade 138 digitala incheckningar registrerats för 156 bokningar vid avstämningen den 3 september 2026.",
     href: "/arbete/bergs-slussar-stayboost",
   },
   {
     name: "Aurora Transport",
     meta: "Egen produkt · Transport",
-    desc: "Dispatch- och fakturasystem med schemaläggning, körorder och ekonomiflöden samlade i en plattform.",
+    desc: "Vi lanserade den första versionen på under två veckor. Transportledaren kan följa körordern från planering till fakturaunderlag.",
     href: "/arbete/aurora-transport",
   },
   {
@@ -145,77 +137,17 @@ const AiByraLinkoping = () => {
   const { open } = useContactModal();
   const pageUrl = `${SITE_URL}/ai-byra-linkoping`;
 
-  useEffect(() => {
-    setSEOMeta({
-      title: "AI-byrå i Linköping | Fast pris från 4 900 kr – Aurora Media",
-      description:
-        "AI-byrå i Linköping som hjälper företag automatisera administration, ersätta Excel och bygga AI-drivna interna system. Fast pris, lokal kontakt, första versionen på veckor.",
-      canonical: "/ai-byra-linkoping",
-      keywords:
-        "AI-byrå Linköping, AI-konsult Linköping, AI-företag Linköping, AI-automation Linköping, AI-lösningar företag Linköping, interna system Linköping, AI byrå i Linköping",
-    });
 
-    setBreadcrumb([
-      { name: "Hem", url: "/" },
-      { name: "AI-konsult och AI-byrå i Linköping", url: "/ai-byra-linkoping" },
-    ]);
-
-    setJsonLd("ai-byra-linkoping-org", organizationSchema);
-    setJsonLd("ai-byra-linkoping-service", {
-      "@context": "https://schema.org",
-      "@type": "ProfessionalService",
-      "@id": `${pageUrl}#service`,
-      name: "Aurora Media – AI-konsult och AI-byrå i Linköping",
-      description:
-        "AI-konsult i Linköping som hjälper företag med AI-automation, interna system, integrationer, appar och SaaS.",
-      url: pageUrl,
-      image: `${SITE_URL}/og-image-sv.jpg`,
-      email: "info@auroramedia.se",
-      priceRange: "4900-89000+ SEK",
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Linköping",
-        addressRegion: "Östergötlands län",
-        addressCountry: "SE",
-      },
-      areaServed: [
-        { "@type": "City", name: "Linköping" },
-        { "@type": "AdministrativeArea", name: "Östergötland" },
-      ],
-      serviceType: [
-        "AI-konsulting",
-        "AI-automation",
-        "Systemutveckling",
-        "SaaS-utveckling",
-        "API-integrationer",
-      ],
-      makesOffer: [
-        { "@type": "Offer", name: "Prototyp", price: "4900", priceCurrency: "SEK" },
-        { "@type": "Offer", name: "MVP", price: "11900", priceCurrency: "SEK" },
-        { "@type": "Offer", name: "Skalbar lösning", price: "24900", priceCurrency: "SEK" },
-      ],
-    });
-
-    setJsonLd("ai-byra-linkoping-faq", {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQS.map((item) => ({
-        "@type": "Question",
-        name: item.q,
-        acceptedAnswer: { "@type": "Answer", text: item.a },
-      })),
-    });
-
-    return () => {
-      removeJsonLd("ai-byra-linkoping-org");
-      removeJsonLd("ai-byra-linkoping-service");
-      removeJsonLd("ai-byra-linkoping-faq");
-      removeJsonLd("breadcrumb-jsonld");
-    };
-  }, [pageUrl]);
 
   return (
     <NordicLayout>
+      <SEO title="AI-byrå i Linköping för SaaS och automation | Aurora Media AB"
+        description="Bygg SaaS, interna system och integrationer med Aurora Media i Linköping. Se lokala projekt, priser och hur ni kan börja med ett enda arbetsflöde."
+        canonical={pageUrl} jsonLd={[
+          faqSchema(FAQS),
+          buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: "AI-byrå i Linköping", url: pageUrl }]),
+          { "@context": "https://schema.org", "@type": "Service", name: "AI-utveckling och systemintegration", url: pageUrl, provider: { "@id": SITE_URL + "/#organization" }, areaServed: "Linköping och Östergötland" },
+        ]} />
       <section className="page-hero">
         <div className="wrap">
           <div
@@ -235,14 +167,12 @@ const AiByraLinkoping = () => {
                   className="hero-line"
                   style={{ marginTop: 18, fontSize: "clamp(2.3rem,5.6vw,4.8rem)", maxWidth: "17ch" }}
                 >
-                  AI-byrå i Linköping för <span className="it">verkliga arbetsflöden.</span>
+                  AI-byrå i <span className="it">Linköping</span>
                 </h1>
               </Reveal>
               <Reveal delay={0.2}>
                 <p className="lead" style={{ marginTop: 24, maxWidth: "62ch" }}>
-                  Aurora Media är en AI-byrå i Linköping som hjälper företag att automatisera administration,
-                  ersätta kalkylblad och bygga interna system som passar verksamheten. Lokal kontakt, fast pris
-                  och en första version som går att testa inom några veckor.
+                  Aurora Media är en AI-byrå i Linköping som bygger SaaS, interna system och integrationer på veckor. Vi börjar med ett arbetsmoment som ni vill förenkla och tar fram en första version som ni kan prova i er verksamhet.
                 </p>
               </Reveal>
               <Reveal delay={0.3}>
@@ -415,7 +345,7 @@ const AiByraLinkoping = () => {
               { name: "Prototyp", price: "från 4 900 kr", desc: "Klickbar version på 3–5 dagar. Testa idén skarpt innan ni satsar större.", href: "/priser" },
               { name: "MVP", price: "från 11 900 kr", desc: "Lanseringsklar lösning på cirka två veckor. Inloggning, betalning och admin.", href: "/priser" },
               { name: "Skalbar lösning", price: "från 24 900 kr", desc: "Full produkt eller internt system med integrationer, roller och drift.", href: "/priser" },
-              { name: "Konsultuppdrag", price: "895 kr/timme", desc: "AI-rådgivning, utveckling i era team eller AI-CTO on demand – timpris 895 kr eller från 12 000 kr/mån.", href: "/ai-konsult-linkoping" },
+              { name: "Konsultuppdrag", price: "895 kr/timme", desc: "AI-rådgivning, utveckling i era team eller AI-CTO on demand – timpris 895 kr eller från 12 000 kr/mån.", href: "/ai-konsult-sverige" },
             ].map((p, index) => (
               <Reveal key={p.name} delay={index * 0.05}>
                 <Link to={p.href} className="work-card" style={{ height: "100%", display: "block" }}>
@@ -496,7 +426,7 @@ const AiByraLinkoping = () => {
             <Reveal><div className="meta-label">Erfarenhet från drift</div></Reveal>
             <Reveal delay={0.1}>
               <div>
-                <h2 className="h2">Vi bygger också våra <span className="it">egna verksamheter och produkter.</span></h2>
+                <h2 className="h2">Exempel från <span className="it">Linköping och Östergötland</span></h2>
                 <p className="lead" style={{ marginTop: 22, maxWidth: "64ch" }}>
                   Exemplen nedan är öppet märkta som egna projekt. Det innebär att vi själva hanterar användare,
                   betalningar, drift, fel och förbättringar efter lansering.
@@ -585,6 +515,7 @@ const AiByraLinkoping = () => {
           </div>
           <nav style={{ display: "flex", flexWrap: "wrap", gap: 8 }} aria-label="Relaterade sidor">
             {[
+              { to: "/fortnox-integration", label: "Fortnox-integration" },
               { to: "/ai-karta", label: "Kostnadsfri AI-kartläggning" },
               { to: "/ai-automation-foretag", label: "AI-automation för företag" },
               { to: "/ai-automation-linkoping", label: "AI-automation Linköping" },

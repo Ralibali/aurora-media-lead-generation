@@ -1,4 +1,5 @@
 import editorialArticles from '../content/editorial/articles.json';
+import { redirectDestination } from "./routePolicy";
 import type { Article } from "./articleTypes";
 import { articles1to6 } from "./articlesData1";
 import { articles7to12 } from "./articlesData2";
@@ -19,7 +20,7 @@ export const articles: Article[] = [
   ...articles13to18,
   ...articles1to6,
   ...articles7to12,
-];
+].filter(article => !redirectDestination("/blogg/" + article.slug));
 
 export const getArticle = (slug: string): Article | undefined =>
   articles.find((a) => a.slug === slug);

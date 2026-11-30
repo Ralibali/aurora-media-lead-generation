@@ -556,7 +556,7 @@ const AiKartaStart = () => {
 
   return (
     <AiKartaShell>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <section className="aikw-shell">
         <div className="aikw-wrap">
           <div className="aikw-layout">

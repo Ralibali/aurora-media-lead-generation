@@ -49,7 +49,7 @@ const RedaktionellPolicy = () => {
               <Reveal delay={0.15}>
                 <p style={{ marginTop: 20, fontSize: 18, lineHeight: 1.65, color: "#3E444B", maxWidth: "56ch" }}>
                   Hur vi arbetar med innehåll, AI, fakta och rättelser. Senast uppdaterad{" "}
-                  {new Date().toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })}.
+                  <time dateTime="2026-09-09">9 september 2026</time>.
                 </p>
               </Reveal>
 
@@ -70,7 +70,7 @@ const RedaktionellPolicy = () => {
                   {[
                     { to: "/om", label: "Om Aurora" },
                     { to: "/integritetspolicy", label: "Integritetspolicy" },
-                    { to: "/blog", label: "Alla artiklar" },
+                    { to: "/blogg", label: "Alla artiklar" },
                   ].map((r) => (
                     <Link
                       key={r.to}

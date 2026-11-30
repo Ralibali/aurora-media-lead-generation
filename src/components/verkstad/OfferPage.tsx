@@ -1,9 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { Reveal, VkNav, VkFooter } from "@/components/verkstad/VerkstadLayout";
 import { useContactModal } from "@/components/ContactModal";
-import { setSEOMeta, setBreadcrumb, setJsonLd, removeJsonLd, SITE_URL } from "@/lib/seoHelpers";
+import { SEO, buildBreadcrumbSchema, faqSchema, SITE_URL } from "@/components/SEO";
+import { offerExamples } from "@/data/offerExamples";
+import { getPortfolioBySlug } from "@/data/portfolio";
 import { trackEvent } from "@/lib/analytics";
 import AuroraPlattformen from "@/components/verkstad/AuroraPlattformen";
 import "@/styles/verkstad.css";
@@ -54,7 +56,7 @@ export type OfferPageProps = {
 
 const OfferPage = (props: OfferPageProps) => {
   const { open } = useContactModal();
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const example = offerExamples[props.slug];
   const url = `${SITE_URL}/${props.slug}`;
 
   const book = (placement: string, tier?: string) => {
@@ -62,61 +64,24 @@ const OfferPage = (props: OfferPageProps) => {
     open({ paket: props.paketValue, internalNote: `Sida: /${props.slug}${tier ? ` · Paket: ${tier}` : ""}`, ...(props.contactMessage ? { message: `${props.contactMessage}${tier ? `\nÖnskat paket: ${tier}` : ""}` } : {}) });
   };
 
-  useEffect(() => {
-    setSEOMeta({
-      title: props.seoTitle,
-      description: props.seoDescription,
-      canonical: `/${props.slug}`,
-    });
-    setBreadcrumb([
-      { name: "Hem", url: "/" },
-      { name: "Tjänster", url: "/tjanster" },
-      { name: props.eyebrow, url: `/${props.slug}` },
-    ]);
-    setJsonLd("offer-service-jsonld", {
-      "@context": "https://schema.org",
-      "@type": "Service",
-      name: props.eyebrow,
-      serviceType: props.serviceType,
-      description: props.seoDescription,
-      url,
-      provider: {
-        "@type": "Organization",
-        name: "Aurora Media AB",
-        url: SITE_URL,
-        email: "info@auroramedia.se",
-        address: { "@type": "PostalAddress", addressLocality: "Linköping", addressCountry: "SE" },
-      },
-      areaServed: { "@type": "Country", name: "Sverige" },
-      offers: props.tiers.map((t) => ({
-        "@type": "Offer",
-        name: t.name,
-        description: t.desc,
-        priceCurrency: "SEK",
-        priceSpecification: { "@type": "PriceSpecification", price: t.price, priceCurrency: "SEK" },
-      })),
-    });
-    if (props.faqs.length) {
-      setJsonLd("offer-faq-jsonld", {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: props.faqs.map((f) => ({
-          "@type": "Question",
-          name: f.q,
-          acceptedAnswer: { "@type": "Answer", text: f.a },
-        })),
-      });
-    }
-    return () => {
-      removeJsonLd("breadcrumb-jsonld");
-      removeJsonLd("offer-service-jsonld");
-      removeJsonLd("offer-faq-jsonld");
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [props.slug]);
+  const service = {
+    "@context": "https://schema.org", "@type": "Service", name: props.eyebrow,
+    serviceType: props.serviceType, description: props.seoDescription, url,
+    provider: { "@id": SITE_URL + "/#organization" },
+    areaServed: { "@type": "Country", name: "Sverige" },
+    offers: props.tiers.map(tier => ({
+      "@type": "Offer", name: tier.name, description: tier.desc,
+      priceSpecification: { "@type": "PriceSpecification", description: tier.price, priceCurrency: "SEK" },
+    })),
+  };
 
   return (
     <div className="verkstad">
+      <SEO title={props.seoTitle} description={props.seoDescription} canonical={url} jsonLd={[
+        service,
+        buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: "Tjänster", url: "/tjanster" }, { name: props.eyebrow, url }]),
+        ...(props.faqs.length ? [faqSchema(props.faqs)] : []),
+      ]} />
       <VkNav />
       <main id="main">
         {/* Hero */}
@@ -124,11 +89,9 @@ const OfferPage = (props: OfferPageProps) => {
           <div className="vk-wrap">
             <Reveal><p className="vk-mono">{props.eyebrow} · del av Aurora Media</p></Reveal>
             <Reveal delay={0.1}>
-              <h1 style={{ marginTop: 18, maxWidth: "20ch" }}>
-                {props.title} <span style={italic}>{props.titleEm}</span>
-              </h1>
+              <h1 style={{ marginTop: 18, maxWidth: "20ch" }}>{props.serviceType}</h1>
             </Reveal>
-            <Reveal delay={0.2}><p className="vk-hero-sub">{props.intro}</p></Reveal>
+            <Reveal delay={0.2}><p className="vk-hero-sub">{props.title} {props.titleEm} {props.intro}</p></Reveal>
             <Reveal delay={0.3}>
               <div className="vk-hero-cta">
                 <button onClick={() => book("hero")} className="vk-btn vk-btn-primary">
@@ -322,23 +285,29 @@ const OfferPage = (props: OfferPageProps) => {
                 </Reveal>
                 <div className="vk-faq">
                   {props.faqs.map((f, i) => (
-                    <div className="vk-faq-item" key={f.q}>
-                      <button
-                        className="vk-faq-q"
-                        aria-expanded={openFaq === i}
-                        onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                      >
+                    <details className="vk-faq-item" key={f.q} open={i === 0}>
+                      <summary className="vk-faq-q">
                         <span>{f.q}</span>
-                        {openFaq === i ? <Minus size={18} className="vk-faq-icon" /> : <Plus size={18} className="vk-faq-icon" />}
-                      </button>
-                      {openFaq === i && <div className="vk-faq-a">{f.a}</div>}
-                    </div>
+                        <Plus size={18} className="vk-faq-icon" aria-hidden="true" />
+                      </summary>
+                      <div className="vk-faq-a">{f.a}</div>
+                    </details>
                   ))}
                 </div>
               </div>
             </section>
           </>
         )}
+
+        {example && <section className="vk-section"><div className="vk-wrap service-prose">
+          <h2>{example.heading}</h2>
+          {example.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+          <h3>Exempel ur vår portfölj</h3>
+          <ul>{example.projects.map(slug => {
+            const project = getPortfolioBySlug(slug);
+            return project?.evidence && <li key={slug}><Link to={`/arbete/${slug}`}>{project.name}</Link> · Per {project.evidence.month}. {project.evidence.fact}</li>;
+          })}</ul>
+        </div></section>}
 
         {/* Relaterat */}
         {props.related.length > 0 && (

@@ -122,3 +122,8 @@
   .fc-menu, .fc-prop-robot { animation: none; }
   .fc-header, .fc-mark, .fc-index, .fc-btn { transition: none; }
 }
+
+.fc-service-nav { display: flex; gap: 1rem; font: 600 .94rem var(--fc-sans); }
+.fc-service-nav a { color: inherit; }
+.fc-footer address.fc-org { font-style: normal; line-height: 1.6; opacity: .8; }
+@media (max-width: 900px) { .fc-service-nav { display: none; } }

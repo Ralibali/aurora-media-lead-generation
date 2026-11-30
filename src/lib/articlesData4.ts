@@ -6,15 +6,46 @@ export const articles19to24: Article[] = [
     keyword: "Lovable vs Bolt vs Cursor 2026, AI-kodare, Lovable, Bolt, Cursor, SaaS med AI, AI-kodning",
     category: "AI-kodning",
     title: "Lovable vs Bolt vs Cursor 2026: vilken AI-kodare ska du faktiskt välja?",
-    metaTitle: "Lovable vs Bolt vs Cursor 2026 – jämförelse & prompts | Aurora Media",
+    metaTitle: "Lovable, Bolt eller Cursor? Jämförelse av databas och kod | Aurora Media",
     metaDesc:
-      "Lovable, Bolt eller Cursor 2026? En praktisk jämförelse med exakta prompts, workflows, priser, styrkor och svagheter från verkliga SaaS-projekt.",
+      "Vilket verktyg passar din app? Jämför Lovable, Bolt, Cursor och Emergent för databas, backend, prototyp och vidareutveckling i ett befintligt projekt.",
     publishedDate: "2026-05-03",
-    updatedDate: "2026-05-03",
+    updatedDate: "2026-11-30",
     readMinutes: 16,
+    sourceLinks: [
+      { name: "Lovable och Supabase", url: "https://lovable.dev/en/supabase-integration" },
+      { name: "Bolt Database", url: "https://support.bolt.new/bolt-cloud/database" },
+      { name: "Cursor", url: "https://cursor.com/docs" },
+      { name: "Emergent", url: "https://emergent.sh/" },
+    ],
     intro:
-      "Lovable bygger din SaaS från noll till lansering. Bolt är bäst för snabba prototyper där du vill kunna gå djupt i koden. Cursor är inte ett alternativ till de andra två — det är vad du flyttar till när din SaaS växer förbi vad en webbläsare orkar. De flesta builders som faktiskt levererar produkter kombinerar minst två av dem. Den här guiden visar exakt när, hur och med vilka prompts.",
+      "Välj utifrån vad ni har i dag. Lovable och Bolt kan ge en ny app en databas i webbläsaren. Cursor passar när ni vill arbeta direkt i ett eget kodprojekt. Här kan ni jämföra alternativen, även Emergent, och prova samma uppgift innan ni bestämmer er.",
     sections: [
+      {
+        heading: "Vilken hanterar databas- och backendkonfiguration bättre, Lovable eller Cursor?",
+        content: "För en ny app med Supabase är Lovable den rakare vägen till en första databas och inloggning. Cursor passar bättre när ni redan har ett kodprojekt och vill bestämma hur tabeller, migreringar, tester och drift ska fungera. Prova med två testkonton och kontrollera att en ändring för det ena kontot aldrig ändrar det andras uppgifter.",
+      },
+      {
+        heading: "Vad skiljer Lovable, Bolt, Cursor och Emergent?",
+        content: "Lovable, Bolt och Emergent låter er bygga från en beskrivning i webbläsaren. Cursor arbetar med filer och verktyg i en kodbas. Tabellen visar vilken del av arbetet vi skulle prova först i varje verktyg.",
+        table: {
+          headers: ["Verktyg", "Första uppgift att prova", "Databas och överlämning"],
+          rows: [
+            ["Lovable", "Bygg ett formulär med inloggning", "Supabase eller Lovable Cloud. Kontrollera vem som äger projektet och kan exportera data."],
+            ["Bolt", "Bygg en liten webbapp och redigera koden", "Prova Bolts databas och kontrollera hur ändringar följer med när projektet flyttas."],
+            ["Cursor", "Ändra en funktion i ert befintliga repo", "Arbeta med er valda databas, versionshanterade migreringar och befintliga tester."],
+            ["Emergent", "Prova ett komplett flöde från textbeskrivning", "Kontrollera hur ni kommer åt källkod, lagrade uppgifter och drift efter leverans."],
+          ],
+        },
+      },
+      {
+        heading: "Vilket verktyg passar en första prototyp utan utvecklare?",
+        content: "Börja med Lovable, Bolt eller Emergent och ge dem samma lilla uppgift. Låt en användare lägga in en bokning, öppna den igen och rätta datumet. Då kan ni bedöma vad som sparas, hur tydliga felmeddelandena är och om ni själva kan göra nästa ändring.",
+      },
+      {
+        heading: "När är det dags att gå vidare i Cursor?",
+        content: "Gå vidare i Cursor när ni behöver ändra flera delar av en befintlig kodbas och själva vill granska skillnaderna och köra testerna. Spara projektet i ett Git-repo, dokumentera hur det startas och prova att arbeta från en ren kopia. Gör det medan den första versionen fortfarande är liten.",
+      },
       {
         heading: "Det första alla missförstår: de konkurrerar inte",
         content:
@@ -156,7 +187,7 @@ Mock-data: använd hårdkodade arrayer i src/data/. Inga API-anrop.`,
           "Först bygger jag basen i Lovable med prompten ovan, ofta 5–10 credits. Sedan synkar jag till GitHub direkt. Därefter bygger jag ut kärnfunktionerna i Lovable, en feature i taget. Innan varje större feature använder jag Plan Mode: skriv en plan, vänta på godkännande. När jag har användare som kraschar saker går jag över till Cursor. I praktiken bygger jag ofta 80 procent av en MVP i Lovable och flyttar till Cursor när jag behöver skriva komplexa Edge Functions, Stripe webhook-hantering med signaturverifiering, refactora flera filer samtidigt, skriva tester, felsöka över frontend/backend/databas eller bygga något performance-kritiskt. Lovable och Cursor är inte konkurrenter. De är två steg i samma arbetsflöde.",
       },
       {
-        heading: "Kostnaden för en riktig SaaS, jämförd",
+        heading: "Vad kostade verktygen i vårt räkneexempel i maj 2026?",
         content:
           "Säg att du bygger en MVP: multi-tenant SaaS med inloggning, prenumeration, dashboard och två kärnfunktioner. Här är ungefär vad verktygsavgifterna kan kosta över tre månader. Poängen är inte att varje dollar är exakt för alltid, utan att verktygskostnaden är dramatiskt lägre än lönen för ett team på sex personer.",
         table: {
@@ -191,9 +222,9 @@ Mock-data: använd hårdkodade arrayer i src/data/. Inga API-anrop.`,
           "Om du har en idé du suttit på länge: sätt upp ett Lovable-konto, använd Free-planen för att utvärdera, skriv prompten ovan med din egen användarpersona och datamodell och bygg så långt dina daily credits räcker. Det är ofta minst en klickbar prototyp. Om du fastnar — eller om du vill ha det rätt från dag ett — boka 30 minuter med mig. Jag tar fast pris från 4 900 kr för en prototyp som faktiskt fungerar. Skillnaden är att jag har gjort många produkter med de här verktygen och därför undviker fällorna du hittar första gången.",
       },
       {
-        heading: "Källor och uppdateringar",
+        heading: "Underlag för jämförelsen",
         content:
-          "Priser och credit-strukturer förändras ofta hos alla tre verktygen. Verifiera alltid mot officiella prissidor innan du beställer. Källor: Lovable pricing och docs, Cursor pricing och Models & Pricing, Bolt pricing breakdown 2026, Cursor IDE Complete Guide 2026 samt NoCode MBA:s jämförelser av Bolt och Lovable. Den här artikeln ska uppdateras kvartalsvis eftersom funktioner och priser ändras snabbt.",
+          "Funktionsjämförelsen uppdaterades i november 2026. Prisexemplen i avsnitten om våra tidigare arbetsflöden avser maj 2026. Aktuella planvillkor finns hos varje leverantör.",
       },
     ],
     faq: [

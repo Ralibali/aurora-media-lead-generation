@@ -10,6 +10,8 @@ const PUBLIC_DIR = resolve(ROOT, "public");
 const SITE_URL = "https://auroramedia.se";
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
+const { indexableCities } = JSON.parse(readFileSync(resolve(ROOT, "src/data/route-policy.json"), "utf8"));
+
 const STATIC_ROUTES = [
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/ai-byra-linkoping", changefreq: "weekly", priority: "0.95" },
@@ -37,6 +39,8 @@ const STATIC_ROUTES = [
   { path: "/cookie-samtycke", changefreq: "monthly", priority: "0.9" },
   { path: "/ai-synlighet", changefreq: "monthly", priority: "0.85" },
   { path: "/lokal-synlighet", changefreq: "monthly", priority: "0.85" },
+  { path: "/ai-personal", changefreq: "monthly", priority: "0.8" },
+  { path: "/aurora-ops", changefreq: "monthly", priority: "0.8" },
   { path: "/ai-receptionist", changefreq: "monthly", priority: "0.85" },
   { path: "/arbete", changefreq: "monthly", priority: "0.85" },
   { path: "/oppna-siffror", changefreq: "monthly", priority: "0.7" },
@@ -58,7 +62,7 @@ const STATIC_ROUTES = [
   { path: "/digital-marknadsforing-linkoping", changefreq: "weekly", priority: "0.9" },
   { path: "/seo-byra-linkoping", changefreq: "weekly", priority: "0.9" },
   { path: "/ai-automation-linkoping", changefreq: "weekly", priority: "0.9" },
-  { path: "/ai-konsult-linkoping", changefreq: "weekly", priority: "0.9" },
+  { path: "/fortnox-integration", changefreq: "weekly", priority: "0.9" },
   { path: "/google-ads-linkoping", changefreq: "weekly", priority: "0.9" },
   { path: "/apputveckling-linkoping", changefreq: "weekly", priority: "0.9" },
   { path: "/en", changefreq: "monthly", priority: "0.65" },
@@ -155,7 +159,7 @@ function buildPageEntries() {
   }));
 
   const citySlugs = extractObjectSlugs("src/lib/cityContent.ts");
-  for (const slug of citySlugs) {
+  for (const slug of citySlugs.filter(slug => indexableCities.includes(slug))) {
     entries.push({
       loc: `${SITE_URL}/saas-utveckling-${slug}`,
       changefreq: "monthly",

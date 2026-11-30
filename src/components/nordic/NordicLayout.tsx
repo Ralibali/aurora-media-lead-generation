@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { useContactModal } from "@/components/ContactModal";
-import { NORDIC_TOKENS } from "@/styles/nordic-tokens";
 import { VkNav, VkFooter } from "@/components/verkstad/VerkstadLayout";
 
 /* ─────────────────────────────────────────────────────────────────────────
@@ -17,7 +16,6 @@ import { VkNav, VkFooter } from "@/components/verkstad/VerkstadLayout";
 export const Reveal = ({
   children,
   delay = 0,
-  y = 24,
   className = "",
 }: {
   children: ReactNode;
@@ -29,7 +27,7 @@ export const Reveal = ({
   if (reduce) return <div className={className}>{children}</div>;
   return (
     <motion.div
-      initial={{ opacity: 0, y }}
+      initial={false}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: 0.85, delay, ease: [0.2, 0.8, 0.2, 1] }}
@@ -213,7 +211,7 @@ const NordicFooter = () => (
           <Link to="/seo-byra-linkoping">SEO-byrå Linköping</Link>
           <Link to="/google-ads-linkoping">Google Ads Linköping</Link>
           <Link to="/ai-automation-linkoping">AI-automation Linköping</Link>
-          <Link to="/ai-konsult-linkoping">AI-konsult Linköping</Link>
+          <Link to="/fortnox-integration">Fortnox-integration</Link>
           <Link to="/apputveckling-linkoping">Apputveckling Linköping</Link>
         </nav>
       </div>
@@ -264,7 +262,6 @@ const NordicLayout = ({
   hideFooter?: boolean;
 }) => (
   <>
-    <style>{NORDIC_TOKENS}</style>
     <div className="verkstad">
       {!hideNav && <VkNav />}
       <div className="aur">

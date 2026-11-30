@@ -142,7 +142,7 @@ export const articles31to40: Article[] = [
       { q: "Hur säkerställer ni att AI:n inte gör dyra fel?", a: "Alla ekonomiska händelser går genom manuell godkänningskö. AI föreslår, människa godkänner. Vi bygger inte helautomatiska fakturaflöden – för mycket risk för lite vinst." },
       { q: "Hur snabbt kan vi komma igång?", a: "Från första möte till första flöde i drift: 3–5 veckor är realistiskt." },
     ],
-    relatedSlugs: ["bygga-internt-system-istallet-for-excel", "ai-for-foretag-linkoping-2026"],
+    relatedSlugs: ["bygga-internt-system-istallet-for-excel", "ai-for-foretag-linkoping"],
   },
 
   // ============ 3 ============
@@ -208,7 +208,7 @@ export const articles31to40: Article[] = [
       { q: "Vad händer med jobben?", a: "Vår erfarenhet: byråer som implementerar AI väl växer utan att behöva anställa lika snabbt. Ingen har sagt upp personal – de har flyttat tid till högre värde." },
       { q: "Kan ni bygga något som funkar bara för vår byrå?", a: "Ja. Standardintegrationer + en tunn skräddarsydd lager mot era rutiner och kundmix. Det är hela vår modell." },
     ],
-    relatedSlugs: ["ai-chatbot-kundtjanst-smaforetag", "ai-for-foretag-linkoping-2026"],
+    relatedSlugs: ["ai-chatbot-kundtjanst-smaforetag", "ai-for-foretag-linkoping"],
   },
 
   // ============ 4 ============
@@ -274,7 +274,7 @@ export const articles31to40: Article[] = [
       { q: "Klarar systemet transport över gränsen?", a: "Ja. Vi hanterar tull, CMR, transportköpsledet och flera valutor. Fungerar för både inrikes och Europatrafik." },
       { q: "Vad händer om systemet går ner mitt i dagen?", a: "Vi kör med multi-region backup och SLA på 99,9 % för driftkritiska funktioner. Statusuppdateringar via egen status-sida." },
     ],
-    relatedSlugs: ["ai-automation-bygg-ostergotland", "ai-for-foretag-linkoping-2026"],
+    relatedSlugs: ["ai-automation-bygg-ostergotland", "ai-for-foretag-linkoping"],
   },
 
   // ============ 5 ============
@@ -340,7 +340,7 @@ export const articles31to40: Article[] = [
       { q: "GDPR för besöksnäringen?", a: "Personuppgifter (namn, mejl, telefon) hanteras enligt GDPR med tydlig samtyckesloop. Vi bygger detta ingropat från start." },
       { q: "Kan ni hjälpa säsongsbolag med bara 4 månaders drift?", a: "Ja. Setup görs off-season, drift-support kan pausas under stängningsperioden." },
     ],
-    relatedSlugs: ["ai-transportforetag-logistik", "ai-for-foretag-linkoping-2026"],
+    relatedSlugs: ["ai-transportforetag-logistik", "ai-for-foretag-linkoping"],
   },
 
   // ============ 6 ============
@@ -411,7 +411,7 @@ export const articles31to40: Article[] = [
       { q: "Är TikTok relevant för B2B i Östergötland?", a: "Sällan. Undantag: rekrytering av yngre målgrupper och vissa nischade tjänster. För de flesta B2B: LinkedIn > TikTok." },
       { q: "Hur mäter man om marknadsföringen fungerar?", a: "Leads och intäkter per kanal – inte klick och visningar. Kräver ordentlig konverteringsspårning från annons till affär i CRM." },
     ],
-    relatedSlugs: ["synas-pa-google-linkoping", "ai-for-foretag-linkoping-2026"],
+    relatedSlugs: ["synas-pa-google-linkoping", "ai-for-foretag-linkoping"],
   },
 
   // ============ 7 ============
@@ -523,7 +523,7 @@ export const articles31to40: Article[] = [
       {
         heading: "Vad det kostar 2026",
         content:
-          "Prototyp: 4 900 kr, klar på 3–5 dagar med 10–20 dokument som källa. Produktionsversion med spårbarhet, styrning och fallback till människa: 11 900 kr. Löpande drift (LLM-tokenkostnad + underhåll): 1 900–4 900 kr/mån beroende på volym. Se [AI-konsult i Linköping](/ai-konsult-linkoping) för konsultation kring valet.",
+          "Prototyp: 4 900 kr, klar på 3–5 dagar med 10–20 dokument som källa. Produktionsversion med spårbarhet, styrning och fallback till människa: 11 900 kr. Löpande drift (LLM-tokenkostnad + underhåll): 1 900–4 900 kr/mån beroende på volym. Se [AI-konsult i Linköping](/ai-byra-linkoping) för konsultation kring valet.",
       },
       {
         heading: "Vanliga fel",
@@ -548,7 +548,7 @@ export const articles31to40: Article[] = [
       { q: "Kan chatboten koppla till bokningssystem, CRM, order?", a: "Ja, via tool use / function calling. Vi bygger integrationer när det ger tydligt värde – annars håller vi den enkel." },
       { q: "Vad händer när LLM-priserna sänks?", a: "De blir ännu billigare att driva. Redan idag ligger typisk driftskostnad på 500–2 500 kr/mån för ett SMB-företag." },
     ],
-    relatedSlugs: ["bygga-internt-system-istallet-for-excel", "ai-for-foretag-linkoping-2026"],
+    relatedSlugs: ["bygga-internt-system-istallet-for-excel", "ai-for-foretag-linkoping"],
   },
 
   // ============ 9 ============
@@ -680,7 +680,7 @@ export const articles31to40: Article[] = [
       {
         heading: "Bonus: den enda frågan vi själva alltid ställer",
         content:
-          "‘Om vi bygger detta – vad slutar ni göra?’ En AI-lösning som bara läggs till som ännu ett verktyg utan att ersätta något annat är sällan värt det. Bra implementation dödar en gammal rutin, ett gammalt SaaS-abonnemang, eller en manuell process. Se hela vår [metodik](/metodik) för hur vi jobbar. Vill ni gå djupare – börja med vår [AI-guide för företag i Linköping](/blogg/ai-for-foretag-linkoping-2026).",
+          "‘Om vi bygger detta – vad slutar ni göra?’ En AI-lösning som bara läggs till som ännu ett verktyg utan att ersätta något annat är sällan värt det. Bra implementation dödar en gammal rutin, ett gammalt SaaS-abonnemang, eller en manuell process. Se hela vår [metodik](/metodik) för hur vi jobbar. Vill ni gå djupare – börja med vår [AI-guide för företag i Linköping](/blogg/ai-for-foretag-linkoping).",
       },
     ],
     faq: [
@@ -690,6 +690,6 @@ export const articles31to40: Article[] = [
       { q: "Hur långt bindningsavtal är rimligt?", a: "Bygget: fast leverans, inget bindningsavtal. Löpande drift: max 3 månaders uppsägning. Längre är ett tecken på lock-in-affärsmodell." },
       { q: "Vad kostar det att byta byrå senare?", a: "Med rätt setup: 20–40 timmar för överlämning. Med lock-in-byrå: 200+ timmar och risk för omskrivning. Se därför till att grunden är rätt från start." },
     ],
-    relatedSlugs: ["ai-for-foretag-linkoping-2026", "bygga-internt-system-istallet-for-excel"],
+    relatedSlugs: ["ai-for-foretag-linkoping", "bygga-internt-system-istallet-for-excel"],
   },
 ];

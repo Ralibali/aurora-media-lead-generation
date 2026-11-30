@@ -12,12 +12,6 @@ Disallow: /settings
 Disallow: /preview
 Disallow: /aurora-plan
 
-# Gamla/redirectade rutter ska inte crawlas som egna mål
-Disallow: /om-oss-2
-Disallow: /post-3
-Disallow: /post-5
-Disallow: /webbbyra-linkoping
-
 # AI-crawlers tillåts läsa publikt innehåll
 User-agent: GPTBot
 Allow: /

@@ -1,10 +1,4 @@
-/* ─────────────────────────────────────────────────────────────────────────
-   AURORA — Nordisk Verkstad design tokens (ljus)
-   Scoped under .aur to avoid leaking into pages som ännu inte är konverterade.
-   Importeras av <NordicLayout /> som monterar dem en gång per sida.
-   ───────────────────────────────────────────────────────────────────────── */
-
-export const NORDIC_TOKENS = `
+/* Shared styles scoped to .aur. */
   .aur {
     --ink:#F6F5F1;
     --ink-2:#EBE9E3;
@@ -344,4 +338,3 @@ export const NORDIC_TOKENS = `
   @media (prefers-reduced-motion: reduce){
     .aur *, .aur *::before, .aur *::after{ animation:none !important; transition:none !important; }
   }
-`;

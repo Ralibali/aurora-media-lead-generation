@@ -182,7 +182,6 @@ export default function Index() {
   const { open } = useContactModal();
   const [active, setActive] = useState(-2);
   const [activeCase, setActiveCase] = useState(0);
-  const selected = USE_CASES[activeCase];
   useFilm(useCallback((i: number) => setActive(i), []));
 
   const contact = (source: string, note?: string) => {
@@ -207,7 +206,7 @@ export default function Index() {
   const headerInk = active === -1 ? "#1d1b1c" : chapter ? chapter.ink : HERO.ink;
 
   return <>
-    <SEO title="AI-system och automation för företag | Aurora Media" description="Mindre manuellt arbete. Mer tid för affären. Aurora Media i Linköping bygger AI-lösningar, integrationer och interna system. Börja med ett kostnadsfritt samtal." canonical="/" jsonLd={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQS.map(f => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />
+    <SEO title="Aurora Media AB – AI-byrå i Linköping för SaaS och system" description="Aurora Media AB bygger SaaS, interna system och Fortnox-integrationer för företag. Träffa vår AI-byrå i Linköping och få pris på ert första arbetsflöde." canonical="/" jsonLd={{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQS.map(f => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }} />
     <div className="af">
       <FilmHeader variant="film" ink={headerInk} solid={active === -1} onJump={jump}
         now={chapter ? <><span>###</span> {active}. {titleOf(chapter.id)}</> : null} />
@@ -216,16 +215,13 @@ export default function Index() {
         <section className="af-hero" data-film="0" aria-labelledby="af-title" style={vars({ "--bg": HERO.bg, "--ink": HERO.ink, "--floor": HERO.floor })}>
           <div className="af-stage">
             <div className="af-hero-floor" />
-            <h1 id="af-title" className="af-title"><span aria-hidden="true">AURORA<b>.</b><em>md</em></span><span className="af-sr">Aurora Media – AI, automation och egna system som minskar manuellt arbete</span></h1>
+            <p className="af-title" aria-hidden="true">AURORA<b>.</b><em>md</em></p>
             <div className="af-prop af-hero-binders" style={vars({ "--d": 30, "--r": -8, "--x": -26 })}><Binders /></div>
             <div className="af-prop af-hero-phone" style={vars({ "--d": 20, "--r": 6, "--x": 22 })}><PhoneStool /></div>
             <div className="af-prop af-hero-robot" style={vars({ "--d": 10, "--r": 0, "--x": 14 })}><TinRobot /></div>
             <div className="af-hero-notes">
-              <ul className="af-mono">
-                <li><span aria-hidden="true">&gt;</span> ett arbetsmanifest om AI och automation.</li>
-                <li><span aria-hidden="true">&gt;</span> inte en broschyr. inte en powerpoint.</li>
-                <li><span aria-hidden="true">&gt;</span> skrivet i Linköping, mellan två leveranser.</li>
-              </ul>
+              <h1 id="af-title" className="af-offer-title">AI-byrå i Linköping för SaaS och interna system</h1>
+              <p className="af-offer-links"><Link to="/ai-byra-linkoping">AI-utveckling</Link> · <Link to="/fortnox-integration">Fortnox-integration</Link></p>
               <button type="button" className="af-chip af-chip-solid" onClick={() => contact("film_hero")}>Prata om ert arbetsflöde <ArrowRight size={16} /></button>
             </div>
             <p className="af-byline af-mono"><span>Aurora Media AB · Linköping</span><span>Version 2026.11</span></p>
@@ -245,15 +241,15 @@ export default function Index() {
               <div>
                 <p className="af-mono">### vad vill ni få ordning på?</p>
                 <div className="af-tabs" aria-label="Välj ett användningsfall">
-                  {USE_CASES.map((c, i) => <button key={c.name} type="button" aria-pressed={activeCase === i} onClick={() => { setActiveCase(i); trackEvent("home_use_case_selected", { use_case: c.name }); }}><c.icon size={16} />{c.name}</button>)}
+                  {USE_CASES.map((c, i) => <button key={c.name} type="button" aria-pressed={activeCase === i} aria-controls={`af-case-${i}`} onClick={() => { setActiveCase(i); trackEvent("home_use_case_selected", { use_case: c.name }); }}><c.icon size={16} />{c.name}</button>)}
                 </div>
               </div>
-              <div className="af-card" aria-live="polite">
+              <div aria-live="polite">{USE_CASES.map((selected, i) => <div key={selected.name} className="af-card" id={`af-case-${i}`} data-case-panel hidden={activeCase !== i}>
                 <p className="af-mono af-muted">{selected.before}</p>
                 <h3>{selected.title}</h3><p>{selected.text}</p>
                 <ol className="af-flow">{selected.steps.map((s, i) => <li key={s}><span>{String(i + 1).padStart(2, "0")}</span>{s}{i === 2 && <Check size={16} />}</li>)}</ol>
                 <button type="button" className="af-btn" onClick={() => contact("use_case", selected.note)}>Det här vill vi lösa <ArrowRight size={17} /></button>
-              </div>
+              </div>)}</div>
             </div>
 
             <div className="af-block">

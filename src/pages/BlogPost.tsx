@@ -1,19 +1,13 @@
-import { useEffect } from "react";
+import { SEO, buildArticleSchema, buildBreadcrumbSchema, faqSchema } from "@/components/SEO";
+import NotFound from "./NotFound";
 import { EditorialContent } from "@/components/EditorialContent";
-import { Link, useParams, Navigate } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import NordicLayout from "@/components/nordic/NordicLayout";
 import { getArticle, getRelatedArticles } from "@/lib/articles";
-import {
-  setSEOMeta,
-  setJsonLd,
-  setBreadcrumb,
-  removeJsonLd,
-  SITE_URL,
-} from "@/lib/seoHelpers";
 
 const formatDate = (date: string) =>
   new Date(date).toLocaleDateString("sv-SE", {
-    year: "numeric",
+    timeZone: "UTC", year: "numeric",
     month: "short",
     day: "numeric",
   });
@@ -22,62 +16,10 @@ const BlogPost = () => {
   const { slug = "" } = useParams();
   const article = getArticle(slug);
 
-  useEffect(() => {
-    if (!article) return;
 
-    setSEOMeta({
-      title: article.metaTitle,
-      description: article.metaDesc,
-      canonical: `/blogg/${article.slug}`,
-      ogType: "article",
-      publishedTime: article.publishedDate,
-      modifiedTime: article.updatedDate,
-    });
+  if (!article) return <NotFound />;
 
-    setBreadcrumb([
-      { name: "Hem", url: "/" },
-      { name: "Blogg", url: "/blogg" },
-      { name: article.title, url: `/blogg/${article.slug}` },
-    ]);
-
-    setJsonLd("blogpost-jsonld", {
-      "@context": "https://schema.org",
-      "@type": "BlogPosting",
-      headline: article.title,
-      description: article.metaDesc,
-      datePublished: article.publishedDate,
-      dateModified: article.updatedDate,
-      author: { "@type": "Organization", name: "Aurora Media AB", url: SITE_URL },
-      publisher: { "@id": `${SITE_URL}/#organization` },
-      mainEntityOfPage: `${SITE_URL}/blogg/${article.slug}`,
-      keywords: article.keyword,
-      articleSection: article.category,
-      inLanguage: "sv-SE",
-    });
-
-    if (article.faq.length > 0) {
-      setJsonLd("blogpost-faq-jsonld", {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: article.faq.map((item) => ({
-          "@type": "Question",
-          name: item.q,
-          acceptedAnswer: { "@type": "Answer", text: item.a },
-        })),
-      });
-    } else {
-      removeJsonLd("blogpost-faq-jsonld");
-    }
-
-    return () => {
-      removeJsonLd("blogpost-jsonld");
-      removeJsonLd("blogpost-faq-jsonld");
-      removeJsonLd("breadcrumb-jsonld");
-    };
-  }, [article]);
-
-  if (!article) return <Navigate to="/blogg" replace />;
-
+  const path = "/blogg/" + article.slug;
   const related = getRelatedArticles(article.relatedSlugs);
   const midpoint = Math.floor(article.sections.length / 2);
   const ctaHref = article.ctaHref ?? "/kontakt";
@@ -88,8 +30,14 @@ const BlogPost = () => {
 
   return (
     <NordicLayout>
-      <main
-        id="main"
+      <SEO title={article.metaTitle} description={article.metaDesc} canonical={path} ogType="article"
+        article={{ publishedTime: article.publishedDate, modifiedTime: article.updatedDate, section: article.category }}
+        jsonLd={[
+          buildArticleSchema({ title: article.title, description: article.metaDesc, url: path, publishedTime: article.publishedDate, modifiedTime: article.updatedDate, section: article.category }),
+          buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: "Blogg", url: "/blogg" }, { name: article.title, url: path }]),
+          ...(article.faq.length ? [faqSchema(article.faq)] : []),
+        ]} />
+      <div
         style={{
           paddingTop: "clamp(110px,14vw,150px)",
           paddingBottom: "clamp(56px,8vw,88px)",
@@ -153,6 +101,7 @@ const BlogPost = () => {
                   <span className="chip">{article.category}</span>
                   <span className="chip chip-mute">{article.readMinutes} min</span>
                   <span className="chip chip-mute">{formatDate(article.publishedDate)}</span>
+                  {article.updatedDate > article.publishedDate && <time className="chip chip-mute" dateTime={article.updatedDate}>Uppdaterad {new Intl.DateTimeFormat("sv-SE", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(article.updatedDate))}</time>}
                 </div>
                 <h1
                   className="hero-line"
@@ -167,6 +116,7 @@ const BlogPost = () => {
               </header>
 
               <div className="prose">
+                {article.sourceLinks && <p>Källor till jämförelsen: {article.sourceLinks.map((source, i) => <span key={source.url}>{i > 0 && " · "}<a href={source.url}>{source.name}</a></span>)}</p>}
                 {article.sections.map((section, index) => (
                   <section key={section.heading} className="prose-section">
                     <h2>{section.heading}</h2>
@@ -244,7 +194,7 @@ const BlogPost = () => {
                   {article.faq.map((item) => (
                     <details key={item.q} className="faq-row">
                       <summary>
-                        <span>{item.q}</span>
+                        <h2 className="faq-question">{item.q}</h2>
                       </summary>
                       <p>{item.a}</p>
                     </details>
@@ -353,7 +303,7 @@ const BlogPost = () => {
             </aside>
           </div>
         </div>
-      </main>
+      </div>
     </NordicLayout>
   );
 };

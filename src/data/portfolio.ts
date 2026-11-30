@@ -36,6 +36,7 @@ export interface PortfolioItem {
   solution?: string;
   lessons?: string;
   results?: PortfolioResult[];
+  evidence?: { month: string; fact: string };
   /** Utkast för owner-review. Synligt på /arbete med UTKAST-chip. Default false. */
   draft?: boolean;
   /** SEO noindex/nofollow. Default false. Sätt true på utkast. */
@@ -45,6 +46,7 @@ export interface PortfolioItem {
 export const PORTFOLIO: PortfolioItem[] = [
   {
     slug: "bergs-slussar-stayboost",
+    evidence: { month: "september 2026", fact: "156 bokningar och 138 digitala incheckningar i den egna verksamheten enligt avstämningen den 3 september." },
     name: "Bergs Slussar Glamping",
     domain: "goglampingsweden.se",
     category: "saas",
@@ -68,7 +70,7 @@ export const PORTFOLIO: PortfolioItem[] = [
     solution:
       "Stayboost automatiserar det flödet på samma anläggning: digital incheckning, pre-arrival SMS, guest hub och betalda tillägg. Frukost är den stora tilläggsposten. Siffrorna i sidokolumnen är first-party från stayboost-stats, verifierade 2026-09-03. Timmar sparade är inte mätta.",
     lessons:
-      "Timmar sparade är inte mätta. Skriv inte in någon tidsvinst. Frukostandel är 75,0 % av betalda tillägg (10 430 kr av 13 904 kr). Bokningssajten är ett separat case: GoGlamping Sweden (/arbete/goglamping-sweden). Övrig Stayboost-stack bortom Stayboost, Sirvoy och React är UNKNOWN.",
+      "Frukosten stod för 75,0 % av de betalda tillvalen, 10 430 kr av totalt 13 904 kr. Timmar sparade är inte mätta. Själva bokningssajten finns beskriven i vårt separata projekt GoGlamping Sweden (/arbete/goglamping-sweden).",
     results: [
       { label: "bokningar", labelEn: "bookings", value: "156" },
       { label: "betalda tillägg", labelEn: "paid add-ons", value: "13 904 kr" },
@@ -84,6 +86,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "aurora-transport",
+    evidence: { month: "april 2026", fact: "Den första versionen lanserades på under 2 veckor enligt projektredovisningen." },
     name: "Aurora Transport",
     domain: "auroratransport.se",
     category: "saas",
@@ -112,6 +115,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "updro",
+    evidence: { month: "april 2026", fact: "2 veckor från byggstart till första versionen av marknadsplatsen enligt projektredovisningen." },
     name: "Updro",
     domain: "updro.se",
     category: "saas",
@@ -140,6 +144,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "agilitymanager",
+    evidence: { month: "april 2026", fact: "Första versionen tog under 2 veckor att bygga enligt projektredovisningen." },
     name: "AgilityManager",
     domain: "agilitymanager.se",
     category: "saas",
@@ -165,6 +170,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "honsgarden",
+    evidence: { month: "april 2026", fact: "1 vecka för att bygga den första versionen enligt projektredovisningen." },
     name: "Hönsgården",
     domain: "honsgarden.se",
     category: "saas",
@@ -190,6 +196,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "odlingsdagboken",
+    evidence: { month: "april 2026", fact: "Den första versionens byggtid var under 2 veckor enligt projektredovisningen." },
     name: "Odlingsdagboken",
     domain: "odlingsdagboken.com",
     category: "saas",
@@ -215,6 +222,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "goglamping-sweden",
+    evidence: { month: "maj 2026", fact: "Bokningssajten lanserades i maj. Den redovisade byggtiden för första versionen var 1 vecka." },
     name: "GoGlamping Sweden",
     domain: "goglampingsweden.se",
     category: "development",
@@ -242,6 +250,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "viriditas",
+    evidence: { month: "april 2026", fact: "1 bokningsflöde från behandlingssidan till tidsbokning ingick i leveransen." },
     name: "Viriditas",
     domain: "viriditasmassage.se",
     category: "development",
@@ -267,6 +276,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "yachting-sweden",
+    evidence: { month: "april 2026", fact: "Uppdraget omfattade 5 delar: sökordsanalys, teknisk granskning, sidoptimering, strukturerade data och innehållsplan." },
     name: "Yachting Sweden",
     domain: "yachtingsweden.se",
     category: "seo",
@@ -290,6 +300,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "solcellsofferter",
+    evidence: { month: "november 2026", fact: "702 visningar av just denna casebeskrivning i Google Sök under rapportperioden maj–november, enligt Aurora Medias Search Console. Siffran gäller auroramedia.se." },
     name: "Solcellsofferter.se",
     domain: "solcellsofferter.se",
     category: "seo",
@@ -313,6 +324,7 @@ export const PORTFOLIO: PortfolioItem[] = [
   },
   {
     slug: "minandel",
+    evidence: { month: "april 2026", fact: "1 integration mot ATG för automatisk uppdatering av lopp och resultat ingick i leveransen." },
     name: "Minandel.se",
     domain: "minandel.se",
     category: "development",

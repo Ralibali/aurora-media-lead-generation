@@ -1,22 +1,16 @@
 import { useLocation, Link } from "react-router-dom";
-import { useEffect } from "react";
+
 import NordicLayout from "@/components/nordic/NordicLayout";
-import { setSEOMeta } from "@/lib/seoHelpers";
+import { SEO } from "@/components/SEO";
 
 const NotFound = () => {
   const location = useLocation();
 
-  useEffect(() => {
-    setSEOMeta({
-      title: "Sidan hittades inte | Aurora Media",
-      description: "Sidan du söker finns inte.",
-      canonical: location.pathname,
-      noindex: true,
-    });
-  }, [location.pathname]);
+
 
   return (
     <NordicLayout>
+      <SEO title="Sidan hittades inte | Aurora Media" description="Sidan du söker finns inte." canonical={location.pathname} noindex />
       <section
         style={{
           display: "flex", flexDirection: "column",

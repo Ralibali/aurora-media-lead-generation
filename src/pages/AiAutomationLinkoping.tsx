@@ -36,7 +36,7 @@ const AiAutomationLinkoping = () => (
     relatedLinks={[
       { label: "AI-automation för företag", to: "/ai-automation-foretag", desc: "Nationell översikt av vår tjänst för processautomation och integrationer." },
       { label: "AI-byrå i Linköping", to: "/ai-byra-linkoping", desc: "Om ni vill kombinera automation med interna system och AI-assistenter i samma projekt." },
-      { label: "AI-konsult i Linköping", to: "/ai-konsult-linkoping", desc: "Behöver ni rådgivning eller specialistkompetens inhouse – inte färdig lösning?" },
+      { label: "AI-konsult i Linköping", to: "/ai-byra-linkoping", desc: "Behöver ni rådgivning eller specialistkompetens inhouse – inte färdig lösning?" },
       { label: "Gör AI-kartläggningen", to: "/ai-karta", desc: "3 minuter. Ni får en konkret rapport med prioriterade flöden och grov kostnadsuppskattning." },
     ]}
   />

@@ -1,8 +1,10 @@
+import ServiceDetails from "@/components/ServiceDetails";
+import { SEO, faqSchema } from "@/components/SEO";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { VkNav as SiteHeader, VkFooter as SiteFooter } from "@/components/verkstad/VerkstadLayout";
 import "@/styles/verkstad.css";
-import { setSEOMeta, setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
+import { setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
 
 const F = "'Fraunces',Georgia,serif";
 const I = "'Inter',system-ui,sans-serif";
@@ -52,17 +54,11 @@ const faqs = [
 const related = [
   { name: "Hemsidor", price: "Från 4 900 kr", to: "/tjanster/hemsidor" },
   { name: "Fotografering", price: "4 900 kr/halvdag", to: "/tjanster/fotografering" },
-  { name: "Content", price: "1 490 kr/artikel", to: "/tjanster/content" },
+  { name: "Content", price: "995 kr/artikel", to: "/tjanster/content" },
 ];
 
 const GrafiskProfil = () => {
   useEffect(() => {
-    setSEOMeta({
-      title: "Grafisk profil från 5 900 kr – logo, färger, typografi | Aurora Media",
-      description:
-        "Komplett grafisk profil: logo, färgpalett, typografi och mallar. Levereras på 5 dagar. Från 5 900 kr.",
-      canonical: "/tjanster/grafisk-profil",
-    });
     setBreadcrumb([
       { name: "Hem", url: "/" },
       { name: "Tjänster", url: "/tjanster" },
@@ -73,6 +69,7 @@ const GrafiskProfil = () => {
 
   return (
     <div className="verkstad" style={{ minHeight: "100vh" }}>
+      <SEO title={"Grafisk profil från 5 900 kr – logo, färger, typografi | Aurora Media"} description={"Komplett grafisk profil: logo, färgpalett, typografi och mallar. Levereras på 5 dagar. Från 5 900 kr."} canonical={"/tjanster/grafisk-profil"} jsonLd={faqSchema(faqs)} />
       <SiteHeader />
       <main id="main">
 
@@ -97,10 +94,7 @@ const GrafiskProfil = () => {
               marginBottom: "clamp(20px,3vw,32px)",
             }}
           >
-            Varumärke som{" "}
-            <em style={{ fontStyle: "italic", color: "#3E444B" }}>
-              håller ihop.
-            </em>
+            Grafisk profil och logotyp för företag
           </h1>
           <p
             style={{
@@ -123,7 +117,7 @@ const GrafiskProfil = () => {
         {/* ── Vad som ingår ────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vad som ingår</p>
+          <h2 style={eyebrow}>Det här ingår</h2>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
             {includes.map((item, i) => (
               <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 20 }}>
@@ -141,7 +135,7 @@ const GrafiskProfil = () => {
         {/* ── Process ──────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>så jobbar vi</p>
+          <h2 style={eyebrow}>Så går det till</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {process.map((step, i) => (
               <div
@@ -169,10 +163,12 @@ const GrafiskProfil = () => {
           </div>
         </section>
 
+        <ServiceDetails service="grafiskProfil" />
+
         {/* ── FAQ ──────────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vanliga frågor</p>
+          <h2 style={eyebrow}>Vanliga frågor</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {faqs.map((faq) => (
               <div

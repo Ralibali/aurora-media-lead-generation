@@ -291,6 +291,9 @@
   display: flex; align-items: center; justify-content: space-between; gap: 20px;
   font-family: var(--font-sans); font-size: 18px; font-weight: 600; color: var(--granbark);
 }
+.vk-faq-q { list-style: none; }
+.vk-faq-q::-webkit-details-marker { display: none; }
+.vk-faq-item[open] .vk-faq-icon { transform: rotate(45deg); }
 .vk-faq-icon { flex-shrink: 0; color: var(--gran); transition: transform .3s ease; }
 .vk-faq-a { padding: 0 4px 24px; color: #3E444B; font-size: 16px; line-height: 1.65; }
 
@@ -764,3 +767,9 @@
   }
   .vk-offer-sticky .vk-btn { width: 100%; padding: 15px 18px; box-shadow: 0 18px 34px -18px rgba(20,23,26,.5); }
 }
+
+/* Readable measure for the longer service descriptions and examples. */
+.verkstad .service-prose { max-width: 70ch; margin-block: 1.5rem 2rem; font-size: 1rem; line-height: 1.75; }
+.verkstad .service-prose :is(p, dd, li) { margin: 0 0 1rem; }
+.verkstad .service-prose h3 { margin-block: 1.75rem .5rem; font-size: 1.25rem; }
+.verkstad .service-prose a, .af-hero-notes a { color: inherit; text-decoration: underline; text-underline-offset: .18em; }

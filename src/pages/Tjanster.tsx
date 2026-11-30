@@ -1,11 +1,11 @@
 import { PACKAGES } from "@/data/offers";
-import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { ArrowRight, Check } from "lucide-react";
-import { SEO } from "@/components/SEO";
+import { SEO, buildBreadcrumbSchema, faqSchema } from "@/components/SEO";
 import { useContactModal } from "@/components/ContactModal";
 import { Reveal, VkNav, VkFooter } from "@/components/verkstad/VerkstadLayout";
 import AuroraPlattformen from "@/components/verkstad/AuroraPlattformen";
-import { setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
+
 import "@/styles/verkstad.css";
 
 const SERVICES = [
@@ -36,12 +36,19 @@ const SERVICES = [
   },
 ];
 
+const questions = [
+  { q: "När passar en webbplats bättre än ett internt system?", a: "Om någon behöver hitta en tjänst, jämföra priser och ta kontakt kan en tydlig webbplats räcka. Ett internt system blir aktuellt när flera personer behöver arbeta vidare med samma uppgift efter förfrågan. Det kan också vara två separata uppdrag. Då kan ni få ut webbplatsen först och prova vad som faktiskt kommer in innan ni beställer ett större system." },
+  { q: "Vad ska vi ta med till första samtalet?", a: "Ta med ett exempel på det som kommer in, vilket beslut som fattas och vad som lämnas vidare. Ett anonymiserat mejl, en tom mall eller en skiss går bra. Berätta vem som utför arbetet i dag och vad som brukar ta längst tid. Då kan vi diskutera ett avgränsat första steg och vad det skulle kosta att prova det." },
+  { q: "Kan ni arbeta vidare med en lösning som redan finns?", a: "Ja. Vi börjar med att gå igenom vilka delar ni äger och var uppgifterna lagras. Ibland räcker en ändring i den befintliga webbplatsen eller en koppling mellan två system. Om fler personer behöver kunna arbeta i samma flöde bedömer vi även roller, behörigheter och hur ändringen kan provas innan den tas i bruk." },
+];
+const specialistServices = [
+  ["hemsidor", "Hemsidor"], ["ehandel", "E-handel"], ["mobilapp", "Mobilappar"],
+  ["seo", "Sökmotoroptimering"], ["google-ads", "Google Ads"], ["meta-ads", "Meta Ads"],
+  ["content", "SEO-artiklar och innehåll"], ["grafisk-profil", "Grafisk profil"], ["fotografering", "Fotografering"],
+];
+
 const Tjanster = () => {
   const { open } = useContactModal();
-  useEffect(() => {
-    setBreadcrumb([{ name: "Hem", url: "/" }, { name: "Tjänster", url: "/tjanster" }]);
-    return () => removeJsonLd("breadcrumb-jsonld");
-  }, []);
 
   return (
     <>
@@ -49,6 +56,7 @@ const Tjanster = () => {
         title="Tjänster — SaaS, hemsidor, interna system, AI och konsult | Aurora Media"
         description="Vi bygger SaaS-produkter, hemsidor, interna system och AI-integrationer – och tar konsultuppdrag inom AI-rådgivning och utveckling. Fast pris eller timpris, kod ni äger."
         canonical="/tjanster"
+        jsonLd={[buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: "Tjänster", url: "/tjanster" }]), faqSchema(questions)]}
       />
       <div className="verkstad">
         <VkNav />
@@ -59,10 +67,7 @@ const Tjanster = () => {
               <Reveal><p className="vk-mono">tjänster · fast scope · kod ni äger</p></Reveal>
               <Reveal delay={0.1}>
                 <h1 style={{ marginTop: 18, maxWidth: "18ch" }}>
-                  Vi bygger. Vi konsultar.{" "}
-                  <span className="accent" style={{ fontFamily: "'Fraunces', Georgia, serif", fontStyle: "italic", fontWeight: 500 }}>
-                    Snabbt.
-                  </span>
+                  SaaS, AI-automation och <span className="accent">interna system</span>
                 </h1>
               </Reveal>
               <Reveal delay={0.2}>
@@ -75,6 +80,8 @@ const Tjanster = () => {
                   <button onClick={() => open()} className="vk-btn vk-btn-primary">
                     Begär offert <ArrowRight size={16} />
                   </button>
+                  <a href="/ai-byra-linkoping" className="vk-btn vk-btn-ghost">AI-byrå i Linköping</a>
+                  <a href="/fortnox-integration" className="vk-btn vk-btn-ghost">Fortnox-integration</a>
                   <a href="/priser" className="vk-btn vk-btn-ghost">Se priser</a>
                 </div>
               </Reveal>
@@ -121,6 +128,17 @@ const Tjanster = () => {
           ))}
 
           <hr className="vk-hair" />
+          <section className="vk-section"><div className="vk-wrap service-prose">
+            <h2>Vilken del av verksamheten vill ni förbättra?</h2>
+            <p>Om någon skriver av en beställning från mejl till ett kalkylark och sedan in i ekonomisystemet kan en liten integration göra stor skillnad. Börja med att visa var beställningen uppstår och vem som måste kontrollera den innan en faktura får skapas. Läs om <Link to="/fortnox-integration">hur vi planerar en Fortnox-integration</Link> om ni vill se skillnaden mellan ett underlag, ett utkast och en färdig överföring.</p>
+            <p>Om kunderna i stället har svårt att hitta rätt tjänst kan det första steget vara en ny landningssida eller en förbättring av den sida ni redan har. Här kan ni se vad som ingår i varje tjänst, vilka uppgifter vi behöver från er och hur ni kan bedöma resultatet efter publicering.</p>
+            <ul>{specialistServices.map(([slug, name]) => <li key={slug}><Link to={`/tjanster/${slug}`}>{name}</Link></li>)}</ul>
+            <h2>Två exempel från våra egna verksamheter</h2>
+            <p>På Bergs Slussar Glamping utanför Linköping går det att följa vad som händer efter en bokning. Vid avstämningen den 3 september 2026 fanns 156 bokningar och 138 digitala incheckningar i Stayboost. Det är två skilda steg. Att systemet har fått en bokning innebär inte att gästen redan har checkat in. I <Link to="/arbete/bergs-slussar-stayboost">projektbeskrivningen för Stayboost</Link> finns även underlagen för tillägg och gästinformation.</p>
+            <p>För den som säljer tid eller transport ser överlämningen annorlunda ut. I <Link to="/arbete/aurora-transport">Aurora Transport</Link> börjar arbetet med en körorder och följs vidare till fakturaunderlaget. Första versionen tog under två veckor enligt projektredovisningen. Ett sådant försök blir enklare att beställa och jämföra om ni redan före start väljer vilken typ av order som måste fungera hela vägen.</p>
+            <h2>Vanliga frågor om uppdrag och priser</h2>
+            <dl>{questions.map(({ q, a }) => <div key={q}><dt><strong>{q}</strong></dt><dd>{a}</dd></div>)}</dl>
+          </div></section>
           <AuroraPlattformen />
 
 

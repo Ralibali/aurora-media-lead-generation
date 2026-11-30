@@ -1,201 +1,40 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
-import { useContactModal } from "@/components/ContactModal";
-import { setSEOMeta, setBreadcrumb, setJsonLd, removeJsonLd } from "@/lib/seoHelpers";
+import ServiceGuide from "@/components/ServiceGuide";
 
-const FAQS = [
-  { q: "Är Aurora Media en webbyrå i Linköping?", a: "Ja, Aurora Media AB är baserat i Linköping men jobbar med kunder i hela Sverige. Fokus är inte bara hemsidor — vi bygger SaaS, AI-automationer, interna appar och moderna webbplattformar." },
-  { q: "Vad kostar en hemsida eller webbplattform?", a: "Det beror på omfattning. En landningssida är billigare än en plattform med databas, login och integrationer. SaaS och MVP börjar från 4 900 kr för prototyp och 11 900 kr för MVP." },
-  { q: "Hur skiljer ni er från en traditionell webbyrå?", a: "Aurora jobbar som AI-builder snarare än klassisk byrå. Mindre workshop, snabbare prototyp, fast pris, modern kodbas och direktkontakt med personen som bygger." },
-  { q: "Bygger ni WordPress?", a: "Nej. Vi bygger med React, TypeScript, Supabase och modern hosting. Det ger bättre kontroll, prestanda och ägande." },
-];
-
-const BUILDS = [
-  "Företagshemsidor med stark SEO och modern design",
-  "SaaS och MVP med login, databas och betalning",
-  "Interna verktyg som ersätter Excel och manuella flöden",
-  "AI-automationer kopplade till riktiga arbetsprocesser",
-  "E-handel och betalflöden med Stripe",
-  "SEO-hubbar, artiklar och AI-vänlig informationsstruktur",
-];
-
-const RELATED = [
-  { to: "/ai-konsult-sverige", label: "AI-konsult Sverige" },
-  { to: "/priser", label: "Priser & paket" },
-  { to: "/arbete", label: "Vårt arbete" },
-  { to: "/metodik", label: "Metodik" },
-  { to: "/tjanster/hemsidor", label: "Hemsidor" },
-  { to: "/tjanster/seo", label: "SEO" },
-  { to: "/blogg", label: "Blogg" },
-  { to: "/kontakt", label: "Kontakt" },
-];
-
-const WebbyraLinkoping = () => {
-  const { open } = useContactModal();
-  useEffect(() => {
-    setSEOMeta({
-      title: "Webbyrå Linköping – SaaS, webb och AI | Aurora Media",
-      description: "Aurora Media är en AI-driven webbyrå i Linköping som bygger SaaS, MVP, hemsidor och AI-automationer. Fast pris, kod ni äger.",
-      canonical: "/webbyra-linkoping",
-    });
-    setBreadcrumb([{ name: "Hem", url: "/" }, { name: "Webbyrå Linköping", url: "/webbyra-linkoping" }]);
-    setJsonLd("webbyra-faq", {
-      "@context": "https://schema.org", "@type": "FAQPage",
-      mainEntity: FAQS.map((f) => ({
-        "@type": "Question", name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    });
-    return () => { removeJsonLd("breadcrumb-jsonld"); removeJsonLd("webbyra-faq"); };
-  }, []);
-
-  return (
-    <NordicLayout>
-      <section className="page-hero">
-        <div className="wrap">
-          <Reveal><p className="mono">webbyrå linköping · ai-builder</p></Reveal>
-          <Reveal delay={0.1}>
-            <h1 className="hero-line" style={{ marginTop: 18, fontSize: "clamp(2rem,5.4vw,4.4rem)", maxWidth: "18ch" }}>
-              Webbyrå för dig som vill bygga <span className="it">mer än en broschyr.</span>
-            </h1>
-          </Reveal>
-          <Reveal delay={0.2}>
-            <p className="lead" style={{ marginTop: 24 }}>
-              Hemsidor, SaaS, MVP:er, interna appar och AI-automationer. Mindre byråprocess. Mer färdig produkt.
-            </p>
-          </Reveal>
-          <Reveal delay={0.3}>
-            <div style={{ marginTop: 28, display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <button onClick={() => open()} className="btn btn-moss">
-                Begär offert <span className="a"><ArrowRight size={14} /></span>
-              </button>
-              <Link to="/ai-konsult-sverige" className="btn btn-ghost">AI-konsult vs AI-builder</Link>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="wrap">
-          <div className="sec-head">
-            <Reveal><div className="meta-label">Varför Aurora</div></Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="h2">Lokal partner. <span className="it">Modern leverans.</span></h2>
-            </Reveal>
-          </div>
-          <div style={{ display: "grid", gap: "clamp(20px,3vw,40px)", maxWidth: 800 }}>
-            <Reveal>
-              <p className="lead">
-                Aurora Media AB drivs från Linköping. Vi bygger inte bara snygga ytor — vi bygger digitala produkter som kan ha login, databas, betalning, admin, automationer och integrationer.
-              </p>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <p className="body">
-                Det innebär en partner som kan ta er från idé till fungerande system utan att ni behöver koordinera designer, utvecklare, SEO-person och projektledare separat.
-              </p>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="wrap">
-          <div className="sec-head">
-            <Reveal><div className="meta-label">Vad vi bygger</div></Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="h2">Från hemsida till <span className="it">SaaS.</span></h2>
-            </Reveal>
-          </div>
-          <div className="feat-list">
-            {BUILDS.map((item, i) => (
-              <Reveal key={item} delay={i * 0.04}>
-                <div className="feat-row" style={{ gridTemplateColumns: "60px 1fr" }}>
-                  <span className="feat-num">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="feat-body">{item}</span>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="wrap">
-          <div className="sec-head">
-            <Reveal><div className="meta-label">Vanliga frågor</div></Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="h2">Webbyrå i Linköping — <span className="it">FAQ.</span></h2>
-            </Reveal>
-          </div>
-          <div className="feat-list">
-            {FAQS.map((f, i) => (
-              <Reveal key={f.q} delay={i * 0.04}>
-                <div className="feat-row">
-                  <span className="feat-num">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="feat-title">{f.q}</span>
-                  <span className="feat-body">{f.a}</span>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <div className="wrap">
-          <div className="sec-head">
-            <Reveal><div className="meta-label">AI i Linköping</div></Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="h2">
-                Letar du efter en <span className="it">AI-byrå</span> i Linköping?
-              </h2>
-            </Reveal>
-          </div>
-          <Reveal>
-            <p className="lead" style={{ maxWidth: "60ch" }}>
-              Aurora Media är både webbyrå och AI-byrå. Om ert behov handlar mer om AI-automation,
-              AI-integrationer eller SaaS med AI-funktioner – läs vidare på vår dedikerade sida.
-            </p>
-          </Reveal>
-          <div style={{ marginTop: 24 }}>
-            <Link to="/ai-byra-linkoping" className="btn btn-ghost">
-              Till AI-byrå i Linköping <span className="a"><ArrowRight size={14} /></span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-
-      <section className="section">
-        <div className="wrap">
-          <div className="sec-head">
-            <Reveal><div className="meta-label">Relaterade sidor</div></Reveal>
-            <Reveal delay={0.1}><h2 className="h2">Läs vidare.</h2></Reveal>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {RELATED.map((r) => (
-              <Link key={r.to} to={r.to} className="pill">{r.label} →</Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="cta-band">
-        <div className="wrap" style={{ position: "relative", zIndex: 1 }}>
-          <div className="meta-label">Nästa steg</div>
-          <h2 className="h2" style={{ marginTop: 18 }}>
-            Redo att <span className="it">börja?</span>
-          </h2>
-          <p className="lead" style={{ marginTop: 22 }}>Offert inom 24 timmar.</p>
-          <button onClick={() => open()} className="btn btn-moss" style={{ marginTop: 28 }}>
-            Begär offert <span className="a"><ArrowRight size={14} /></span>
-          </button>
-        </div>
-      </section>
-    </NordicLayout>
-  );
-};
-
-export default WebbyraLinkoping;
+export default function WebbyraLinkoping() {
+  return <ServiceGuide path="/webbyra-linkoping" title="Webbyrå i Linköping"
+    description="Aurora Media AB bygger hemsidor, bokningsflöden och webbplattformar i Linköping. Se två lokala exempel, vad en första version kostar och hur ett projekt går till."
+    intro="Vilken uppgift ska besökaren kunna lösa på er webbplats? Vi bygger hemsidor, bokningsflöden och digitala tjänster för företag i Linköping och Östergötland. Ett första samtal utgår från hur era kunder hittar er och vad som händer efter ett besök."
+    sections={[
+      { title: "Hemsidor för företag som tar emot förfrågningar", body: <>
+        <p>En blivande kund som söker efter en tjänst vill ofta veta tre saker innan hon hör av sig. Hjälper ni företag som hennes, kan hon se ett liknande uppdrag och vad behöver hon skicka för att få ett pris? Vi utgår från de frågor ni redan svarar på i telefon. De ger underlag till sidornas rubriker, exempel, prisinformation och formulär. Besökaren ska kunna gå direkt från en relevant tjänst till rätt kontaktperson.</p>
+        <p>Om ni bygger om en befintlig webbplats går vi igenom vilka adresser som får besök, vilka formulär ni använder och vilka sidor andra har länkat till. En sida som redan hjälper kunder kan behöva en tydligare kontaktväg och ändå behålla sin adress. Vid ett plattformsbyte tar vi med den kartläggningen fram till lanseringen. <Link to="/tjanster/hemsidor">Läs om hemsidor och webbplattformar.</Link></p>
+      </> },
+      { title: "Bokning, e-handel och interna system", body: <>
+        <p>För ett företag som säljer tider eller övernattningar fortsätter kundresan när bokningen är klar. Kunden behöver en bekräftelse, rätt uppgifter inför besöket och en enkel väg att ändra sina val. Vi börjar med att följa en bokning genom de system ni använder. Då ser vi var kunden behöver vägledning och var personalen måste föra över uppgifter för hand.</p>
+        <p>Om webbplatsen ska ta emot betalningar kommer vi överens om vad som händer vid en avbruten beställning, en retur eller en ändrad order. För ett internt verktyg börjar vi med en medarbetares arbetsdag. Det kan vara den som fördelar jobb, följer upp en offert eller stämmer av fakturaunderlag. Vi bygger en första version runt den uppgiften. <Link to="/fortnox-integration">Så arbetar vi med Fortnox och fakturaunderlag.</Link></p>
+      </> },
+      { title: "Sökbarhet och innehåll", body: <>
+        <p>Varje viktig tjänst får en egen adress och ett tydligt svar på vad ni erbjuder. Vi granskar rubriker, länkar, bildstorlekar och hur sidan fungerar på mobil. Inför lanseringen läser vi även den HTML som en besökare får innan webbläsaren startar JavaScript. Där ska det gå att hitta tjänsten, dess prisuppgifter, referenser och vägen vidare.</p>
+        <p>Vi kommer överens om vad som räknas som en relevant förfrågan. Om tjänsten bara finns inom ett visst område behöver det synas före formuläret. Har ni flera erbjudanden ska det gå att se vilket kunden frågar om. Den skillnaden gör det lättare att bedöma en förändring när sökdata och inkomna förfrågningar börjar ge underlag. <Link to="/tjanster/seo">Se vad som ingår i arbetet med SEO.</Link></p>
+      </> },
+      { title: "Två projekt vid Bergs slussar i Ljungsbro", body: <>
+        <h3>GoGlamping Sweden – från bild till bokning</h3>
+        <p>För vår egen glamping vid Göta kanal byggde vi en bokningssajt där gästen kan se boendet och gå vidare till en ledig vistelse. Den första versionen tog en vecka att bygga enligt projektredovisningen. Uppgiften här var att få bilder, boendebeskrivningar och bokningssystem att hänga ihop på mobil. <Link to="/arbete/goglamping-sweden">Se bokningssajten och hur vi byggde den.</Link></p>
+        <h3>Stayboost – arbetet efter bokningen</h3>
+        <p>På samma anläggning använder vi Stayboost för gästinformation, tillval och digital incheckning. Vid avstämningen den 3 september 2026 hade verksamheten registrerat 156 bokningar och 138 digitala incheckningar. De betalda tillvalen uppgick till 13 904 kronor. Siffrorna beskriver användningen på vår egen anläggning. <Link to="/arbete/bergs-slussar-stayboost">Läs caset med datum och mätunderlag.</Link></p>
+      </> },
+      { title: "Så går ett webbprojekt till", body: <>
+        <p>Ta med en kundfråga, en gammal offert eller en länk till något som krånglar. Vi går igenom hur det fungerar i dag och väljer tillsammans ett flöde att börja med. Ni får sedan ett förslag med sidor, innehåll, beroenden, pris och vem som ansvarar för varje underlag. Om ni har en befintlig leverantör behöver vi veta vem som sköter domän, mejl och bokning.</p>
+        <p>Ni får prova en testversion med egna exempel. Vi går igenom den på en telefon, testar att skicka en förfrågan och kontrollerar att den faktiskt går att följa upp. När ni har godkänt leveransen går vi igenom åtkomst, redigering och vad som händer om något behöver ändras efteråt. Det ska vara tydligt vem som kan uppdatera en tjänstetext och vem som kan felsöka ett formulär.</p>
+      </> },
+      { title: "Vad kostar en webbplats?", body: <>
+        <p>En avgränsad prototyp börjar på 4 900 kronor exklusive moms. För en första lanseringsbar produkt börjar MVP-paketet på 11 900 kronor. Antalet sidmallar, mängden innehåll och kopplingarna till andra system påverkar offerten. Ett formulär som skickar ett mejl och en kundportal med inloggning kräver olika arbete även om båda har en enda startsida.</p>
+        <p>Inför beslutet skiljer vi på arbetet med att bygga sidan och löpande kostnader för exempelvis drift, betalning eller bokningssystem. Ni kan prioritera det som behövs för första lanseringen och senare beställa tillägg utifrån hur kunderna använder sajten. <Link to="/priser">Jämför paketen och se vad de omfattar.</Link></p>
+      </> },
+    ]} questions={[
+      { q: "Kan vi behålla vår domän och e-post?", a: "Ja. Vi kartlägger nuvarande inställningar och planerar vilka ändringar webbplatsen behöver. Ni behåller tillgång till era konton och vi kontrollerar både webbplatsen och kontaktvägarna vid flytten." },
+      { q: "Kan ni hjälpa oss om vi redan har en webbplats?", a: "Ja. Skicka länken och beskriv var kunder eller medarbetare fastnar. Vi kan börja med en tjänstesida, ett formulär eller en integration och bedöma vad som är värt att behålla." },
+      { q: "Tar ni möten i Linköping?", a: "Ja. Vi utgår från Linköpings kommun och bokar möten i området efter överenskommelse. För en första bedömning går det också bra att skicka en beskrivning till info@auroramedia.se." },
+    ]} />;
+}

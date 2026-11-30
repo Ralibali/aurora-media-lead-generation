@@ -28,6 +28,7 @@ export interface Article {
   keyword: string;
   intro: string;
   sections: ArticleSection[];
+  sourceLinks?: { name: string; url: string }[];
   faq: ArticleFAQ[];
   relatedSlugs: string[];
   ctaHref?: string;

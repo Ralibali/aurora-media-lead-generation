@@ -1,8 +1,10 @@
+import ServiceDetails from "@/components/ServiceDetails";
+import { SEO, faqSchema } from "@/components/SEO";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { VkNav as SiteHeader, VkFooter as SiteFooter } from "@/components/verkstad/VerkstadLayout";
 import "@/styles/verkstad.css";
-import { setSEOMeta, setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
+import { setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
 
 const F = "'Fraunces',Georgia,serif";
 const I = "'Inter',system-ui,sans-serif";
@@ -57,12 +59,6 @@ const related = [
 
 const GoogleAds = () => {
   useEffect(() => {
-    setSEOMeta({
-      title: "Google Ads från 3 900 kr setup | Aurora Media Linköping",
-      description:
-        "Google Ads-setup, sökkampanjer, Performance Max, conversion tracking. Fast pris från 3 900 kr. Optimering 2 490 kr/mån.",
-      canonical: "/tjanster/google-ads",
-    });
     setBreadcrumb([
       { name: "Hem", url: "/" },
       { name: "Tjänster", url: "/tjanster" },
@@ -73,6 +69,7 @@ const GoogleAds = () => {
 
   return (
     <div className="verkstad" style={{ minHeight: "100vh" }}>
+      <SEO title={"Google Ads från 3 900 kr setup | Aurora Media Linköping"} description={"Google Ads-setup, sökkampanjer, Performance Max, conversion tracking. Fast pris från 3 900 kr. Optimering 2 490 kr/mån."} canonical={"/tjanster/google-ads"} jsonLd={faqSchema(faqs)} />
       <SiteHeader />
       <main id="main">
 
@@ -97,10 +94,7 @@ const GoogleAds = () => {
               marginBottom: "clamp(20px,3vw,32px)",
             }}
           >
-            Annonser som{" "}
-            <em style={{ fontStyle: "italic", color: "#3E444B" }}>
-              faktiskt konverterar.
-            </em>
+            Google Ads och sökannonsering för företag
           </h1>
           <p
             style={{
@@ -123,7 +117,7 @@ const GoogleAds = () => {
         {/* ── Vad som ingår ────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vad som ingår</p>
+          <h2 style={eyebrow}>Det här ingår</h2>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
             {includes.map((item, i) => (
               <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 20 }}>
@@ -141,7 +135,7 @@ const GoogleAds = () => {
         {/* ── Process ──────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>så jobbar vi</p>
+          <h2 style={eyebrow}>Så går det till</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {process.map((step, i) => (
               <div
@@ -169,10 +163,12 @@ const GoogleAds = () => {
           </div>
         </section>
 
+        <ServiceDetails service="googleAds" />
+
         {/* ── FAQ ──────────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vanliga frågor</p>
+          <h2 style={eyebrow}>Vanliga frågor</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {faqs.map((faq) => (
               <div

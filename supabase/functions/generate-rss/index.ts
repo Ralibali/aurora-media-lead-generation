@@ -21,9 +21,9 @@ const articles = [
       "Komplett guide till att bygga SaaS-produkter med AI-kodningsverktyg som Lovable, Bolt och Emergent. Verktyg, kostnader och steg-för-steg-process.",
   },
   {
-    slug: "lovable-eller-bolt-eller-emergent",
-    title: "Lovable, Bolt eller Emergent – vilket AI-verktyg ska du välja?",
-    publishedDate: "2026-01-22",
+    slug: "lovable-vs-bolt-vs-cursor-2026",
+    title: "Lovable, Bolt eller Cursor – databas, kod och prototyp",
+    publishedDate: "2026-05-03",
     category: "AI-verktyg",
     description:
       "Jämförelse mellan Lovable, Bolt.new och Emergent baserat på 7+ produkter. Styrkor, svagheter, priser och rekommendationer.",
@@ -93,14 +93,6 @@ const articles = [
       "Detaljerad jämförelse Supabase vs Firebase 2026. Pris, funktioner, EU-data, ekosystem och rekommendationer per projekttyp.",
   },
   {
-    slug: "fortnox-integration-saas",
-    title: "Integrera Fortnox med din SaaS – komplett guide",
-    publishedDate: "2026-04-05",
-    category: "Integration",
-    description:
-      "Komplett guide till Fortnox API-integration i SaaS-produkter. Authentication, vanliga endpoints och vanliga fallgropar.",
-  },
-  {
     slug: "traditionell-webbyra-vs-ai-byggare",
     title: "Traditionell webbyrå eller AI-byggare – jämförelse",
     publishedDate: "2026-04-12",
@@ -126,7 +118,7 @@ const buildRss = (): string => {
 
   const items = sorted
     .map((a) => {
-      const url = `${SITE_URL}/artiklar/${a.slug}`;
+      const url = `${SITE_URL}/blogg/${a.slug}`;
       const pubDate = new Date(`${a.publishedDate}T08:00:00Z`).toUTCString();
       return `    <item>
       <title>${escapeXml(a.title)}</title>
@@ -143,7 +135,7 @@ const buildRss = (): string => {
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>Aurora Media – Artiklar om AI-kodning och SaaS-utveckling</title>
-    <link>${SITE_URL}/artiklar</link>
+    <link>${SITE_URL}/blogg</link>
     <atom:link href="${SITE_URL}/rss.xml" rel="self" type="application/rss+xml" />
     <description>Erfarenheter, jämförelser och konkreta siffror från att bygga SaaS-produkter med AI-verktyg som Lovable, Bolt och Emergent.</description>
     <language>sv-SE</language>

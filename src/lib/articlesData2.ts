@@ -144,7 +144,6 @@ export const articles7to12: Article[] = [
     ],
     relatedSlugs: [
       "vad-kostar-saas-utveckling-2026",
-      "fortnox-integration-saas",
       "bygga-saas-med-ai-2026",
       "saas-utvecklare-linkoping",
     ],
@@ -219,7 +218,7 @@ export const articles7to12: Article[] = [
     relatedSlugs: [
       "bygga-saas-med-ai-2026",
       "mvp-utveckling-for-startup",
-      "lovable-eller-bolt-eller-emergent",
+      "lovable-vs-bolt-vs-cursor-2026",
       "vad-kostar-saas-utveckling-2026",
     ],
   },
@@ -297,8 +296,7 @@ export const articles7to12: Article[] = [
     ],
     relatedSlugs: [
       "bygga-saas-med-ai-2026",
-      "lovable-eller-bolt-eller-emergent",
-      "fortnox-integration-saas",
+      "lovable-vs-bolt-vs-cursor-2026",
       "vad-kostar-saas-utveckling-2026",
     ],
   },

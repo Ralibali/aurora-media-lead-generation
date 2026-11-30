@@ -26,6 +26,7 @@ export const FILM_INDEX = [
 export type FilmChapterId = (typeof FILM_INDEX)[number]["id"];
 
 const SITE_LINKS: [string, string][] = [
+  ["/ai-byra-linkoping", "AI-byrå i Linköping"], ["/fortnox-integration", "Fortnox-integration"],
   ["/tjanster", "Tjänster"], ["/priser", "Priser & upplägg"], ["/arbete", "Våra projekt"], ["/ai-karta", "Gratis AI-karta"],
   ["/verktyg", "Gratis verktyg"], ["/blogg", "Guider & insikter"], ["/portal", "Kundportal"], ["/om", "Om Aurora"], ["/kontakt", "Kontakt"],
 ];
@@ -81,7 +82,11 @@ export function FilmHeader({ variant = "page", ink, now, solid, onJump }: Header
       <Link to="/" className="fc-brand" aria-label="Aurora Media – startsidan"><SunMark className="fc-mark" /><span>AURORA.md</span><i aria-hidden="true" /></Link>
       <p className="fc-now" aria-hidden="true">{now}</p>
       <div className="fc-actions">
-        <button type="button" className="fc-cta" onClick={() => contact(`${variant}_header`)}>Boka samtal</button>
+        <nav className="fc-service-nav" aria-label="Våra huvudtjänster">
+          <Link to="/ai-byra-linkoping">AI-byrå i Linköping</Link>
+          <Link to="/fortnox-integration">Fortnox-integration</Link>
+        </nav>
+        <a className="fc-cta" href="/kontakt" onClick={event => { event.preventDefault(); contact(`${variant}_header`); }}>Boka samtal</a>
         <button ref={buttonRef} type="button" className="fc-index" aria-expanded={menuOpen} aria-controls="fc-menu" onClick={() => setMenuOpen(true)}>index <span aria-hidden="true" className="fc-burger" /></button>
       </div>
     </header>
@@ -114,8 +119,7 @@ export function FilmHeader({ variant = "page", ink, now, solid, onJump }: Header
 }
 
 export const CITIES: [string, string][] = [
-  ["Linköping", "/ai-byra-linkoping"], ["Norrköping", "/ai-byra-norrkoping"], ["Stockholm", "/ai-byra-stockholm"], ["Göteborg", "/ai-byra-goteborg"],
-  ["Malmö", "/ai-byra-malmo"], ["Uppsala", "/ai-byra-uppsala"], ["Motala", "/ai-byra-motala"], ["Nyköping", "/ai-byra-nykoping"],
+  ["Linköping", "/ai-byra-linkoping"], ["Norrköping", "/ai-byra-norrkoping"],
 ];
 
 /** The closing scene of every page: a set with the wordmark, then the full link index. */
@@ -146,6 +150,8 @@ export function FilmFooter({ cta = true }: { cta?: boolean }) {
         <div className="fc-links-grid">
           <div>
             <h4>Tjänster</h4>
+            <Link to="/ai-byra-linkoping">AI-byrå i Linköping</Link>
+            <Link to="/fortnox-integration">Fortnox-integration</Link>
             <Link to="/tjanster">Alla tjänster</Link>
             <Link to="/tjanster/hemsidor">Hemsidor</Link>
             <Link to="/tjanster/mobilapp">Mobilapp</Link>
@@ -181,7 +187,7 @@ export function FilmFooter({ cta = true }: { cta?: boolean }) {
             <Link to="/blogg">Guider & insikter</Link>
             <Link to="/villkor">Villkor</Link>
             <Link to="/integritetspolicy">Integritetspolicy</Link>
-            <span className="fc-org">Org.nr 559272-0220</span>
+            <address className="fc-org">Aurora Media AB<br />Säte i Linköping<br />Postadress: Kivra, 106 31 Stockholm<br />Org.nr 559272-0220</address>
           </div>
         </div>
         <div className="fc-bottom">

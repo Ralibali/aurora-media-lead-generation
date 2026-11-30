@@ -1,19 +1,13 @@
-import { useEffect } from "react";
 import { useLocation, Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
+import { indexableCity } from "@/lib/routePolicy";
+import { SEO, buildBreadcrumbSchema, faqSchema, SITE_URL } from "@/components/SEO";
+import RegionalProjects from "@/components/RegionalProjects";
 import NotFound from "@/pages/NotFound";
 import { useContactModal } from "@/components/ContactModal";
 import { getCity, getCitySeo, cities } from "@/lib/cityContent";
 import { paket } from "@/components/PaketSection";
-import {
-  setSEOMeta,
-  setJsonLd,
-  setBreadcrumb,
-  removeJsonLd,
-  organizationSchema,
-  SITE_URL,
-} from "@/lib/seoHelpers";
 
 export default function CityPage() {
   const location = useLocation();
@@ -28,76 +22,6 @@ export default function CityPage() {
   const seoTitle = seo ? (isAiVariant ? seo.metaTitleAI : seo.metaTitleSaaS) : "";
   const seoDescription = seo ? (isAiVariant ? seo.metaDescAI : seo.metaDescSaaS) : "";
 
-  useEffect(() => {
-    if (!city || !seo || !slug) {
-      return;
-    }
-
-
-    setSEOMeta({
-      title: seoTitle,
-      description: seoDescription,
-      canonical: `${SITE_URL}/${routeVariant}-${slug}`,
-    });
-
-    let metaKw = document.querySelector<HTMLMetaElement>('meta[name="keywords"]');
-    if (seo.keywords) {
-      if (!metaKw) {
-        metaKw = document.createElement("meta");
-        metaKw.setAttribute("name", "keywords");
-        document.head.appendChild(metaKw);
-      }
-      metaKw.setAttribute(
-        "content",
-        Array.isArray(seo.keywords) ? seo.keywords.join(", ") : seo.keywords,
-      );
-    }
-
-    const breadcrumbLabel = isAiVariant
-      ? `AI-byrå ${city.city}`
-      : `SaaS-utveckling ${city.city}`;
-
-    setBreadcrumb([
-      { name: "Hem", url: SITE_URL },
-      { name: breadcrumbLabel, url: `${SITE_URL}/${routeVariant}-${slug}` },
-    ]);
-
-    setJsonLd("city-localbusiness", {
-      "@context": "https://schema.org",
-      "@type": "ProfessionalService",
-      "@id": `${SITE_URL}/${routeVariant}-${slug}#service`,
-      name: `Aurora Media – ${breadcrumbLabel}`,
-      description: seoDescription,
-      url: `${SITE_URL}/${routeVariant}-${slug}`,
-      areaServed: { "@type": "City", name: city.city },
-      makesOffer: paket.map((p: { name: string; price?: string }) => ({
-        "@type": "Offer",
-        name: p.name,
-        priceCurrency: "SEK",
-      })),
-    });
-
-    const faqItems = city.faqs ?? [];
-    if (faqItems.length > 0) {
-      setJsonLd("city-faq", {
-        "@context": "https://schema.org",
-        "@type": "FAQPage",
-        mainEntity: faqItems.map((item: { q: string; a: string }) => ({
-          "@type": "Question",
-          name: item.q,
-          acceptedAnswer: { "@type": "Answer", text: item.a },
-        })),
-      });
-    }
-
-    setJsonLd("city-organization", organizationSchema);
-
-    return () => {
-      removeJsonLd("city-localbusiness");
-      removeJsonLd("city-faq");
-      removeJsonLd("city-organization");
-    };
-  }, [slug, city, seo, isAiVariant, routeVariant, seoTitle, seoDescription]);
 
   if (!city || !seo || !slug) return <NotFound />;
 
@@ -112,11 +36,17 @@ export default function CityPage() {
     ? `SaaS-utveckling i ${city.city}`
     : `AI-byrå i ${city.city}`;
 
-  const otherCities = cities.filter((c) => c.slug !== slug).slice(0, 3);
+  const otherCities = cities.filter((c) => c.slug !== slug && indexableCity(c.slug)).slice(0, 3);
   const faqItems: { q: string; a: string }[] = city.faqs ?? [];
 
   return (
     <NordicLayout>
+      <SEO title={seoTitle} description={seoDescription} canonical={location.pathname} noindex={!indexableCity(slug)}
+        jsonLd={[
+          buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: breadcrumbLabel, url: location.pathname }]),
+          { "@context": "https://schema.org", "@type": "Service", name: breadcrumbLabel, areaServed: city.city, provider: { "@id": SITE_URL + "/#organization" } },
+          ...(faqItems.length ? [faqSchema(faqItems)] : []),
+        ]} />
       {/* Hero */}
       <section className="page-hero">
         <div className="wrap">
@@ -125,7 +55,7 @@ export default function CityPage() {
           </Reveal>
           <Reveal delay={0.1}>
             <h1 className="hero-line" style={{ marginTop: 18, fontSize: "clamp(2rem,5.4vw,4.4rem)", maxWidth: "20ch" }}>
-              {seo.h1Pre} <span className="it">{seo.h1Em}</span>
+              {isAiVariant ? "AI-byrå för företag i" : "SaaS-utveckling för företag i"} <span className="it">{city.city}</span>
             </h1>
           </Reveal>
           <Reveal delay={0.2}>
@@ -220,6 +150,8 @@ export default function CityPage() {
           )}
         </div>
       </section>
+
+      <RegionalProjects route={`${routeVariant}-${slug}`} />
 
       {/* FAQ */}
       {faqItems.length > 0 && (

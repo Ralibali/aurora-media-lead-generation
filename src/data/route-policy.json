@@ -1,0 +1,23 @@
+{
+  "redirects": {
+    "/index": "/",
+    "/sitewatch": "/aurora-watch",
+    "/aurora-care": "/care",
+    "/aurora-sight": "/ai-synlighet",
+    "/aurora-local": "/lokal-synlighet",
+    "/aurora-voice": "/ai-receptionist",
+    "/contact-2": "/kontakt",
+    "/om-oss-2": "/om",
+    "/post-3": "/blogg",
+    "/post-5": "/blogg",
+    "/blog": "/blogg",
+    "/artiklar": "/blogg",
+    "/webbbyra-linkoping": "/webbyra-linkoping",
+    "/ai-konsult-linkoping": "/ai-byra-linkoping",
+    "/blogg/fortnox-integration-saas": "/fortnox-integration",
+    "/blogg/lovable-eller-bolt-eller-emergent": "/blogg/lovable-vs-bolt-vs-cursor-2026",
+    "/blogg/ai-for-foretag-linkoping-2026": "/blogg/ai-for-foretag-linkoping"
+  },
+  "indexableCities": ["linkoping", "norrkoping"],
+  "gone": ["/blocks-01", "/blocks-03", "/cases", "/checka-in", "/destination", "/elements/hotspot", "/elements/logo", "/elements/pages/our-stores", "/elements/pages/size-chart"]
+}

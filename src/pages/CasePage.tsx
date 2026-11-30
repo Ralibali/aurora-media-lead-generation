@@ -1,9 +1,7 @@
-import { useEffect } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { SEO, buildBreadcrumbSchema, SITE_URL } from "@/components/SEO";
+import NotFound from "./NotFound";
+import { Link, useParams } from "react-router-dom";
 import NordicLayout from "@/components/nordic/NordicLayout";
-import {
-  setSEOMeta, setBreadcrumb, removeJsonLd, setJsonLd, SITE_URL,
-} from "@/lib/seoHelpers";
 import {
   getPortfolioBySlug, getRelatedPortfolio, isPortfolioDraft,
   CATEGORY_LABEL, STATUS_LABEL,
@@ -13,49 +11,21 @@ const CasePage = () => {
   const { slug = "" } = useParams<{ slug: string }>();
   const project = getPortfolioBySlug(slug);
 
-  useEffect(() => {
-    if (!project) return;
-    const unpublished = isPortfolioDraft(project);
-    setSEOMeta({
-      title: `${project.name} – Case | Aurora Media`,
-      description: project.description,
-      canonical: `/arbete/${project.slug}`,
-      ogType: "article",
-      noindex: unpublished,
-    });
-    if (unpublished) {
-      return () => {
-        removeJsonLd("breadcrumb-jsonld");
-        removeJsonLd("case-creativework");
-      };
-    }
-    setBreadcrumb([
-      { name: "Hem", url: "/" },
-      { name: "Arbete", url: "/arbete" },
-      { name: project.name, url: `/arbete/${project.slug}` },
-    ]);
-    setJsonLd("case-creativework", {
-      "@context": "https://schema.org",
-      "@type": "CreativeWork",
-      name: project.name,
-      url: `${SITE_URL}/arbete/${project.slug}`,
-      description: project.description,
-      creator: { "@id": `${SITE_URL}/#organization` },
-      keywords: project.stack.join(", "),
-    });
-    return () => {
-      removeJsonLd("breadcrumb-jsonld");
-      removeJsonLd("case-creativework");
-    };
-  }, [project]);
 
-  if (!project) return <Navigate to="/arbete" replace />;
 
+  if (!project) return <NotFound />;
+
+  const path = "/arbete/" + project.slug;
   const related = getRelatedPortfolio(project.slug, 3);
 
   return (
     <NordicLayout>
-      <main id="main" style={{ paddingTop: "clamp(110px,14vw,150px)" }}>
+      <SEO title={project.name + " – Case | Aurora Media"} description={project.description} canonical={path} noindex={isPortfolioDraft(project)} ogType="article"
+        jsonLd={isPortfolioDraft(project) ? [] : [
+          { "@context": "https://schema.org", "@type": "CreativeWork", name: project.name, url: SITE_URL + path, description: project.description, creator: { "@id": SITE_URL + "/#organization" }, keywords: project.stack.join(", ") },
+          buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: "Arbete", url: "/arbete" }, { name: project.name, url: path }]),
+        ]} />
+      <div style={{ paddingTop: "clamp(110px,14vw,150px)" }}>
         {/* Back */}
         <div className="wrap" style={{ paddingBottom: 20 }}>
           <Link to="/arbete" className="mono" style={{ color: "var(--bone-mute)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -126,7 +96,7 @@ const CasePage = () => {
                 { label: "Lärdomar", content: project.lessons },
               ].filter((s) => s.content).map((s) => (
                 <div key={s.label} className="prose-section" style={{ paddingBottom: 28, borderBottom: "1px solid var(--hair)" }}>
-                  <p className="kicker" style={{ marginBottom: 12 }}>{s.label}</p>
+                  <h2 className="kicker" style={{ marginBottom: 12 }}>{s.label}</h2>
                   <p className="prose">{s.content}</p>
                 </div>
               ))}
@@ -135,6 +105,10 @@ const CasePage = () => {
             {/* Meta sidebar */}
             <aside style={{ alignSelf: "start" }}>
               <div className="case-meta" style={{ position: "sticky", top: 96 }}>
+                {project.evidence && <div className="case-meta-block">
+                  <h2 className="kicker">Underlag per {project.evidence.month}</h2>
+                  <p className="body" style={{ marginTop: 12 }}>{project.evidence.fact}</p>
+                </div>}
                 {project.buildTime && (
                   <div className="case-meta-block">
                     <p className="kicker" style={{ marginBottom: 8 }}>leveranstid</p>
@@ -207,7 +181,7 @@ const CasePage = () => {
             </Link>
           </div>
         </section>
-      </main>
+      </div>
     </NordicLayout>
   );
 };

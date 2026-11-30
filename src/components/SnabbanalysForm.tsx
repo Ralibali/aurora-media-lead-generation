@@ -172,7 +172,7 @@ const SnabbanalysForm = ({
 
   return (
     <form className={`snf-card${compact ? " compact" : ""}`} onSubmit={handleSubmit} noValidate>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <p className="snf-head">{heading}</p>
 
       {showCompany && (

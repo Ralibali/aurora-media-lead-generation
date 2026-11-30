@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/generate-static-pages.mjs && node scripts/patch-home-seo.mjs && node scripts/sanitize-static-seo.mjs && node scripts/generate-sitemap.mjs",
+    "build": "vite build --manifest && node scripts/prerender.mjs && node scripts/generate-sitemap.mjs && node scripts/check-static-seo.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
@@ -15,7 +15,7 @@
     "test:watch": "vitest",
     "check:visual": "node scripts/visual-regression.mjs",
     "editorial:check": "node scripts/editorial-check.mjs",
-    "prebuild": "npm run editorial:check",
+    "prebuild": "npm run editorial:check && node scripts/hosting-routes.mjs",
     "a11y:guard": "node scripts/accessibility-guard.mjs",
     "test:guardian-db": "node scripts/test-guardian-db.mjs"
   },

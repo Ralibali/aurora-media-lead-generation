@@ -14,6 +14,8 @@ const ARTICLE_DATA_FILES = [
   "articlesData7.ts",
 ];
 
+const { redirects } = JSON.parse(readFileSync(resolve(ROOT, "src/data/route-policy.json"), "utf8"));
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -96,7 +98,7 @@ export function loadArticles() {
     : [];
   const seen = new Set();
   return [...editorial, ...loadLegacyArticles()].filter((article) => {
-    if (!article?.slug || seen.has(article.slug)) return false;
+    if (!article?.slug || redirects["/blogg/" + article.slug] || seen.has(article.slug)) return false;
     seen.add(article.slug);
     return true;
   });

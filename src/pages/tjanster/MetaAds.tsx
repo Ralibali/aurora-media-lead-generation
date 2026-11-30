@@ -1,8 +1,10 @@
+import ServiceDetails from "@/components/ServiceDetails";
+import { SEO, faqSchema } from "@/components/SEO";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { VkNav as SiteHeader, VkFooter as SiteFooter } from "@/components/verkstad/VerkstadLayout";
 import "@/styles/verkstad.css";
-import { setSEOMeta, setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
+import { setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
 
 const F = "'Fraunces',Georgia,serif";
 const I = "'Inter',system-ui,sans-serif";
@@ -51,18 +53,12 @@ const faqs = [
 
 const related = [
   { name: "Google Ads", price: "3 900 kr setup", to: "/tjanster/google-ads" },
-  { name: "Content", price: "1 490 kr/artikel", to: "/tjanster/content" },
+  { name: "Content", price: "995 kr/artikel", to: "/tjanster/content" },
   { name: "Fotografering", price: "4 900 kr/halvdag", to: "/tjanster/fotografering" },
 ];
 
 const MetaAds = () => {
   useEffect(() => {
-    setSEOMeta({
-      title: "Meta Ads (Facebook + Instagram) från 3 900 kr | Aurora Media",
-      description:
-        "Setup av Facebook + Instagram-annonser med Meta Pixel, custom audiences och conversion tracking. Fast pris från 3 900 kr.",
-      canonical: "/tjanster/meta-ads",
-    });
     setBreadcrumb([
       { name: "Hem", url: "/" },
       { name: "Tjänster", url: "/tjanster" },
@@ -73,6 +69,7 @@ const MetaAds = () => {
 
   return (
     <div className="verkstad" style={{ minHeight: "100vh" }}>
+      <SEO title={"Meta Ads (Facebook + Instagram) från 3 900 kr | Aurora Media"} description={"Setup av Facebook + Instagram-annonser med Meta Pixel, custom audiences och conversion tracking. Fast pris från 3 900 kr."} canonical={"/tjanster/meta-ads"} jsonLd={faqSchema(faqs)} />
       <SiteHeader />
       <main id="main">
 
@@ -97,10 +94,7 @@ const MetaAds = () => {
               marginBottom: "clamp(20px,3vw,32px)",
             }}
           >
-            Facebook och Instagram-annonser{" "}
-            <em style={{ fontStyle: "italic", color: "#3E444B" }}>
-              som mäts rätt.
-            </em>
+            Annonsering på Facebook och Instagram
           </h1>
           <p
             style={{
@@ -123,7 +117,7 @@ const MetaAds = () => {
         {/* ── Vad som ingår ────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vad som ingår</p>
+          <h2 style={eyebrow}>Det här ingår</h2>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
             {includes.map((item, i) => (
               <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 20 }}>
@@ -141,7 +135,7 @@ const MetaAds = () => {
         {/* ── Process ──────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>så jobbar vi</p>
+          <h2 style={eyebrow}>Så går det till</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {process.map((step, i) => (
               <div
@@ -169,10 +163,12 @@ const MetaAds = () => {
           </div>
         </section>
 
+        <ServiceDetails service="metaAds" />
+
         {/* ── FAQ ──────────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vanliga frågor</p>
+          <h2 style={eyebrow}>Vanliga frågor</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {faqs.map((faq) => (
               <div

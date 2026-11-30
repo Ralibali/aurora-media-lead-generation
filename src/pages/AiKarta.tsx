@@ -292,7 +292,7 @@ const AiKarta = () => {
 
   return (
     <AiKartaShell>
-      <style>{CSS}</style>
+      <style dangerouslySetInnerHTML={{ __html: CSS }} />
 
       {/* HERO */}
       <section className="aik-hero">

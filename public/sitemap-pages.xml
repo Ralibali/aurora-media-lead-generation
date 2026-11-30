@@ -131,6 +131,16 @@
     <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://auroramedia.se/ai-personal</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://auroramedia.se/aurora-ops</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://auroramedia.se/ai-receptionist</loc>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
@@ -236,7 +246,7 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://auroramedia.se/ai-konsult-linkoping</loc>
+    <loc>https://auroramedia.se/fortnox-integration</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
@@ -277,136 +287,6 @@
   </url>
   <url>
     <loc>https://auroramedia.se/ai-byra-norrkoping</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-jonkoping</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-jonkoping</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-stockholm</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-stockholm</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-goteborg</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-goteborg</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-malmo</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-malmo</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-uppsala</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-uppsala</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-vasteras</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-vasteras</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-orebro</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-orebro</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-motala</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-motala</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-mjolby</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-mjolby</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-finspang</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-finspang</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-nykoping</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-nykoping</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-katrineholm</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-katrineholm</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/saas-utveckling-eskilstuna</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
-    <loc>https://auroramedia.se/ai-byra-eskilstuna</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>

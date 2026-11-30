@@ -1,16 +1,9 @@
-import { useEffect } from "react";
+import { SEO, SITE_URL, buildBreadcrumbSchema, faqSchema } from "@/components/SEO";
+import { serviceCases } from "@/data/serviceGuides";
 import { ArrowRight, Check, MapPin, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
-import {
-  setSEOMeta,
-  setBreadcrumb,
-  setJsonLd,
-  removeJsonLd,
-  organizationSchema,
-  SITE_URL,
-} from "@/lib/seoHelpers";
 
 export interface LocalLandingPageProps {
   slug: string; // e.g. "digital-marknadsforing-linkoping"
@@ -37,7 +30,6 @@ const LocalLandingPage = ({
   slug,
   metaTitle,
   metaDesc,
-  keywords,
   crumbLabel,
   eyebrow,
   h1,
@@ -61,64 +53,16 @@ const LocalLandingPage = ({
   const { open } = useContactModal();
   const pageUrl = `${SITE_URL}/${slug}`;
 
-  useEffect(() => {
-    setSEOMeta({
-      title: metaTitle,
-      description: metaDesc,
-      canonical: `/${slug}`,
-      keywords,
-    });
 
-    setBreadcrumb([
-      { name: "Hem", url: "/" },
-      { name: crumbLabel, url: `/${slug}` },
-    ]);
-
-    setJsonLd(`${slug}-org`, organizationSchema);
-    setJsonLd(`${slug}-service`, {
-      "@context": "https://schema.org",
-      "@type": "ProfessionalService",
-      "@id": `${pageUrl}#service`,
-      name: metaTitle,
-      description: metaDesc,
-      url: pageUrl,
-      image: `${SITE_URL}/og-image-sv.jpg`,
-      email: "info@auroramedia.se",
-      priceRange: "4900-89000+ SEK",
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Linköping",
-        addressRegion: "Östergötlands län",
-        addressCountry: "SE",
-      },
-      geo: { "@type": "GeoCoordinates", latitude: 58.4108, longitude: 15.6214 },
-      areaServed: [
-        { "@type": "City", name: "Linköping" },
-        { "@type": "AdministrativeArea", name: "Östergötland" },
-      ],
-      serviceType,
-    });
-
-    setJsonLd(`${slug}-faq`, {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: faqs.map((f) => ({
-        "@type": "Question",
-        name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    });
-
-    return () => {
-      removeJsonLd(`${slug}-org`);
-      removeJsonLd(`${slug}-service`);
-      removeJsonLd(`${slug}-faq`);
-      removeJsonLd("breadcrumb-jsonld");
-    };
-  }, [slug, pageUrl, metaTitle, metaDesc, keywords, crumbLabel, serviceType, faqs]);
 
   return (
     <NordicLayout>
+      <SEO title={metaTitle} description={metaDesc} canonical={pageUrl}
+        jsonLd={[
+          buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: crumbLabel, url: pageUrl }]),
+          { "@context": "https://schema.org", "@type": "Service", name: crumbLabel, serviceType, description: metaDesc, url: pageUrl, provider: { "@id": SITE_URL + "/#organization" }, areaServed: "Linköping och Östergötland" },
+          faqSchema(faqs),
+        ]} />
       <section className="page-hero">
         <div className="wrap">
           <div
@@ -275,6 +219,21 @@ const LocalLandingPage = ({
           </div>
         </div>
       </section>
+
+      <section className="section"><div className="wrap">
+        <h2 className="h2">Exempel från Linköpingsområdet</h2>
+        <div className="service-prose">
+          {([serviceCases.booking, serviceCases.stayboost]).map(project => <div key={project.path}>
+            <h3><Link to={project.path}>{project.name}</Link></h3><p>{project.text}</p>
+          </div>)}
+        </div>
+        <h2 className="h2">Pris och första uppdrag</h2>
+        <div className="service-prose">
+          <p>Skicka en länk eller ett anonymiserat exempel på det ni vill få hjälp med. Berätta vem hos er som använder lösningen och vilket beslut den personen behöver kunna ta. För ett företag som arbetar lokalt kan skillnaden mellan två till synes lika förfrågningar vara stor. En kund kan vara redo att boka, medan en annan fortfarande jämför vad som ingår i olika alternativ.</p>
+          <p>Efter genomgången får ni veta vad den första leveransen omfattar, hur den går att kontrollera och vilka uppgifter vi behöver från er. Ni ser priset före start och kan ta ställning till utveckling, innehåll och löpande arbete var för sig. Om erbjudandet innefattar annonsering skiljer vi även mediabudgeten från byråns arbete. <Link to="/priser">Se aktuella priser och upplägg.</Link></p>
+          <p>Vid uppföljningen utgår vi från samma exempel som ni visade från början. Vi går igenom vad som nu går att göra, var någon fortfarande behöver hjälpa till för hand och vilka frågor som dykt upp när personal eller kunder provat leveransen. Ni kan sedan avgöra om nästa beställning ska omfatta fler användare, fler tjänster eller en justering i det flöde ni redan har.</p>
+        </div>
+      </div></section>
 
       <section className="section">
         <div className="wrap">

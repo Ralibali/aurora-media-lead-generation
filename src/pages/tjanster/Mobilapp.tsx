@@ -1,8 +1,10 @@
+import ServiceDetails from "@/components/ServiceDetails";
+import { SEO, faqSchema } from "@/components/SEO";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { VkNav as SiteHeader, VkFooter as SiteFooter } from "@/components/verkstad/VerkstadLayout";
 import "@/styles/verkstad.css";
-import { setSEOMeta, setJsonLd, setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
+import { setJsonLd, setBreadcrumb, removeJsonLd } from "@/lib/seoHelpers";
 
 const F = "'Fraunces',Georgia,serif";
 const I = "'Inter',system-ui,sans-serif";
@@ -70,12 +72,6 @@ const related = [
 
 const Mobilapp = () => {
   useEffect(() => {
-    setSEOMeta({
-      title: "React Native apputveckling | Appar för iOS och Android | Aurora Media",
-      description:
-        "Aurora Media är experter på React Native och bygger moderna appar för iOS och Android: kundappar, interna appar, MVP:er, SaaS-appar och AI-drivna mobila lösningar.",
-      canonical: "/tjanster/mobilapp",
-    });
     setBreadcrumb([
       { name: "Hem", url: "/" },
       { name: "Tjänster", url: "/tjanster" },
@@ -87,6 +83,7 @@ const Mobilapp = () => {
 
   return (
     <div className="verkstad" style={{ minHeight: "100vh" }}>
+      <SEO title={"React Native apputveckling | Appar för iOS och Android | Aurora Media"} description={"Aurora Media är experter på React Native och bygger moderna appar för iOS och Android: kundappar, interna appar, MVP:er, SaaS-appar och AI-drivna mobila lösningar."} canonical={"/tjanster/mobilapp"} jsonLd={faqSchema(faqs)} />
       <SiteHeader />
       <main id="main">
 
@@ -111,10 +108,7 @@ const Mobilapp = () => {
               marginBottom: "clamp(20px,3vw,32px)",
             }}
           >
-            Appar byggda av experter,{" "}
-            <em style={{ fontStyle: "italic", color: "#3E444B" }}>
-              kod du äger.
-            </em>
+            Apputveckling för iOS och Android
           </h1>
           <p
             style={{
@@ -137,7 +131,7 @@ const Mobilapp = () => {
         {/* ── Vad som ingår ────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vad som ingår</p>
+          <h2 style={eyebrow}>Det här ingår</h2>
           <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 12 }}>
             {includes.map((item, i) => (
               <li key={item} style={{ display: "flex", alignItems: "flex-start", gap: 20 }}>
@@ -155,7 +149,7 @@ const Mobilapp = () => {
         {/* ── Process ──────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>så jobbar vi</p>
+          <h2 style={eyebrow}>Så går det till</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {process.map((step, i) => (
               <div
@@ -183,10 +177,12 @@ const Mobilapp = () => {
           </div>
         </section>
 
+        <ServiceDetails service="mobilapp" />
+
         {/* ── FAQ ──────────────────────────────────────────────────────── */}
         <section className="wrap" style={{ paddingBottom: "clamp(64px,8vw,96px)" }}>
           <div style={RULE} />
-          <p style={eyebrow}>vanliga frågor</p>
+          <h2 style={eyebrow}>Vanliga frågor</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 0, borderTop: "0.5px solid #EBE9E3" }}>
             {faqs.map((faq) => (
               <div

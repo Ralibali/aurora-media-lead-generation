@@ -1,11 +1,10 @@
-import { useEffect } from "react";
 import { ArrowRight, ArrowUpRight, Boxes, Check, Network } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
 import { AURORA_PRODUCTS, PRODUCT_GROUPS, PRODUCT_STATUS_LABEL, type AuroraProduct, type AuroraProductGroup } from "@/data/products";
-import { setSEOMeta } from "@/lib/seoHelpers";
+
 
 const GROUP_ORDER: AuroraProductGroup[] = ["platform", "vertical", "venture"];
 
@@ -34,19 +33,9 @@ const ProductLink = ({ product }: { product: AuroraProduct }) => {
 const Produkter = () => {
   const { open } = useContactModal();
 
-  useEffect(() => {
-    setSEOMeta({
-      title: "Produkter och plattformar | Aurora Media AB",
-      description: "Utforska Aurora Medias gemensamma plattform, branschsystem och egna digitala produkter – från Aurora Care till Aurora Transport och StayBoost.",
-      canonical: "/produkter",
-      ogImage: "/og-image-sv.jpg",
-    });
-  }, []);
-
   const liveCount = AURORA_PRODUCTS.filter((product) => product.status === "live").length;
 
   return <NordicLayout>
-    <main id="main">
       <section className="page-hero">
         <div className="wrap">
           <Reveal><p className="mono">Aurora Media AB · produktportfölj</p></Reveal>
@@ -104,7 +93,6 @@ const Produkter = () => {
           </div>
         </div>
       </section>
-    </main>
   </NordicLayout>;
 };
 

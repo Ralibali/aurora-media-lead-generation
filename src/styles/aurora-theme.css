@@ -1,6 +1,6 @@
 /* AURORA.md theme for every verkstad / nordic page.
    Loaded after verkstad.css; uses `.verkstad .aur` for nordic tokens so it
-   outranks the <style> block NordicLayout injects at runtime. */
+   outranks the scoped Nordic layout defaults. */
 
 .verkstad {
   --bjork: #f3eadb;

@@ -1,9 +1,8 @@
-import { useEffect } from "react";
+import AiProjectDetails from "@/components/AiProjectDetails";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check } from "lucide-react";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
-import { setSEOMeta } from "@/lib/seoHelpers";
 
 const TRACKS = [
   {
@@ -56,14 +55,7 @@ const TRUST = [
 
 const AiKonsultSverige = () => {
   const { open } = useContactModal();
-  useEffect(() => {
-    setSEOMeta({
-      title: "AI-konsult i Sverige – rådgivning och bygge | Aurora Media AB",
-      description: "AI-konsult som både råder och bygger: strategi, utbildning och konsultuppdrag på timme – eller fastprisprojekt med kod ni äger. Aurora Media AB.",
-      canonical: "/ai-konsult-sverige",
-      keywords: "AI-konsult Sverige, AI-rådgivning, AI-CTO, konsultuppdrag AI, utvecklingskonsult AI",
-    });
-  }, []);
+
 
   return (
     <NordicLayout>
@@ -72,7 +64,7 @@ const AiKonsultSverige = () => {
           <Reveal><p className="mono">ai-konsult sverige · två spår · samma person</p></Reveal>
           <Reveal delay={0.1}>
             <h1 className="hero-line" style={{ marginTop: 18, fontSize: "clamp(2rem,5.4vw,4.4rem)", maxWidth: "18ch" }}>
-              AI-konsult som råder. <span className="it">Och bygger.</span>
+              AI-konsult för svenska företag
             </h1>
           </Reveal>
           <Reveal delay={0.2}>
@@ -178,6 +170,7 @@ const AiKonsultSverige = () => {
         </div>
       </section>
 
+      <AiProjectDetails kind="consulting" />
       <section className="cta-band">
         <div className="wrap" style={{ position: "relative", zIndex: 1 }}>
           <div className="meta-label">Nästa steg</div>

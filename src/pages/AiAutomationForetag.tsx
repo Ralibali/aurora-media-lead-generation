@@ -1,9 +1,8 @@
-import { useEffect } from "react";
+import AiProjectDetails from "@/components/AiProjectDetails";
 import { Link } from "react-router-dom";
 import { ArrowRight, Check, X } from "lucide-react";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
-import { setSEOMeta, setJsonLd, setBreadcrumb } from "@/lib/seoHelpers";
 
 const PROBLEMS = [
   "Excel-filer som blivit affärskritiska men är svåra att lita på",
@@ -40,21 +39,7 @@ const PACKAGES = [
 
 const AiAutomationForetag = () => {
   const { open } = useContactModal();
-  useEffect(() => {
-    setSEOMeta({
-      title: "AI automation för företag | Automatisera Excel, leads och administration",
-      description: "Aurora Media hjälper företag ersätta Excel och manuella rutiner med AI-lösningar, automationer och interna system.",
-      canonical: "/ai-automation-foretag",
-    });
-    setBreadcrumb([{ name: "Hem", url: "/" }, { name: "AI automation för företag", url: "/ai-automation-foretag" }]);
-    setJsonLd("ai-automation-service", {
-      "@context": "https://schema.org", "@type": "Service",
-      name: "AI automation för företag",
-      provider: { "@type": "Organization", name: "Aurora Media AB", url: "https://auroramedia.se" },
-      areaServed: "Sverige",
-      description: "Aurora Media hjälper företag att ersätta manuella rutiner med AI-lösningar och skräddarsydda system.",
-    });
-  }, []);
+
 
   return (
     <NordicLayout>
@@ -63,7 +48,7 @@ const AiAutomationForetag = () => {
           <Reveal><p className="mono">ai · automation · effektivisering</p></Reveal>
           <Reveal delay={0.1}>
             <h1 className="hero-line" style={{ marginTop: 18, fontSize: "clamp(2rem,5.4vw,4.4rem)", maxWidth: "18ch" }}>
-              Från Excel-kaos till <span className="it">smarta AI-flöden.</span>
+              AI-automation och interna system för företag
             </h1>
           </Reveal>
           <Reveal delay={0.2}>
@@ -172,6 +157,7 @@ const AiAutomationForetag = () => {
         </div>
       </section>
 
+      <AiProjectDetails kind="automation" />
       <section className="cta-band">
         <div className="wrap" style={{ position: "relative", zIndex: 1 }}>
           <div className="meta-label">Nästa steg</div>

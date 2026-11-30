@@ -1,10 +1,9 @@
-import { useEffect } from "react";
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
 import { trackEvent } from "@/lib/analytics";
-import { setSEOMeta, setBreadcrumb, setJsonLd, removeJsonLd, SITE_URL } from "@/lib/seoHelpers";
+import { SEO, buildBreadcrumbSchema, faqSchema, SITE_URL } from "@/components/SEO";
 
 
 const STEPS = [
@@ -31,48 +30,17 @@ const FAQS = [
 
 const Process = () => {
   const { open } = useContactModal();
-  useEffect(() => {
-    setSEOMeta({
-      title: "Så jobbar vi — process från samtal till lansering | Aurora Media",
-      description:
-        "Fast pris, fast scope och fast deadline. Så jobbar Aurora Media: samtal, offert inom 24 h, bygge på 1–6 veckor och full kodöverlämning.",
-      canonical: "/process", ogImage: "/og-image-sv.jpg",
-    });
-    setBreadcrumb([
-      { name: "Hem", url: "/" },
-      { name: "Process", url: "/process" },
-    ]);
-    setJsonLd("process-faq", {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQS.map((f) => ({
-        "@type": "Question",
-        name: f.q,
-        acceptedAnswer: { "@type": "Answer", text: f.a },
-      })),
-    });
-    setJsonLd("process-howto", {
-      "@context": "https://schema.org",
-      "@type": "HowTo",
-      name: "Så jobbar Aurora Media – från samtal till lansering",
-      url: `${SITE_URL}/process`,
-      inLanguage: "sv-SE",
-      step: STEPS.map((s, i) => ({
-        "@type": "HowToStep",
-        position: i + 1,
-        name: s.name,
-        text: s.desc,
-      })),
-    });
-    return () => {
-      removeJsonLd("process-faq");
-      removeJsonLd("process-howto");
-    };
-  }, []);
-
-
   return (
     <NordicLayout>
+      <SEO title="Så jobbar vi — process från samtal till lansering | Aurora Media"
+        description="Från första samtal till offert, utveckling, test och kodöverlämning. Läs hur vi avgränsar ett bygge och hur ni följer arbetet."
+        canonical="/process" jsonLd={[
+          buildBreadcrumbSchema([{ name: "Hem", url: "/" }, { name: "Process", url: "/process" }]),
+          faqSchema(FAQS),
+          { "@context": "https://schema.org", "@type": "HowTo", name: "Så jobbar Aurora Media – från samtal till lansering",
+            url: SITE_URL + "/process", inLanguage: "sv-SE",
+            step: STEPS.map((step, i) => ({ "@type": "HowToStep", position: i + 1, name: step.name, text: step.desc })) },
+        ]} />
       <section className="page-hero">
         <div className="wrap">
           <Reveal><p className="mono">process · fyra steg</p></Reveal>

@@ -28,6 +28,8 @@ Aurora Media bygger ofta med React, TypeScript, Vite, Tailwind, shadcn/ui, Supab
 ## Viktiga URL:er
 
 - Startsida: https://auroramedia.se/
+- AI-byrå i Linköping: https://auroramedia.se/ai-byra-linkoping
+- Fortnox-integration: https://auroramedia.se/fortnox-integration
 - Tjänster: https://auroramedia.se/tjanster
 - Priser: https://auroramedia.se/priser
 - Case/projekt: https://auroramedia.se/arbete
@@ -73,7 +75,6 @@ Aurora Media bygger ofta med React, TypeScript, Vite, Tailwind, shadcn/ui, Supab
 - MVP-utveckling för startup: https://auroramedia.se/blogg/mvp-utveckling-for-startup
 - Bygga SaaS med AI 2026: https://auroramedia.se/blogg/bygga-saas-med-ai-2026
 - Vad kostar SaaS-utveckling 2026: https://auroramedia.se/blogg/vad-kostar-saas-utveckling-2026
-- Fortnox-integration i SaaS: https://auroramedia.se/blogg/fortnox-integration-saas
 
 ## Portfölj och erfarenhet
 

@@ -23,10 +23,10 @@ export const Reveal = ({
     const t = setTimeout(() => setForceShow(true), 1200);
     return () => clearTimeout(t);
   }, []);
-  if (reduce) return <>{children}</>;
+  if (reduce) return <div>{children}</div>;
   return (
     <motion.div
-      initial={{ opacity: 0, y: 14 }}
+      initial={false}
       whileInView={{ opacity: 1, y: 0 }}
       animate={forceShow ? { opacity: 1, y: 0 } : undefined}
       viewport={{ once: true, amount: 0.1 }}

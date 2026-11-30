@@ -112,9 +112,10 @@ export const setBreadcrumb = (items: { name: string; url: string }[]) => {
 
 export const organizationSchema = {
   "@context": "https://schema.org",
-  "@type": "ProfessionalService",
+  "@type": ["Organization", "ProfessionalService"],
   "@id": `${SITE_URL}/#organization`,
   name: "Aurora Media AB",
+  legalName: "Aurora Media AB",
   alternateName: "Aurora Media",
   url: SITE_URL,
   logo: `${SITE_URL}/og-image-sv.jpg`,
@@ -124,15 +125,12 @@ export const organizationSchema = {
   email: "info@auroramedia.se",
   address: {
     "@type": "PostalAddress",
-    addressLocality: "Linköping",
-    addressRegion: "Östergötlands län",
+    streetAddress: "Kivra",
+    postalCode: "106 31",
+    addressLocality: "Stockholm",
     addressCountry: "SE",
   },
-  geo: {
-    "@type": "GeoCoordinates",
-    latitude: 58.4108,
-    longitude: 15.6214,
-  },
+  location: { "@type": "Place", name: "Linköping", address: { "@type": "PostalAddress", addressLocality: "Linköping", addressRegion: "Östergötland", addressCountry: "SE" } },
   areaServed: { "@type": "Country", name: "Sweden" },
   priceRange: "4900-89000 SEK",
   foundingDate: "2020",
