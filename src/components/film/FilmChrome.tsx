@@ -187,7 +187,7 @@ export function FilmFooter({ cta = true }: { cta?: boolean }) {
             <Link to="/blogg">Guider & insikter</Link>
             <Link to="/villkor">Villkor</Link>
             <Link to="/integritetspolicy">Integritetspolicy</Link>
-            <address className="fc-org">Aurora Media AB<br />Säte i Linköping<br />Postadress: Kivra, 106 31 Stockholm<br />Org.nr 559272-0220</address>
+            <p className="fc-org">Aurora Media AB<br />Linköping<br />Org.nr 559272-0220</p>
           </div>
         </div>
         <div className="fc-bottom">

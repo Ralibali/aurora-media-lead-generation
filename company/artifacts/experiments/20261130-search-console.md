@@ -33,6 +33,6 @@ Följande utdrag finns på olika ställen i den byggda källan för webbyråsida
 
 **UNKNOWN** · Effekten på söktrafik och förfrågningar går att bedöma först efter publicering och ny genomsökning. Använd URL-inspektion för startsidan, AI-byrån och Fortnox-sidan. Skicka webbplatskartan och begär indexering av dessa tre adresser. Jämför de första 28 hela dagarna efter publicering med de föregående 28. Följ visningar, klick, CTR, position och inkomna förfrågningar per landningssida. Räkna med båda gamla artikeladresserna i jämförelseperiodens underlag.
 
-Sätet i Linköping och företagets registrerade postadress framgår i sidfoten. Ett publikt kundnummer, en eventuell besöksadress och profillänkar för Google Företagsprofil och LinkedIn behöver bekräftas av ägaren. Vid arbete i Google Företagsprofil används företagets verkliga kundmottagning eller serviceområde.
+Ägaren har valt e-post som offentlig kontaktväg. Webbplatsen visar Linköping som verksamhetsort och anger bolagets organisationsnummer. Telefon och fysisk adress utelämnas även i sökmotorernas företagsuppgifter på webbplatsen.
 
 När länken till omdömen finns kan ägaren välja fem kunder som själva har använt tjänsten. Ett kort meddelande att skicka personligen är ”Hej [namn]! Tack för samarbetet kring [uppdrag]. Om du vill får du gärna berätta på Google hur du upplevde arbetet med Aurora Media. Här kan du lämna ditt omdöme: [länk]. /Christoffer”.

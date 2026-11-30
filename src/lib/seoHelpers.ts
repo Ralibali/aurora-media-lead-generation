@@ -123,14 +123,7 @@ export const organizationSchema = {
   description:
     "AI-byrå i Linköping som bygger SaaS, AI-automationer och interna verktyg åt svenska företag. Från 4 900 kr. Leverans på veckor.",
   email: "info@auroramedia.se",
-  address: {
-    "@type": "PostalAddress",
-    streetAddress: "Kivra",
-    postalCode: "106 31",
-    addressLocality: "Stockholm",
-    addressCountry: "SE",
-  },
-  location: { "@type": "Place", name: "Linköping", address: { "@type": "PostalAddress", addressLocality: "Linköping", addressRegion: "Östergötland", addressCountry: "SE" } },
+  location: { "@type": "City", name: "Linköping" },
   areaServed: { "@type": "Country", name: "Sweden" },
   priceRange: "4900-89000 SEK",
   foundingDate: "2020",
@@ -195,12 +188,7 @@ export const organizationSchemaEn = {
   description:
     "Sweden-based AI-augmented developer building SaaS products in 2-4 weeks with Lovable, Bolt and Claude. 7 products shipped. Fixed price from $1,400.",
   email: "info@auroramedia.se",
-  address: {
-    "@type": "PostalAddress",
-    addressLocality: "Linköping",
-    addressRegion: "Östergötland County",
-    addressCountry: "SE",
-  },
+  location: organizationSchema.location,
   areaServed: { "@type": "Place", name: "Worldwide" },
   priceRange: "$1,400 - $8,500",
   foundingDate: "2020",

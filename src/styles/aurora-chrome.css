@@ -93,7 +93,7 @@
 .fc-links h4 { font-family: var(--fc-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--fc-hot); font-weight: 500; margin: 0 0 14px; }
 .fc-links a { display: block; color: var(--fc-cream) !important; text-decoration: none; padding: 4px 0; opacity: .78; }
 .fc-links a:hover { opacity: 1; color: var(--fc-pink) !important; }
-.fc-org { display: block; padding: 4px 0; opacity: .5; }
+.fc-org { margin: 0; padding: 4px 0; line-height: 1.6; opacity: .8; }
 .fc-bottom { max-width: 1240px; margin: 40px auto 0; padding-top: 22px; border-top: 1px solid rgba(243,234,219,.16); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; opacity: .6; }
 
 @media (max-width: 900px) {
@@ -125,5 +125,4 @@
 
 .fc-service-nav { display: flex; gap: 1rem; font: 600 .94rem var(--fc-sans); }
 .fc-service-nav a { color: inherit; }
-.fc-footer address.fc-org { font-style: normal; line-height: 1.6; opacity: .8; }
 @media (max-width: 900px) { .fc-service-nav { display: none; } }
