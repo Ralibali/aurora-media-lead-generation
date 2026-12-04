@@ -154,7 +154,7 @@ const Priser = () => {
               <div className="vk-receipts" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
                 {PACKAGES.map((item, index) => (
                   <Reveal key={item.num} delay={index * 0.06}>
-                    <article className="vk-receipt" style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%" }}>
+                    <article id={item.modalValue === "AI-automation" ? "aurora-ai-ops" : undefined} className="vk-receipt" style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%", scrollMarginTop: 96 }}>
                       {item.featured && <span className="vk-receipt-flag">POPULÄRAST</span>}
                       <span className="vk-receipt-stamp">Fast pris</span>
                       <div className="vk-receipt-tier">{item.num} · {item.time}</div>

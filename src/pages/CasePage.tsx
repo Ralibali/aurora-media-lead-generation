@@ -100,6 +100,14 @@ const CasePage = () => {
                   <p className="prose">{s.content}</p>
                 </div>
               ))}
+              {project.slug === "bergs-slussar-stayboost" && (
+                <div className="prose-section">
+                  <h2 className="kicker" style={{ marginBottom: 12 }}>Vill ni automatisera ert gästflöde?</h2>
+                  <p className="prose">I Aurora AI Ops börjar vi med ett arbetsmoment som ni sköter för hand, till exempel att sammanställa gästernas tillval före ankomst.</p>
+                  <p><a className="text-link" href="/priser#aurora-ai-ops">Se vad som ingår i Aurora AI Ops</a></p>
+                  <p><Link className="text-link" to="/oppna-siffror">Se mätunderlaget från vår glamping</Link></p>
+                </div>
+              )}
             </div>
 
             {/* Meta sidebar */}
