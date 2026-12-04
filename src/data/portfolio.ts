@@ -66,11 +66,11 @@ export const PORTFOLIO: PortfolioItem[] = [
     order: 0,
     shortLabel: "STAYBOOST · DOGFOOD",
     problem:
-      "Bergs Slussar Glamping är vår egen anläggning. Bokning går via Sirvoy på goglampingsweden.se. Det som saknades var flödet efter bokning: incheckning, pre-arrival-info, guest hub och merförsäljning av tillägg. Det sköttes manuellt.",
+      "På vår egen glamping fick vi tidigare förmedla ankomstinformation och hantera tillval manuellt. Vi behövde kunna se vilka gäster som hade checkat in och vad de hade beställt inför ankomsten.",
     solution:
-      "Stayboost automatiserar det flödet på samma anläggning: digital incheckning, pre-arrival SMS, guest hub och betalda tillägg. Frukost är den stora tilläggsposten. Siffrorna i sidokolumnen är first-party från stayboost-stats, verifierade 2026-09-03. Timmar sparade är inte mätta.",
+      "Med StayBoost får gästen ett sms före ankomst, kan checka in digitalt och välja tillägg. Vi följde upp användningen i anläggningens egen statistik den 3 september 2026. Då hade vi registrerat 138 digitala incheckningar och 13 904 kr i betalda tillägg. Timmar sparade är inte mätta.",
     lessons:
-      "Frukosten stod för 75,0 % av de betalda tillvalen, 10 430 kr av totalt 13 904 kr. Timmar sparade är inte mätta. Själva bokningssajten finns beskriven i vårt separata projekt GoGlamping Sweden (/arbete/goglamping-sweden).",
+      "Vid avstämningen 2026 stod frukost för 10 430 kr av totalt 13 904 kr. För en annan anläggning kan det vara sen utcheckning eller uthyrning som gästerna efterfrågar. Därför följer vi varje tillval för sig. Under säsongen 2027 erbjuder Bergs Slussar Glamping ingen frukost.",
     results: [
       { label: "bokningar", labelEn: "bookings", value: "156" },
       { label: "betalda tillägg", labelEn: "paid add-ons", value: "13 904 kr" },
