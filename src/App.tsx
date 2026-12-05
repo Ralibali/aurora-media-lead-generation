@@ -495,9 +495,9 @@ export const seoMap: Record<string, SEOConfig> = {
     canonical: "https://auroramedia.se/verktyg",
   },
   "/verktyg/ai-roi-kalkylator": {
-    title: "AI ROI-kalkylator – räkna ut besparing & återbetalning | Aurora Media",
+    title: "AI ROI-kalkylator – frigjord tid, drift och återbetalning | Aurora Media",
     description:
-      "Räkna ut hur mycket AI och automation kan spara ert företag per år, återbetalningstid och 3-års nettovärde. Gratis kalkylator utan inloggning.",
+      "Beräkna värdet av arbetstid som AI kan frigöra. Se hur projektkostnad och månadsdrift påverkar återbetalningstiden och nettovärdet efter tre år.",
     canonical: "https://auroramedia.se/verktyg/ai-roi-kalkylator",
   },
   "/verktyg/app-prisraknare": {
