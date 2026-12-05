@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.104.0';
 import { allowedUrl, checkWebsite, incidentState, isDue } from './check.ts';
 import { equalSecret, runnerActionAllowed } from './auth.ts';
@@ -76,7 +77,7 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const adminAccess = equalSecret(token, Deno.env.get('ADMIN_SECRET') ?? '');
+  const adminAccess = await authorizeAdminToken(token);
   const scheduler = equalSecret(token, Deno.env.get('GUARDIAN_CRON_SECRET') ?? '');
   const oidc = !adminAccess && !scheduler && await githubRunnerAccess(token);
   if (!adminAccess && !scheduler && !oidc) return json({ error: 'unauthorized' }, 401);

@@ -102,3 +102,5 @@ verify_jwt = false
 
 [functions.mailguard-check]
 verify_jwt = false
+[functions.admin-session]
+verify_jwt = false

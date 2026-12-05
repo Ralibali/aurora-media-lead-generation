@@ -1,5 +1,6 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 // admin-overview — aggregerar analytics för admin-hubben.
-// Skyddad via ADMIN_SECRET (Bearer) för att matcha list-leads.
+// Kräver administratörsbehörighet.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const cors = {
@@ -14,10 +15,9 @@ const json = (b: unknown, s = 200) =>
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
-  const adminPwd = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
-  if (!token || token !== adminPwd) return json({ error: "unauthorized" }, 401);
+  if (!(await authorizeAdminToken(token))) return json({ error: "unauthorized" }, 401);
 
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,

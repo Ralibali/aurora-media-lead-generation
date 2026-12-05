@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
@@ -15,8 +16,7 @@ const OUTCOMES = new Set(["faq_resolved","lead_captured","booking_request","hand
 
 function adminAuthorized(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const allowed = Deno.env.get("ADMIN_SECRET");
-  return Boolean(token && token === allowed);
+  return authorizeAdminToken(token);
 }
 
 async function provisionRuntime(pilot: Record<string, unknown>) {
@@ -49,7 +49,7 @@ async function provisionRuntime(pilot: Record<string, unknown>) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  if (!adminAuthorized(req)) return json({ error: "unauthorized" }, 401);
+  if (!(await adminAuthorized(req))) return json({ error: "unauthorized" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";

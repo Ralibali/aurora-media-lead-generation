@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.104.0';
 import { equalSecret } from '../_shared/secret.ts';
 import { sha256, validateIngest } from '../_shared/support-validation.ts';
@@ -11,7 +12,7 @@ Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const owner = token.length <= 4096 && equalSecret(token, Deno.env.get('ADMIN_SECRET') ?? '');
+  const owner = await authorizeAdminToken(token);
   const worker = request.headers.get('x-support-mailbox-worker') ?? '';
   if (!owner && !/^[a-f0-9]{64}$/.test(worker)) return json({ error: 'unauthorized' }, 401);
   const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
