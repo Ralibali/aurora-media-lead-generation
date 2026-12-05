@@ -12,6 +12,7 @@ export default function AdminAccess({ children }: { children: ReactNode }) {
   const [authed, setAuthed] = useState(!!getAdminCredential());
   const [legacyAllowed, setLegacyAllowed] = useState(false);
   const [legacy, setLegacy] = useState(false);
+  const [previousDeployment, setPreviousDeployment] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [factors, setFactors] = useState<AdminFactor[]>([]);
@@ -26,12 +27,16 @@ export default function AdminAccess({ children }: { children: ReactNode }) {
       void leaveIndividualAdmin().catch(() => {});
     };
     window.addEventListener(ADMIN_SESSION_ENDED, ended);
+    const previous = () => {
+      if (!controller.signal.aborted) { setPreviousDeployment(true); setLegacyAllowed(true); }
+    };
     void fetch(getFunctionUrl("admin-session"), { signal: controller.signal }).then(async response => {
-      if (response.ok) {
+      if (response.status === 404) previous();
+      else if (response.ok) {
         const mode = await response.json();
         if (!controller.signal.aborted) setLegacyAllowed(mode.individualOnly === false);
       }
-    }).catch(() => {});
+    }).catch(previous);
     return () => { controller.abort(); window.removeEventListener(ADMIN_SESSION_ENDED, ended); };
   }, []);
 
@@ -46,7 +51,7 @@ export default function AdminAccess({ children }: { children: ReactNode }) {
         return;
       }
       const token = legacy ? password.trim() : await verifyIndividualAdmin(factorId, code.trim());
-      await verifyAdminCredential(token);
+      await verifyAdminCredential(token, legacy && previousDeployment);
       setAdminCredential(token); setPassword(""); setCode(""); setAuthed(true);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Kunde inte logga in."); }
     finally { setBusy(false); }

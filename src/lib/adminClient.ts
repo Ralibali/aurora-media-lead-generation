@@ -15,15 +15,24 @@ export function endAdminSession() {
   credential = "";
   window.dispatchEvent(new Event(ADMIN_SESSION_ENDED));
 }
-export async function verifyAdminCredential(credential: string, signal?: AbortSignal) {
+export async function verifyAdminCredential(credential: string, previousDeployment = false) {
   let response: Response;
   try {
-    response = await fetch(getFunctionUrl("admin-session"), { method: "POST", headers: { Authorization: `Bearer ${credential}`, "Content-Type": "application/json" }, signal: signal ?? AbortSignal.timeout(20000) });
+    // During a staggered release, validate the operator with an existing read-only template endpoint.
+    // It enforces server-side authorization and contains no lead or customer records.
+    const endpoint = previousDeployment ? "admin-email-template" : "admin-session";
+    response = await fetch(getFunctionUrl(endpoint), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${credential}`, "Content-Type": "application/json" },
+      body: previousDeployment ? JSON.stringify({ action: "get", key: "ai_map_pdf" }) : undefined,
+      signal: AbortSignal.timeout(20000),
+    });
   } catch { throw new AdminError("network", "Kunde inte nå servern. Försök igen."); }
   if (response.status === 401 || response.status === 403) throw new AdminError("auth", "Lösenordet fungerar inte. Kontrollera och försök igen.");
   if (!response.ok) throw new AdminError("server", `Inloggningen kunde inte kontrolleras (HTTP ${response.status}). Försök igen.`, { status: response.status });
   const data = await response.json().catch(() => null);
-  if (data?.ok !== true) throw new AdminError("parse", "Servern gav ett oväntat svar. Försök igen.");
+  const accepted = previousDeployment ? data && Object.prototype.hasOwnProperty.call(data, "template") : data?.ok === true;
+  if (!accepted) throw new AdminError("parse", "Servern gav ett oväntat svar. Försök igen.");
 }
 export async function adminFetch(path: string, init: RequestInit = {}) {
   const credential = getAdminCredential();
