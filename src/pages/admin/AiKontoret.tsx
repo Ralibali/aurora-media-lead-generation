@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, ClipboardCopy, FileUp, Loader2, RefreshCw, ShieldAlert, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import AdminShell, { ADMIN_STORAGE_KEY } from "@/pages/admin/AdminShell";
+import AdminShell, { getAdminCredential } from "@/pages/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -65,7 +65,7 @@ export default function AdminAiKontoret() {
   const guideRef = useRef<HTMLInputElement>(null);
   const vaultRef = useRef<HTMLInputElement>(null);
 
-  const token = () => sessionStorage.getItem(ADMIN_STORAGE_KEY) ?? "";
+  const token = () => getAdminCredential();
 
   const load = useCallback(async () => {
     setLoading(true);

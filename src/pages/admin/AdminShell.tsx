@@ -33,7 +33,7 @@ import "@/styles/verkstad.css";
 
 import { AdminError, type AdminErrorKind } from "@/lib/adminClient";
 import { useAdminSession } from "./AdminAccess";
-export { adminFetch, AdminError, ADMIN_STORAGE_KEY } from "@/lib/adminClient";
+export { adminFetch, AdminError, getAdminCredential } from "@/lib/adminClient";
 
 const KIND_META: Record<AdminErrorKind, { label: string; Icon: typeof AlertTriangle; color: string }> = {
   auth: { label: "Autentiseringsfel", Icon: ShieldAlert, color: "#B4531A" },

@@ -12,8 +12,8 @@ const FALLBACK_SUPABASE_PUBLISHABLE_KEY =
 const configuredUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
 const configuredKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-const SUPABASE_URL = configuredUrl || FALLBACK_SUPABASE_URL;
-const SUPABASE_PUBLISHABLE_KEY = configuredKey || FALLBACK_SUPABASE_PUBLISHABLE_KEY;
+export const SUPABASE_URL = configuredUrl || FALLBACK_SUPABASE_URL;
+export const SUPABASE_PUBLISHABLE_KEY = configuredKey || FALLBACK_SUPABASE_PUBLISHABLE_KEY;
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
