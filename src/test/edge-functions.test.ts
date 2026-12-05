@@ -195,6 +195,17 @@ describe("AI-map marketing withdrawal", () => {
 });
 
 describe("quick analysis budget", () => {
+  it("preserves the keyword analysis when a deployment is waiting for its budget migration", async () => {
+    const network = vi.fn(); vi.stubGlobal("fetch", network);
+    const chain = { insert: () => chain, select: () => chain, single: async () => ({ data: { id: "local", share_token: "local" } }) };
+    const submit = await handler("quick-ai-map", {
+      rpc: async () => ({ error: { code: "PGRST202" } }), from: () => chain,
+    }, { LOVABLE_API_KEY: "local-provider" });
+    const response = await submit({ fritext: "Vi sköter fakturering och bokföring manuellt varje vecka.", email: "local@example.test", consent: true });
+    expect(response.status).toBe(200);
+    expect((await response.json()).processes.length).toBeGreaterThan(0);
+    expect(network).not.toHaveBeenCalled();
+  });
   it("stops before the model provider when the reservation is denied", async () => {
     const network = vi.fn(); vi.stubGlobal("fetch",network);
     const rpc = vi.fn(async () => ({data:false,error:null}));
