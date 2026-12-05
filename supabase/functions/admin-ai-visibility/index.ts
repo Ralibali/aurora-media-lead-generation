@@ -16,8 +16,8 @@ const ACTION_STATUSES = new Set(["proposed","approved","in_progress","done","rej
 
 function adminAuthorized(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const allowed = [Deno.env.get("FAQ_ANALYTICS_PASSWORD"), Deno.env.get("ADMIN_SECRET")].filter(Boolean);
-  return Boolean(token && allowed.includes(token));
+  const allowed = Deno.env.get("ADMIN_SECRET");
+  return Boolean(token && token === allowed);
 }
 
 Deno.serve(async (req) => {

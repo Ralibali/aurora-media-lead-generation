@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "Metoden stöds inte." }, 405);
   const header = request.headers.get("Authorization") ?? "";
   const token = /^Bearer\s+/i.test(header) ? header.replace(/^Bearer\s+/i, "") : "";
-  if (token.length > 4096 || !authorized(token, [env("ADMIN_SECRET"), env("FAQ_ANALYTICS_PASSWORD")])) {
+  if (token.length > 4096 || !authorized(token, [env("ADMIN_SECRET")])) {
     return json({ error: "unauthorized" }, 401);
   }
   let body: Record<string, unknown>;

@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("authorization") ?? "";
   const provided = auth.replace(/^Bearer\s+/i, "").trim();
   const expected = Deno.env.get("FAQ_ANALYTICS_PASSWORD") ?? "";
-  if (!expected || provided !== expected) {
+  if (!provided || (provided !== expected && provided !== Deno.env.get("ADMIN_SECRET"))) {
     return json({ error: "Unauthorized" }, 401);
   }
 

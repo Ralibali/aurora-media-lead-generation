@@ -18,11 +18,10 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const PASSWORD = Deno.env.get("FAQ_ANALYTICS_PASSWORD") ?? "";
   const ADMIN = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || (token !== PASSWORD && token !== ADMIN)) {
+  if (!token || token !== ADMIN) {
     return json({ error: "Unauthorized" }, 401);
   }
 

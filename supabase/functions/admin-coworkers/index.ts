@@ -18,8 +18,8 @@ const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(
 
 function adminAuthorized(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const allowed = [Deno.env.get("FAQ_ANALYTICS_PASSWORD"), Deno.env.get("ADMIN_SECRET")].filter(Boolean);
-  return Boolean(token && allowed.includes(token));
+  const allowed = Deno.env.get("ADMIN_SECRET");
+  return Boolean(token && token === allowed);
 }
 
 function extractJson(raw: string) {

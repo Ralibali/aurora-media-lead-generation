@@ -225,13 +225,12 @@ Deno.serve(async (req: Request) => {
 
   // verify_jwt=true på plattformsnivå kräver redan giltig JWT (anon-nyckel).
   // Verklig admin-check sker här via delad hemlighet i header x-admin-token.
-  const PASSWORD = Deno.env.get("FAQ_ANALYTICS_PASSWORD") ?? "";
   const ADMIN = Deno.env.get("ADMIN_SECRET") ?? "";
   const adminHeader = req.headers.get("x-admin-token") ?? "";
   const authHeader = req.headers.get("authorization") ?? "";
   const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   const token = adminHeader || bearer;
-  if (!token || (token !== PASSWORD && token !== ADMIN)) return json({ error: "Unauthorized" }, 401);
+  if (!token || token !== ADMIN) return json({ error: "Unauthorized" }, 401);
 
   const FIRECRAWL_API_KEY = Deno.env.get("FIRECRAWL_API_KEY") ?? "";
 

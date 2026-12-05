@@ -268,9 +268,8 @@ export async function launchReadiness() {
 export function isAdmin(req: Request): boolean {
   const token = req.headers.get("x-admin-token") ?? "";
   const admin = Deno.env.get("ADMIN_SECRET") ?? "";
-  const fallback = Deno.env.get("FAQ_ANALYTICS_PASSWORD") ?? "";
   if (!token) return false;
-  return (admin.length > 0 && token === admin) || (fallback.length > 0 && token === fallback);
+  return admin.length > 0 && token === admin;
 }
 
 // ── Versionshantering av produktfiler ───────────────────────────────────────

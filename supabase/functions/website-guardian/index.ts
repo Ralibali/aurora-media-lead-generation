@@ -76,7 +76,7 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
 
   const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const adminAccess = [Deno.env.get('ADMIN_SECRET') ?? '', Deno.env.get('FAQ_ANALYTICS_PASSWORD') ?? ''].some(key => equalSecret(token, key));
+  const adminAccess = equalSecret(token, Deno.env.get('ADMIN_SECRET') ?? '');
   const scheduler = equalSecret(token, Deno.env.get('GUARDIAN_CRON_SECRET') ?? '');
   const oidc = !adminAccess && !scheduler && await githubRunnerAccess(token);
   if (!adminAccess && !scheduler && !oidc) return json({ error: 'unauthorized' }, 401);
