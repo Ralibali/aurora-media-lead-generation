@@ -2989,8 +2989,10 @@ Deno.serve(async (req: Request) => {
       p_ip_key: await identityKey("ip:" + getClientIp(req)),
       p_email_key: await identityKey("email:" + email.toLowerCase()), p_daily_max: dailyLimit,
     });
-    if (budgetError) return json({ error: "Analysen är tillfälligt pausad." }, 503);
-    if (reserved !== true) return json({ error: "Analysgränsen är nådd. Försök senare." }, 429);
+    // A project rolling out this migration can still use its local rules without a model request.
+    const budgetNotInstalled = budgetError?.code === "PGRST202" || budgetError?.code === "42883";
+    if (budgetError && !budgetNotInstalled) return json({ error: "Analysen är tillfälligt pausad." }, 503);
+    if (!budgetNotInstalled && reserved !== true) return json({ error: "Analysgränsen är nådd. Försök senare." }, 429);
 
     // ---------- 1. Tolka fritexten med AI ----------
     const systemPrompt = `Du är en senior AI- och automationsrådgivare på Aurora Media (Linköping).
@@ -3034,7 +3036,7 @@ ${companyInput ? `De uppgav själva företagsnamnet: ${companyInput}` : ""}
 
 Gör motsvarande analys för just denna text. Kom ihåg: bara processer texten stödjer, deras egna ord i lösningarna, konservativa tider.`;
 
-    const aiResp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const aiResp = budgetNotInstalled ? null : await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -3099,7 +3101,7 @@ Gör motsvarande analys för just denna text. Kom ihåg: bara processer texten s
 
     let ai: AiQuickResult | null = null;
     let analysisSource = "llm";
-    if (aiResp.ok) {
+    if (aiResp?.ok) {
       const aiJson = await aiResp.json();
       const argsStr = aiJson?.choices?.[0]?.message?.tool_calls?.[0]?.function?.arguments;
       try {
@@ -3107,9 +3109,8 @@ Gör motsvarande analys för just denna text. Kom ihåg: bara processer texten s
       } catch (e) {
         console.error("[quick-ai-map] parse failed", e);
       }
-    } else {
-      const txt = await aiResp.text();
-      console.error("[quick-ai-map] AI error", aiResp.status, txt);
+    } else if (aiResp) {
+      console.error("[quick-ai-map] AI error", aiResp.status);
     }
 
     // Fallback: bygg analysen på nyckelord ur texten om LLM:n fallerar –
