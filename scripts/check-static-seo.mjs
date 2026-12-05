@@ -63,6 +63,21 @@ for (const route of sitemap) {
     });
     assert(data.some(node => node["@type"] === "FAQPage" && node.mainEntity.length), route + ": missing FAQ data");
   }
+  if (route === "/priser") {
+    const schemas = [...doc.querySelectorAll('script[type="application/ld+json"]')].map(tag => JSON.parse(tag.textContent));
+    const offers = schemas.find(node => node.hasOfferCatalog).hasOfferCatalog.itemListElement;
+    assert.equal(offers.length, 4);
+    for (const offer of offers) {
+      const card = doc.getElementById(new URL(offer.url).hash.slice(1));
+      assert.equal(card?.querySelector("h3")?.textContent, offer.name, "Offer must link to its own card");
+      const spec = offer.priceSpecification;
+      assert.equal(spec.priceCurrency, "SEK");
+      assert.equal(spec.valueAddedTaxIncluded, false);
+      assert.equal(card.querySelector(".vk-receipt-price").textContent.replace(/\s+/g, ""), "från" + spec.minPrice + "kr");
+      assert.equal(offer.price, undefined, "A starting price is not a fixed offer");
+    }
+    assert(main.querySelector('tbody th[scope="row"]'));
+  }
   if (route === "/") {
     assert.equal(doc.title, "Aurora Media AB – AI-byrå i Linköping för SaaS och system");
     assert(main.querySelector('a[href="/ai-byra-linkoping"]') && main.querySelector('a[href="/fortnox-integration"]'));

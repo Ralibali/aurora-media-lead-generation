@@ -58,9 +58,13 @@ const pricingSchema = {
       "@type": "Offer",
       name: item.name,
       description: item.desc,
-      price: item.priceFrom,
-      priceCurrency: "SEK",
-      url: `${SITE_URL}/priser`,
+      priceSpecification: {
+        "@type": "PriceSpecification",
+        minPrice: item.priceFrom,
+        priceCurrency: "SEK",
+        valueAddedTaxIncluded: false,
+      },
+      url: `${SITE_URL}/priser#${item.slug}`,
     })),
   },
 };
@@ -125,7 +129,7 @@ const Priser = () => {
               </Reveal>
               <Reveal delay={0.2}>
                 <p className="vk-hero-sub">
-                  Börja från 4 900 kr. Vi ramar in scope, pris och leverans innan bygget startar – sedan får ni en produkt som går att använda på riktigt.
+                  En prototyp eller en avgränsad automation börjar på 4 900 kr exkl. moms. Jämför vad som ingår i de fyra paketen. Ni får ett fast pris när vi har kommit överens om vad vi ska bygga.
                 </p>
               </Reveal>
               <Reveal delay={0.3}>
@@ -154,7 +158,7 @@ const Priser = () => {
               <div className="vk-receipts" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
                 {PACKAGES.map((item, index) => (
                   <Reveal key={item.num} delay={index * 0.06}>
-                    <article id={item.modalValue === "AI-automation" ? "aurora-ai-ops" : undefined} className="vk-receipt" style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%", scrollMarginTop: 96 }}>
+                    <article id={item.slug} className="vk-receipt" style={{ display: "flex", flexDirection: "column", gap: 12, height: "100%", scrollMarginTop: 96 }}>
                       {item.featured && <span className="vk-receipt-flag">POPULÄRAST</span>}
                       <span className="vk-receipt-stamp">Fast pris</span>
                       <div className="vk-receipt-tier">{item.num} · {item.time}</div>
@@ -258,13 +262,13 @@ const Priser = () => {
               <Reveal delay={0.05}><h2 style={{ marginTop: 14 }}>Vad <span style={{ color: "var(--gran)", fontStyle: "italic" }}>ingår?</span></h2></Reveal>
               <Reveal delay={0.1}>
                 <div style={{ marginTop: 40, overflowX: "auto", border: "1px solid var(--linje)", borderRadius: 14, background: "#fff" }}>
-                  <table style={{ width: "100%", minWidth: 680, borderCollapse: "collapse", textAlign: "left" }}>
+                  <table aria-label="Jämför Auroras fyra paket" style={{ width: "100%", minWidth: 680, borderCollapse: "collapse", textAlign: "left" }}>
                     <thead>
                       <tr style={{ borderBottom: "1px solid var(--linje)" }}>
-                        <th style={{ padding: "16px 20px" }} />
+                        <th scope="col" style={{ padding: "16px 20px" }}>Ingår i paketet</th>
                         {PACKAGES.map((item) => (
-                          <th key={item.num} style={{ padding: "16px 20px", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--granbark)", fontWeight: 600, whiteSpace: "nowrap", letterSpacing: ".06em", textTransform: "uppercase" }}>
-                            {item.name}
+                          <th key={item.num} scope="col" style={{ padding: "16px 20px", fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--granbark)", fontWeight: 600, whiteSpace: "nowrap", letterSpacing: ".06em", textTransform: "uppercase" }}>
+                            <a href={`#${item.slug}`}>{item.name}</a>
                           </th>
                         ))}
                       </tr>
@@ -272,11 +276,11 @@ const Priser = () => {
                     <tbody>
                       {COMPARE.map((row) => (
                         <tr key={row[0]} style={{ borderBottom: "1px solid var(--linje)" }}>
-                          <td style={{ padding: "14px 20px", fontSize: 14, color: "var(--granbark)", fontWeight: 500 }}>{row[0]}</td>
+                          <th scope="row" style={{ padding: "14px 20px", fontSize: 14, color: "var(--granbark)", fontWeight: 500 }}>{row[0]}</th>
                           {row.slice(1).map((value, index) => (
                             <td key={`${row[0]}-${index}`} style={{ padding: "14px 20px", fontSize: 14, color: "var(--granbark)" }}>
                               {typeof value === "boolean" ? (
-                                value ? <Check size={16} strokeWidth={2.5} style={{ color: "var(--gran)" }} /> : <span style={{ color: "#B7B4A9" }}>—</span>
+                                <span style={{ color: value ? "var(--gran)" : "var(--granbark-mut)" }}>{value ? "Ja" : "Nej"}</span>
                               ) : <span style={{ color: "var(--granbark-mut)" }}>{value}</span>}
                             </td>
                           ))}
