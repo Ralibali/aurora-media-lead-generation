@@ -2972,6 +2972,26 @@ Deno.serve(async (req: Request) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) return json({ error: "AI-tjänst ej konfigurerad." }, 500);
 
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!SUPABASE_URL || !SERVICE_KEY) return json({ error: "server_misconfigured" }, 500);
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+
+    const budgetKey = await crypto.subtle.importKey("raw", new TextEncoder().encode(SERVICE_KEY),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    async function identityKey(value: string) {
+      const signed = await crypto.subtle.sign("HMAC", budgetKey, new TextEncoder().encode("quick-analysis:" + value));
+      return Array.from(new Uint8Array(signed), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+    const dailyLimit = Number(Deno.env.get("QUICK_ANALYSIS_DAILY_MAX") ?? "100");
+    if (!Number.isInteger(dailyLimit) || dailyLimit < 1 || dailyLimit > 10000) return json({ error: "Analysen är tillfälligt pausad." }, 503);
+    const { data: reserved, error: budgetError } = await admin.rpc("reserve_quick_analysis", {
+      p_ip_key: await identityKey("ip:" + getClientIp(req)),
+      p_email_key: await identityKey("email:" + email.toLowerCase()), p_daily_max: dailyLimit,
+    });
+    if (budgetError) return json({ error: "Analysen är tillfälligt pausad." }, 503);
+    if (reserved !== true) return json({ error: "Analysgränsen är nådd. Försök senare." }, 429);
+
     // ---------- 1. Tolka fritexten med AI ----------
     const systemPrompt = `Du är en senior AI- och automationsrådgivare på Aurora Media (Linköping).
 Du analyserar en fri text där ett företag beskriver sin vardag, och identifierar vilka manuella processer som kan automatiseras.
@@ -3019,6 +3039,7 @@ Gör motsvarande analys för just denna text. Kom ihåg: bara processer texten s
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
+        max_tokens: 2400,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
@@ -3181,10 +3202,6 @@ Gör motsvarande analys för just denna text. Kom ihåg: bara processer texten s
     };
 
     // ---------- 3. Spara lead + processer + drip ----------
-    const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!SUPABASE_URL || !SERVICE_KEY) return json({ error: "server_misconfigured" }, 500);
-    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
 
     const { data: lead, error: leadErr } = await admin
       .from("ai_map_leads")

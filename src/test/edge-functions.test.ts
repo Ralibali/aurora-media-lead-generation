@@ -193,3 +193,15 @@ describe("AI-map marketing withdrawal", () => {
     expect(updates[1]).toEqual({ marketing_consent: false, marketing_consent_at: null });
   });
 });
+
+describe("quick analysis budget", () => {
+  it("stops before the model provider when the reservation is denied", async () => {
+    const network = vi.fn(); vi.stubGlobal("fetch",network);
+    const rpc = vi.fn(async () => ({data:false,error:null}));
+    const submit = await handler("quick-ai-map", { rpc }, { LOVABLE_API_KEY: "local-provider" });
+    const response = await submit({ fritext:"Det tar tid att skriva rapporter för varje uppdrag.", email:"test@example.test", consent:true });
+    expect(response.status).toBe(429);
+    expect(rpc).toHaveBeenCalledWith("reserve_quick_analysis",expect.objectContaining({p_daily_max:100}));
+    expect(network).not.toHaveBeenCalled();
+  });
+});
