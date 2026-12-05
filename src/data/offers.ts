@@ -1,6 +1,7 @@
 // Public offer catalogue. Keep names, starting prices and planning ranges consistent.
 export type Package = {
   num: string;
+  slug: string;
   name: string;
   modalValue: string;
   time: string;
@@ -14,6 +15,7 @@ export type Package = {
 export const PACKAGES: readonly Package[] = [
   {
     num: "01",
+    slug: "aurora-sprint",
     name: "Aurora Sprint",
     modalValue: "Prototyp",
     time: "1–2 veckor",
@@ -30,6 +32,7 @@ export const PACKAGES: readonly Package[] = [
   },
   {
     num: "02",
+    slug: "aurora-mvp",
     name: "Aurora MVP",
     modalValue: "MVP",
     time: "3–5 veckor",
@@ -47,6 +50,7 @@ export const PACKAGES: readonly Package[] = [
   },
   {
     num: "03",
+    slug: "aurora-scale",
     name: "Aurora Scale",
     modalValue: "SaaS",
     time: "6–10 veckor",
@@ -63,6 +67,7 @@ export const PACKAGES: readonly Package[] = [
   },
   {
     num: "04",
+    slug: "aurora-ai-ops",
     name: "Aurora AI Ops",
     modalValue: "AI-automation",
     time: "Efter scope",
