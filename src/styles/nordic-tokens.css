@@ -334,6 +334,11 @@
   .aur .case-meta{ border:1px solid var(--hair); border-radius:8px; padding:22px; }
   .aur .case-meta-block{ padding-bottom:18px; margin-bottom:18px; border-bottom:1px solid var(--hair); }
   .aur .case-meta-block:last-child{ border-bottom:none; padding-bottom:0; margin-bottom:0; }
+  .aur .tent-booking-comparison{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:clamp(20px,4vw,44px); max-width:824px; margin-top:24px; }
+  .aur .tent-booking-comparison figure{ display:flex; flex-direction:column; gap:12px; }
+  .aur .tent-booking-comparison figcaption{ color:var(--bone-soft); line-height:1.5; }
+  .aur .tent-booking-comparison strong{ display:block; color:var(--bone); }
+  .aur .tent-booking-comparison img{ display:block; width:100%; height:auto; margin-top:auto; border:1px solid var(--hair); border-radius:8px; }
 
   @media (prefers-reduced-motion: reduce){
     .aur *, .aur *::before, .aur *::after{ animation:none !important; transition:none !important; }

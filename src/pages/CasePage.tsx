@@ -59,32 +59,48 @@ const CasePage = () => {
           </a>
         </section>
 
-        {/* Screenshot */}
-        <section className="wrap section-pad-sm" style={{ paddingTop: 0 }}>
-          <div className="browser-frame">
-            <div className="browser-bar">
-              {[1, 2, 3].map((n) => <i key={n} />)}
-              <span className="url">{project.domain}</span>
+        {project.slug === "bergs-slussar-stayboost" ? (
+          <section className="wrap section-pad-sm prose-section" aria-labelledby="tent-booking-title">
+            <h2 id="tent-booking-title">Från tältval till lediga datum</h2>
+            <p className="prose">I december 2026 testade vi att välja Naturkärnan på mobilen. Bilderna visar vad gästen såg direkt efter trycket på ”Se lediga datum”.</p>
+            <div className="tent-booking-comparison">
+              <figure>
+                <figcaption><strong>Före</strong> Alla tre tält ledde till samma bokningssida.</figcaption>
+                <img src="/portfolio/naturkarnan-fore.webp" alt="Bokningssidans inledning med knappen Se lediga datum." width="390" height="760" loading="lazy" />
+              </figure>
+              <figure>
+                <figcaption><strong>Efter</strong> Naturkärnan följer med in i kalendern.</figcaption>
+                <img src="/portfolio/naturkarnan-efter.webp" alt="Den inbäddade bokningen med Naturkärnan vald." width="390" height="760" loading="lazy" />
+              </figure>
             </div>
-            {project.screenshot ? (
-              <img
-                src={project.screenshot}
-                alt={`Skärmavbild av ${project.name}`}
-                style={{ width: "100%", display: "block", aspectRatio: "16/10", objectFit: "cover" }}
-                loading="lazy"
-              />
-            ) : (
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", aspectRatio: "16/10", background: "rgba(233,228,214,0.01)" }}>
-                <div style={{ textAlign: "center" }}>
-                  <p className="eyebrow" style={{ marginBottom: 14 }}>preview</p>
-                  <p style={{ fontFamily: "var(--font-display)", fontStyle: "italic", color: "var(--bone-mute)", fontSize: "clamp(28px,5vw,52px)" }}>
-                    {project.domain}
-                  </p>
-                </div>
+          </section>
+        ) : (
+          <section className="wrap section-pad-sm" style={{ paddingTop: 0 }}>
+            <div className="browser-frame">
+              <div className="browser-bar">
+                {[1, 2, 3].map((n) => <i key={n} />)}
+                <span className="url">{project.domain}</span>
               </div>
-            )}
-          </div>
-        </section>
+              {project.screenshot ? (
+                <img
+                  src={project.screenshot}
+                  alt={`Skärmavbild av ${project.name}`}
+                  style={{ width: "100%", display: "block", aspectRatio: "16/10", objectFit: "cover" }}
+                  loading="lazy"
+                />
+              ) : (
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", aspectRatio: "16/10", background: "rgba(233,228,214,0.01)" }}>
+                  <div style={{ textAlign: "center" }}>
+                    <p className="eyebrow" style={{ marginBottom: 14 }}>preview</p>
+                    <p style={{ fontFamily: "var(--font-display)", fontStyle: "italic", color: "var(--bone-mute)", fontSize: "clamp(28px,5vw,52px)" }}>
+                      {project.domain}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* Content */}
         <section className="wrap section-pad-sm">
