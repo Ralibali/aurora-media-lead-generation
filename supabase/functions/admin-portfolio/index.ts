@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 // Protected portfolio endpoint: existing admin authorization is required before data access.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.104.0";
 import type {
@@ -12,7 +13,6 @@ import { managementInput } from "./management.ts";
 import {
   ANALYTICS_TTL_MS,
   HEALTH_TTL_MS,
-  authorized,
   connectionStatus,
   fetchGa4,
   fetchGsc,
@@ -35,7 +35,7 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return json({ error: "Metoden stöds inte." }, 405);
   const header = request.headers.get("Authorization") ?? "";
   const token = /^Bearer\s+/i.test(header) ? header.replace(/^Bearer\s+/i, "") : "";
-  if (token.length > 4096 || !authorized(token, [env("ADMIN_SECRET")])) {
+  if (!(await authorizeAdminToken(token))) {
     return json({ error: "unauthorized" }, 401);
   }
   let body: Record<string, unknown>;

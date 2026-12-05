@@ -1,5 +1,5 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.104.0';
-import { equalSecret } from '../_shared/secret.ts';
 import { object, presentSupportSource, supportId, SupportValidationError, validateFilters, validateUpdate } from '../_shared/support-validation.ts';
 import type { SupportCase, SupportCursor, SupportSource } from '../_shared/support-types.ts';
 
@@ -10,7 +10,7 @@ Deno.serve(async request=>{
   if(request.method==='OPTIONS')return new Response('ok',{headers:cors});
   if(request.method!=='POST')return json({error:'method_not_allowed'},405);
   const token=(request.headers.get('Authorization')??'').replace(/^Bearer\s+/i,'');
-  if(token.length>4096||!equalSecret(token,Deno.env.get('ADMIN_SECRET')??''))return json({error:'unauthorized'},401);
+  if(!(await authorizeAdminToken(token)))return json({error:'unauthorized'},401);
   let body:Record<string,unknown>;
   try { const raw=await request.text(); if(raw.length>50_000)throw new Error(); body=object(JSON.parse(raw)); }
   catch {return json({error:'Ogiltig begäran.'},400);}

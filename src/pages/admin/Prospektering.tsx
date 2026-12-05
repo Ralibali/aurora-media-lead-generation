@@ -15,7 +15,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import AdminShell, { ADMIN_STORAGE_KEY } from "@/pages/admin/AdminShell";
+import AdminShell, { getAdminCredential } from "@/pages/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -217,7 +217,7 @@ export default function Prospektering() {
   );
 
   const callFn = async <T,>(payload: Record<string, unknown>): Promise<T> => {
-    const pwd = sessionStorage.getItem(ADMIN_STORAGE_KEY) ?? "";
+    const pwd = getAdminCredential();
     if (!pwd) throw new Error("Inte inloggad — logga in på nytt.");
     const { data, error } = await supabase.functions.invoke("firecrawl-prospect-search", {
       body: payload,

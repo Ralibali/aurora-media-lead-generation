@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 // Edge Function: admin-text-library
 // Bearer-skyddad CRUD för text_library. Ersätter direktanropen från admin-panelen.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
@@ -18,10 +19,9 @@ function json(body: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const ADMIN = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || token !== ADMIN) {
+  if (!(await authorizeAdminToken(token))) {
     return json({ error: "Unauthorized" }, 401);
   }
 

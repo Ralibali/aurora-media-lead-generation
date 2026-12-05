@@ -24,7 +24,6 @@ import { getFunctionUrl } from "@/lib/functionUrl";
 import { toast } from "sonner";
 import "@/styles/verkstad.css";
 
-const STORAGE_KEY = "faq_analytics_pwd";
 const FUNCTION_URL = "list-leads";
 const RESEND_URL = "resend-ai-map-email";
 const NOTES_MAX = LEAD_NOTES_MAX;
