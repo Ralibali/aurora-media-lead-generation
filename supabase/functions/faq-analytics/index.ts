@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -21,7 +22,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("authorization") ?? "";
   const provided = auth.replace(/^Bearer\s+/i, "").trim();
   const expected = Deno.env.get("FAQ_ANALYTICS_PASSWORD") ?? "";
-  if (!provided || (provided !== expected && provided !== Deno.env.get("ADMIN_SECRET"))) {
+  if (!provided || (provided !== expected && !(await authorizeAdminToken(provided)))) {
     return json({ error: "Unauthorized" }, 401);
   }
 

@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
 
   // ── Ägarens reissue-flöde ────────────────────────────────────────────────
   if (req.headers.get("x-admin-token")) {
-    if (!isAdmin(req)) return json({ error: "unauthorized" }, 401);
+    if (!(await isAdmin(req))) return json({ error: "unauthorized" }, 401);
     const body = await req.json().catch(() => ({}));
     const sessionId = typeof body?.session_id === "string" ? body.session_id : "";
     const email = typeof body?.email === "string" ? body.email.toLowerCase() : "";

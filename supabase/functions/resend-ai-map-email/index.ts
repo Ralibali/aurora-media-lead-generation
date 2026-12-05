@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 // Edge Function: resend-ai-map-email
 // Re-skickar mini-analysen till kundens egen e-post (meta.email).
 // Får data direkt i bodyn (samma som visas på resultatsidan) – ingen DB-läsning behövs.
@@ -40,10 +41,9 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const ADMIN = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || token !== ADMIN) {
+  if (!(await authorizeAdminToken(token))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

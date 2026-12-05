@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 // Aurora Media – Gemini text generator via Lovable AI Gateway
 // Anti-AI röstregler, validation pipeline, 9 text-typer.
 
@@ -225,10 +226,9 @@ async function callGemini(messages: Array<{ role: string; content: string }>): P
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  const ADMIN = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || token !== ADMIN) {
+  if (!(await authorizeAdminToken(token))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

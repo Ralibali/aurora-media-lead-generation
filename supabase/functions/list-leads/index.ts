@@ -1,6 +1,7 @@
+import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { LEAD_NOTES_MAX, LEAD_SOURCES, validLeadId, validFollowupDate } from "../_shared/leadValidation.ts";
 // Edge Function: list-leads
-// Unified admin API för lead-hantering. Skyddad med ADMIN_SECRET (Bearer).
+// Unified admin API för lead-hantering. Kräver administratörsbehörighet.
 // Actions (POST): list | detail | update | delete
 // GET behålls som legacy alias för action=list.
 
@@ -58,10 +59,9 @@ function nextDripStep(row: {
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const ADMIN = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || token !== ADMIN) return json({ error: "Unauthorized" }, 401);
+  if (!(await authorizeAdminToken(token))) return json({ error: "Unauthorized" }, 401);
 
   const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
   const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;

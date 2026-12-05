@@ -25,7 +25,7 @@ Deno.serve(async (req: Request) => {
   try {
     // Ägaren kan sätta/ta bort den juridiska bekräftelsen (owner gate).
     if (req.method === "POST" && req.headers.get("x-admin-token")) {
-      if (!isAdmin(req)) return json({ error: "unauthorized" }, 401);
+      if (!(await isAdmin(req))) return json({ error: "unauthorized" }, 401);
       const body = await req.json().catch(() => ({}));
       if (body?.action === "set_legal") {
         const value = body?.legal_confirmed === true;
@@ -138,7 +138,7 @@ Deno.serve(async (req: Request) => {
         bundle: CATALOG.bundle.amount / 100,
       },
     };
-    if (isAdmin(req)) body.asset_paths = r.asset_paths;
+    if (await isAdmin(req)) body.asset_paths = r.asset_paths;
     return json(body);
   } catch (err) {
     console.error("[ai-kontoret-launch-status]", err);

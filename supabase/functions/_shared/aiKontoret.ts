@@ -1,3 +1,4 @@
+import { authorizeAdminToken } from "./adminAuthorization.ts";
 // ============================================================================
 // AI-KONTORET — delad server-logik för checkout, webhook och leverans.
 // Ingen hemlighet får någonsin returneras till klienten från dessa helpers.
@@ -265,11 +266,8 @@ export async function launchReadiness() {
   };
 }
 
-export function isAdmin(req: Request): boolean {
-  const token = req.headers.get("x-admin-token") ?? "";
-  const admin = Deno.env.get("ADMIN_SECRET") ?? "";
-  if (!token) return false;
-  return admin.length > 0 && token === admin;
+export function isAdmin(req: Request) {
+  return authorizeAdminToken(req.headers.get("x-admin-token") ?? "");
 }
 
 // ── Versionshantering av produktfiler ───────────────────────────────────────
