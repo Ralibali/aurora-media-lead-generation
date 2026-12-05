@@ -1,5 +1,5 @@
 // admin-seo — hämtar toppqueries och toppsidor från Google Search Console.
-// Skyddad via FAQ_ANALYTICS_PASSWORD (Bearer).
+// Skyddad via ADMIN_SECRET (Bearer).
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -15,11 +15,10 @@ const GATEWAY = "https://connector-gateway.lovable.dev/google_search_console";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
 
-  const pwd = Deno.env.get("FAQ_ANALYTICS_PASSWORD") ?? "";
   const adminPwd = Deno.env.get("ADMIN_SECRET") ?? "";
   const auth = req.headers.get("authorization") ?? "";
   const token = auth.replace(/^Bearer\s+/i, "");
-  if (!token || (token !== pwd && token !== adminPwd)) return json({ error: "unauthorized" }, 401);
+  if (!token || token !== adminPwd) return json({ error: "unauthorized" }, 401);
 
   const lovableKey = Deno.env.get("LOVABLE_API_KEY");
   const gscKey = Deno.env.get("GOOGLE_SEARCH_CONSOLE_API_KEY");

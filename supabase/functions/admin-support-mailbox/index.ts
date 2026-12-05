@@ -11,7 +11,7 @@ Deno.serve(async request => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
-  const owner = token.length <= 4096 && [Deno.env.get('ADMIN_SECRET') ?? '', Deno.env.get('FAQ_ANALYTICS_PASSWORD') ?? ''].some(secret => equalSecret(token, secret));
+  const owner = token.length <= 4096 && equalSecret(token, Deno.env.get('ADMIN_SECRET') ?? '');
   const worker = request.headers.get('x-support-mailbox-worker') ?? '';
   if (!owner && !/^[a-f0-9]{64}$/.test(worker)) return json({ error: 'unauthorized' }, 401);
   const url = Deno.env.get('SUPABASE_URL'), key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');

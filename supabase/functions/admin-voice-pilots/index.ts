@@ -15,8 +15,8 @@ const OUTCOMES = new Set(["faq_resolved","lead_captured","booking_request","hand
 
 function adminAuthorized(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const allowed = [Deno.env.get("FAQ_ANALYTICS_PASSWORD"), Deno.env.get("ADMIN_SECRET")].filter(Boolean);
-  return Boolean(token && allowed.includes(token));
+  const allowed = Deno.env.get("ADMIN_SECRET");
+  return Boolean(token && token === allowed);
 }
 
 async function provisionRuntime(pilot: Record<string, unknown>) {

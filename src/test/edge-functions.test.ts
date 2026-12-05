@@ -97,7 +97,14 @@ describe("AI map handler integrity", () => {
 describe("admin write receipts", () => {
   const id = "00000000-0000-4000-8000-000000000001";
   const headers = { authorization: "Bearer local-admin" };
-  const environment = { FAQ_ANALYTICS_PASSWORD: "local-admin" };
+  const environment = { ADMIN_SECRET: "local-admin", FAQ_ANALYTICS_PASSWORD: "local-analytics" };
+  it("keeps the analytics credential scoped to statistics", async () => {
+    const from = vi.fn();
+    const call = await handler("list-leads", { from }, environment);
+    const response = await call({ action: "list" }, { authorization: "Bearer local-analytics" });
+    expect(response.status).toBe(401);
+    expect(from).not.toHaveBeenCalled();
+  });
   it("rejects unknown sources, malformed dates and oversized notes before a write", async () => {
     const from = vi.fn();
     const submit = await handler("list-leads", { from }, environment);
