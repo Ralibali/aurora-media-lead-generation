@@ -1,5 +1,79 @@
 [
   {
+    "slug": "testa-kontaktformular",
+    "title": "Fungerar kontaktformuläret? Så testar du hela vägen från klick till svar",
+    "intro": "Ett fungerande kontaktformulär gör mer än att visa ”Tack för ditt meddelande”. Förfrågan ska också sparas, nå rätt person och gå att följa upp. Skicka en märkt testförfrågan med uppgifter du själv kontrollerar. Kontrollera sedan tre saker var för sig: vad besökaren ser, vad företaget faktiskt tog emot och vad mätningen registrerade. Det är först när du kan skilja de här svaren åt som du vet var ett fel finns.",
+    "sections": [
+      {
+        "heading": "Vilka behöver kontrollera formuläret?",
+        "content": "Guiden är för dig som ansvarar för en företagswebb där människor ber om en offert, bokar ett inledande samtal eller skickar en fråga. Du behöver inte byta formulärverktyg för att använda arbetsgången. En gemensam inkorg kan räcka i ett litet team. Har ni ett CRM eller annat system för kundärenden, kontrollera även att förfrågan får rätt status där."
+      },
+      {
+        "heading": "Börja med vägen kunden faktiskt använder",
+        "content": "Välj en sida där det spelar roll om länken fungerar. Det kan vara en tjänstesida som besökare hittar via Google, inte nödvändigtvis kontaktsidan. Öppna sidan utloggad i mobilen, gärna i ett nytt privat fönster, och gör som en ny besökare skulle göra. Leta efter nästa steg, öppna formuläret och kontrollera att du hamnar rätt. En knapp i sidfoten och en knapp mitt i tjänstebeskrivningen kan leda till olika formulär trots samma text.\n\nProva sedan att fylla i fälten i vanlig ordning. Går det att läsa felmeddelandena när tangentbordet är öppet? Kommer du tillbaka till rätt fält om ett obligatoriskt värde saknas? Försvinner en redan inskriven beskrivning om en annan uppgift behöver rättas? Det är sådant en ren tillgänglighetskontroll av webbadressen inte visar.\n\nMärk en godkänd testförfrågan med exempelvis TEST FORM 07 DEC A. Använd en adress som ditt team äger och säkerställ att den inte startar ett oönskat utskick, en säljsekvens eller en riktig bokning. Kör du i en testmiljö bör den likna produktionen, men gör inte antagandet att den har samma mejlregler. Om ett produktionstest inte kan utföras utan följder, be ansvarig sätta upp en avgränsad testväg först."
+      },
+      {
+        "heading": "Kontrollera tre kvitton, inte ett",
+        "content": "Kvitto ett: besökarens bekräftelse. Besökaren ska få ett tydligt svar på om meddelandet togs emot. Om ni kan ta emot ärendet men av någon anledning inte leverera ett automatiskt bekräftelsemejl ska texten inte utlova att ett mejl har skickats. Det är också skillnad på ”vi har tagit emot din förfrågan” och ”en tid är bokad”. Använd bara den senare texten när tiden faktiskt har reserverats.\n\nKvitto två: företagets mottagning. Sök efter testmarkeringen i den gemensamma inkorgen eller i systemet som ansvarar för inkommande leads. Spara inte kontaktuppgifter i testprotokollet. Det räcker med testnamn, tidsstämpel och resultat som ”syns i rätt kö”. Kontrollera även att någon kan öppna och ta över ärendet. En rad som bara finns i ett system ingen på företaget kommer åt löser inte det praktiska problemet.\n\nKvitto tre: mätningen. Om ni använder Google Analytics 4 och mätning är tillåten enligt testets val och er konfiguration, kontrollera att rätt händelse syns för en lyckad inskickning. [Googles dokumentation för generate_lead](https://developers.google.com/analytics/devguides/collection/ga4/reference/events?hl=en#generate_lead) beskriver händelsen för skapade leads. I [DebugView för GA4](https://support.google.com/analytics/answer/7201382?hl=sv) går det att följa insamlade händelser för ett felsökningstest. Det visar vad Analytics tog emot, inte att företaget kunde läsa förfrågan.\n\nOm första och tredje kvittot är gröna men det andra saknas kan både kunden och statistikrapporten tro att allt gick bra. Om det andra är grönt men det tredje saknas kan ni fortfarande ha fått förfrågan. Felsök olika saker i de två fallen. Börja alltid med att säkerställa att en riktig kund kan bli omhändertagen."
+      },
+      {
+        "heading": "Räkna mottagna ärenden, inte tryck på knappen",
+        "content": "En knapptryckning kan vara värd att följa som ett steg mot ett mål, men det är inte ett lead. Någon kan trycka två gånger, missa ett obligatoriskt fält eller stänga sidan när nätet bryts. Om alla tryck kallas leads får rapporten svårt att svara på en enkel fråga: hur många personer lyckades faktiskt kontakta oss?\n\nEtt användbart upplägg har tre nivåer:\n\n- 1. Försök: besökaren öppnar formuläret eller försöker skicka. Använd detta för att hitta friktion, inte som försäljningssiffra.\n- 2. Mottagen förfrågan: den tjänst som tar emot meddelandet bekräftar att ärendet accepterats och går att följa upp. Dubletter och märkta testärenden har egna regler.\n- 3. Relevant förfrågan: en ansvarig bedömer att det är ett verkligt ärende som hör hemma hos företaget. Det betyder ännu inte offert, avtal eller försäljning.\n\nOm en utvecklare konfigurerar mätningen kan ni därefter enas om vilket lyckat steg som får utlösa ett statistikevent. För ett formulär med ett svar från servern är en bekräftad inskickning en bättre utgångspunkt än en påbörjad nätverksförfrågan. Om ett äldre formulär skickar besökaren vidare till en tacksida, kontrollera att omladdning eller direktbesök inte skapar nya leads av misstag. Använd inte tacksidans titel som enda bevis på att någon skickat något."
+      },
+      {
+        "heading": "Testa fyra fel som en vanlig kund kan råka ut för",
+        "content": "Fel i ett fält. Prova ett obligatoriskt fält som är tomt och ett värde som formuläret ska underkänna. Kunden ska förstå vad som behöver ändras. Ingen förfrågan ska räknas som skickad innan ett giltigt försök accepteras.\n\nAvbrott innan bekräftelse. Använd helst en testmiljö där du kontrollerar anslutningen. Om förfrågan inte gick fram ska användaren få en tydlig väg till nytt försök. Om servern hann spara ärendet men svaret aldrig kom tillbaka ska det nya försöket inte skapa två ärenden av samma avsändning. Fråga din utvecklare hur systemet hanterar just den situationen, inte bara hur knappen ser ut när den laddar.\n\nUtebliven intern avisering. I en avgränsad testmiljö kan mottagningen provas utan att intern avisering går fram, eller genom att kontrollera en avsedd testmottagare. Finns ärendet ändå i den vanliga arbetskön? Vem följer upp om inkorgen inte är tillgänglig? Gör inte en avstängning eller ändring av skarpa utskick för att testa det här utan godkännande.\n\nAvböjd statistik. Testa samma resa med det avsedda valet för statistik avstängt. Formuläret ska fortfarande gå att använda. Försök inte kompensera för ett avböjt val genom att skicka samma analysuppgifter bakvägen. [PTS vägledning om kakor](https://www.pts.se/internet-och-telefoni/kakor-cookies/) skiljer mellan kakor som behövs för en begärd tjänst och andra ändamål, som statistik. Om ni är osäkra på just er lösning, gå igenom vad som lagras och skickas med den som ansvarar för dataskyddet."
+      },
+      {
+        "heading": "Exempel: tolv klick och sju ärenden",
+        "content": "Tänk dig ett fiktivt installationsföretag med tolv tryck på Skicka under en förmiddag. Två försök stoppades av formulärets validering. Tre tryck var andra försök på redan mottagna förfrågningar. Kvar finns sju unika ärenden. Fem gällde rätt tjänster, ett var ett felriktat supportärende och ett var företagets märkta test.\n\nOm teamet bara hade tittat på knappen hade det rapporterat tolv. I mottagningen finns sju, och efter att testet tagits bort sex verkliga kontakter. Fem är relevanta säljförfrågningar enligt företagets egna kriterier. Företaget bör inte tolka skillnaden som att tolv leads blev fem på grund av dålig försäljning. Det är olika mått. Ett korrekt mått på antalet offerter behöver i sin tur komma från uppföljningen, inte från formuläret.\n\nGör gärna samma räkneövning med en liten verklig, aggregerad period. Behåll årets första mätning som nollpunkt om ni byter definition. Att jämföra knapptryck i november med sparade och avdubbletterade ärenden i december utan en notering kan skapa en skenbar nedgång som egentligen är bättre mätning."
+      },
+      {
+        "heading": "Håll privata uppgifter borta från statistik och testprotokoll",
+        "content": "Skicka inte namn, e-post, telefonnummer eller kundens fritext som parametrar till Google Analytics. Tänk även på webbadresser och sidtitlar: någon kan ha byggt ett tacksvar som stoppar kontaktuppgifter i URL:en. [Googles vägledning om personidentifierande information](https://support.google.com/analytics/answer/6366371?hl=en) tar upp just webbadresser och vanliga datakällor där sådana uppgifter kan följa med av misstag.\n\nHåll testprotokollet kort och skilt från den riktiga kundhanteringen. Skriv vilken sida och vilken knapp som testades, inte vad någon kund behöver hjälp med. För en utvärdering av vilka formulär som fungerar kan ett neutralt formulärnamn, exempelvis ”offert tjänstesida”, vara tillräckligt där statistik är lämplig. Skicka inte hela innehållet i formulär eller kundärenden för att kunna räkna dem. När fler variabler föreslås bör du först fråga vilket beslut de ska hjälpa någon att fatta."
+      },
+      {
+        "heading": "Kopiera den här kontrollen efter nästa webbändring",
+        "content": "- Väg till formuläret: börja på vald tjänstesida, prova mobil och desktop, skriv ned vilken knapp som användes.\n- Testmottagare: använd kontrollerad adress och avgränsad testmarkering. Kolla att ingen automatisering blir en riktig beställning.\n- Lyckad inskickning: kontrollera bekräftelsen, den sparade posten och vem som kan ta över.\n- Felfall: tomt fält, avbrott, dubbelt försök och missad avisering provas med testdata där det är möjligt.\n- Mätning: kontrollera ett mottaget ärende ger avsett antal händelser, och att avböjd statistik inte stoppar kundens kontakt.\n- Åtgärd: skriv vem som ansvarar om ett kvitto saknas och vilken alternativ kontaktväg som gäller vid fel.\n\nEtt litet team kan börja med de två viktigaste knapparna på webbplatsen. Sätt ett konkret resultat för varje test: ”syns i offertkön och går att tilldela”, inte bara ”knappen fungerar”. Lägg samma kontroll i checklistan vid byte av formulär, domän, webbhotell, integration eller samtyckesverktyg. Titta också igen efter en ändring som inte verkar beröra formuläret men som ändrar den sida kunden kommer in på."
+      },
+      {
+        "heading": "Vad ska vi följa upp första månaden?",
+        "content": "Följ upp antalet unika mottagna och relevanta förfrågningar från samma formulär och period. Anteckna om ni bytt CTA, filtrering eller mottagare mitt i perioden. Vill ni jämföra synligheten på Google är visningar och klick en separat fråga från hur många faktiska förfrågningar företaget kunnat hantera. En tekniskt förbättrad kontaktväg gör inte automatiskt att fler kommer till sidan. Den gör det lättare att avgöra om de som redan kommer fram kan be om hjälp.\n\nNär det fastnar, börja där det första kvittot saknas. Kommer besökaren inte till formuläret? Rätta länken och testa vägen igen. Finns bekräftelsen men inget ärende? Titta på mottagningen före statistiken. Finns ärendet men inget lead i rapporten? Kontrollera mätpunkt, testets inställningar och samtycke. För löpande kontroll finns [Aurora Watch för webbplatser och kundflöden](/aurora-watch). Om ni behöver hjälp med en viss övergång, [kontakta Aurora Media](/kontakt) och beskriv vilket av de tre kvittona som saknas. Då går det att börja med själva felet i stället för att bygga om allt."
+      }
+    ],
+    "ctaHref": "/aurora-watch",
+    "ctaLabel": "Se Aurora Watch",
+    "editorial": {
+      "createdWith": "ChatGPT",
+      "aiAssisted": true,
+      "searchIntent": "felsöka ett företags kontaktformulär och mäta verkliga inkommande förfrågningar, inte köpa en ny sajt.",
+      "sourceUrls": [
+        "https://developers.google.com/analytics/devguides/collection/ga4/reference/events?hl=en#generate_lead",
+        "https://support.google.com/analytics/answer/7201382?hl=sv",
+        "https://www.pts.se/internet-och-telefoni/kakor-cookies/",
+        "https://support.google.com/analytics/answer/6366371?hl=en"
+      ],
+      "sourceCheckedAt": "2026-12-07T08:16:27.832Z",
+      "publishedAt": "2026-12-07T08:16:27.832Z"
+    },
+    "status": "ready",
+    "written_at": "2026-12-07T08:16:27.832Z",
+    "publishedDate": "2026-12-07",
+    "metaTitle": "Fungerar kontaktformuläret? Testa inskickning och leads",
+    "metaDesc": "Testa om kontaktformuläret faktiskt tar emot och sparar förfrågningar. Praktisk kontrollista för bekräftelse, inkorg, fel och mätning i GA4.",
+    "category": "Marknadsföring",
+    "readMinutes": 8,
+    "keyword": "testa kontaktformulär",
+    "updatedDate": "2026-12-07",
+    "relatedSlugs": [
+      "mottagningsbesked-systemintegration",
+      "testfall-infor-systemintegration"
+    ],
+    "ctaTitle": "Vill ni slippa testa varje gång för hand?",
+    "ctaText": "Läs om löpande kontroll av webbplatsens viktigaste kundflöden.",
+    "faq": []
+  },
+  {
     "slug": "samma-uppgift-skickas-igen-integration",
     "title": "När samma uppgift skickas igen: bestäm vad integrationen ska göra",
     "intro": "En order kan skickas igen när avsändaren inte fått något besked. Mottagaren kan redan ha sparat den. Innan ni kopplar ihop systemen behöver verksamheten bestämma om den andra överföringen ska skapa något nytt, uppdatera det som finns eller lämnas för kontroll. Texten är skriven med AI-stöd av ChatGPT.",
