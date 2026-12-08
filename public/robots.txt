@@ -1,6 +1,5 @@
+# Samma regler gäller för sökrobotar och AI-söktjänster.
 User-agent: *
-Allow: /
-
 # Skyddade och interna rutter
 Disallow: /admin
 Disallow: /admin/
@@ -9,26 +8,11 @@ Disallow: /auth
 Disallow: /login
 Disallow: /dashboard
 Disallow: /settings
+Disallow: /portal
+Disallow: /ai-karta/start
+Disallow: /ai-karta/resultat
+Disallow: /v5
 Disallow: /preview
 Disallow: /aurora-plan
-
-# AI-crawlers tillåts läsa publikt innehåll
-User-agent: GPTBot
-Allow: /
-
-User-agent: PerplexityBot
-Allow: /
-
-User-agent: ClaudeBot
-Allow: /
-
-User-agent: Google-Extended
-Allow: /
-
-User-agent: anthropic-ai
-Allow: /
-
-User-agent: CCBot
-Allow: /
 
 Sitemap: https://auroramedia.se/sitemap.xml
