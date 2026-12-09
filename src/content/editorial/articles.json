@@ -1,5 +1,80 @@
 [
   {
+    "slug": "agarskap-google-foretagsprofil",
+    "title": "Vem äger er Google Företagsprofil? Så säkrar ni åtkomsten vid ett byte",
+    "intro": "När ni byter byrå eller när en kollega slutar: gå till den befintliga företagsprofilen och kontrollera vem som står som primär ägare. Företaget bör kunna komma åt rätt profil med ett Google-konto som det själv kontrollerar. Ge sedan byrån den roll som arbetet kräver, och avsluta gammal åtkomst först när den nya har provats. Om ni saknar åtkomst, begär åtkomst till just den befintliga profilen i stället för att börja om med en kopia.\n\nDen här guiden handlar om kontrollen över uppgifterna som kunder ser i Google Sök och Maps. Använd den när någon kommer in, någon lämnar eller ni inte vet vem som administrerar företaget i Google. Stegen nedan gäller en etablerad verksamhet som vill hantera sin egen profil, inte en tredje part som vill ta över en annan verksamhets uppgifter.",
+    "sections": [
+      {
+        "heading": "Börja med att hitta rätt verksamhetsställe",
+        "content": "Sök upp företaget som en kund skulle göra. Lägg till ort, adress eller det telefonnummer ni använder offentligt. Spara sedan länken till den profil som faktiskt hör till verksamheten. Har ni flera mottagningar med samma namn, skriv upp vilken länk som gäller för respektive ställe. Jämför adress och telefon mot era egna aktuella uppgifter. För verksamheter där kunderna inte kommer till en besöksadress kan ert serviceområde och publika telefonnummer vara bättre ledtrådar.\n\nÖppna samma profil när du är inloggad med kontot ni tror har åtkomst. Skilj på att kunna hitta den i Maps, att kunna föreslå en ändring som allmänheten och att kunna administrera den. Att ett konto kan se profilen säger ingenting om dess roll. Om du kan öppna profilens inställningar, gå till Personer och åtkomst. Leta efter företagets egen åtkomst och anteckna rollerna. Menynamn kan skilja sig mellan vyer; följ [Googles instruktioner för profilens användarroller](https://support.google.com/business/answer/3403100?hl=sv) om du inte ser samma val.\n\nOm en gammal adress dyker upp samtidigt, skapa inte en tredje profil för att komma vidare snabbare. Börja med att identifiera vilken profil som representerar samma verksamhet, vilken som eventuellt tillhör ett annat ställe och var kunderna redan lämnar omdömen. Vid oklar dubblett, följ [Googles officiella vägledning om dubbletter och ägarskap](https://support.google.com/business/answer/12756178). Samla länkar och konkreta skillnader innan ni gör en ändring. En felaktig stängning riskerar att träffa fel ställe."
+      },
+      {
+        "heading": "Välj roll efter vilken uppgift personen ska sköta",
+        "content": "Google skiljer mellan ägare och ansvariga. Det finns också en primär ägare. En ansvarig kan bland annat sköta vanliga profiluppgifter och svara på recensioner, men kan inte lägga till eller ta bort användare. En ägare kan hantera användarnas åtkomst. [Googles svenska rollguide](https://support.google.com/business/answer/3403100?hl=sv) har en tabell som visar vad varje roll kan göra. Stäm av tabellen mot det arbete ni ska göra.\n\nEn byrå som ska uppdatera ordinarie öppettider, lägga upp bilder eller svara enligt en överenskommen rutin behöver ofta rollen ansvarig. Om uppdraget även omfattar att flytta primärt ägarskap ska ni reda ut det som ett eget steg. Ordna det så att beslutet kan fattas från ett företagskontrollerat konto, inte blir beroende av den person eller byrå som ni är på väg att lämna.\n\nAnvänd separata konton i stället för att dela ett lösenord. Googles rollguide beskriver att varje användare kan få åtkomst från sitt eget Google-konto. Välj ett företagskontrollerat konto för den långsiktiga ägarrollen. Se också till att minst en till betrodd person kan hjälpa till vid ett personalbyte, med en egen roll som motsvarar ansvaret. Kontrollera återställningsvägar och tvåstegsverifiering i företagets ordinarie säkerhetsrutiner. Skicka inte lösenord eller återställningskoder till byrån.\n\nSkriv slutligen vem som godkänner känsliga ändringar. En person kan till exempel få uppdatera röda dagars öppettider utan avstämning, medan ändring av adress, huvudnummer eller bokningslänk först kontrolleras av verksamhetsansvarig. Google-rollen säger vad som är tekniskt möjligt. Er arbetsrutin säger vad personen får göra."
+      },
+      {
+        "heading": "Byt byrå utan att lämna profilen utan ansvarig",
+        "content": "Läs av vem som står som primär ägare innan ni avslutar det gamla uppdraget. Om företaget redan står där behöver ni normalt bara bjuda in den nya byrån, försäkra er om att rätt konto accepterat och avsluta gamla roller när arbetet är överlämnat. Håll isär åtkomsten till Google Företagsprofil och åtkomsten till exempelvis Search Console, Google Ads eller webbplatsen. Ett rollbyte här lämnar de andra tjänsterna utanför och de kan behöva sin egen kontroll.\n\nOm den gamla leverantören står som primär ägare, planera in överlåtelsen först. Använd [Googles guide för att överlåta primärt ägarskap](https://support.google.com/business/answer/3415281?hl=sv). Google beskriver där att en överlåtelse av den befintliga profilen bevarar företagsinformationen, inklusive recensioner. Det är en anledning att utgå från den riktiga profilen i stället för att starta om. Googles dokumentation beskriver också en begränsning de första sju dagarna för nya ägare och ansvariga, bland annat för vissa ändringar av åtkomst och primärt ägarskap. Planera därför med marginal och kontrollera vilket steg som faktiskt är tillgängligt i er vy.\n\nGör kontrollen från den nya användarens inloggning. En skickad inbjudan eller en skärmbild från den gamla byrån räcker inte. Den nya användaren behöver kunna öppna rätt profil, se uppgifterna för rätt ställe och bekräfta att rollen är vad ni räknade med. Om ni överlåtit primärt ägarskap, kontrollera att företagskontot syns med rätt roll innan ni tar bort den gamla åtkomsten. Ingen vill upptäcka nästa fredag att den enda personen med rätt behörighet slutade veckan innan."
+      },
+      {
+        "heading": "Vad gör ni när tidigare ägare inte kan nås?",
+        "content": "Börja gärna med en intern kontroll. En tidigare kollega kan ha arbetat via ett annat företagskonto. Kontrollera vem som tidigare fått aviseringar om profilen eller lämnat underlag till byrån, utan att sprida personliga uppgifter. Om ni kommer fram till att en gammal byrå fortfarande har rätt roll är det ofta enklare att be om en överlåtelse än att starta ett återställningsärende.\n\nOm ni inte kan få hjälp den vägen, använd [Googles guide för att begära ägarskap](https://support.google.com/business/answer/4566671?hl=sv). Följ vägen för just er sorts verksamhet. Google skiljer mellan olika situationer, bland annat hur en profil utan publik besöksadress hanteras. En ägarbegäran behöver avse rätt profil och komma från någon som har rätt att företräda företaget. Håll er till det konto där ni vill förvalta företaget långsiktigt.\n\nEfter en begäran: anteckna datum, det verksamhetsställe som gäller och vilken instruktion Google visar. Kontrollerna beror på ärendet. Om Google tar upp en verifiering eller visar en väg för att få hjälp, fortsätt från det faktiska beskedet. Utlova inte för kollegorna att ni fått tillbaka kontrollen förrän ni har öppnat profilen och sett rätt roll. Lämna aldrig lösenord eller återställningskoder till någon som erbjuder hjälp med ett påstått brådskande ägarbyte. Använd de vägar som Google anger i hjälpcentret eller i den redan inloggade vyn."
+      },
+      {
+        "heading": "En överlämningsmall för varje profil",
+        "content": "Använd en rad per driftställe. Kopiera mallen till företagets interna arbetsunderlag. Utelämna lösenord, verifieringskoder och privata kontaktuppgifter.\n\n- Publik profil: Maps-länk och verksamhetsställe\n- Kontroll: Datum när person och roll senast verifierades\n- Primär ägare: Företagskontot och vilken roll på företaget som ansvarar\n- Övrig företagsåtkomst: En egen användare som behöver kunna hjälpa till\n- Byrååtkomst: Roll, uppdrag, vem som beställt det och när det upphör\n- Tidsstyrda uppgifter: Nästa öppettidsändring, bokningslänk eller kontaktväg som måste följas upp\n- Nästa beslut: Vad som väntar, på vem och när ni kontrollerar igen\nLägg gärna med en åtgärdslogg med tre kolumner: ändring, bekräftelse och datum. ”Ny byrå inbjuden” är en ändring; ”Byrån accepterade och öppnade profilen för rätt verksamhetsställe” är en bekräftelse. De behöver inte ha samma datum. Kräv inte att den nya byrån ändrar en riktig öppettid bara för att bevisa åtkomst. Den ansvariga kan i de flesta fall kontrollera rollen och se överenskomna funktioner utan att göra en publik ändring för testets skull."
+      },
+      {
+        "heading": "Exempel: en salong byter byrå före jul",
+        "content": "I det här påhittade exemplet finns två salonger med nästan samma namn i samma stad. Den gamla byrån är primär ägare för den ena profilen, men den andra ägs redan av företaget. Företaget sparar de två Maps-länkarna och jämför telefonnummer innan någon bjuds in. Sedan ber företaget om överlåtelse för den ena profilen och ger den nya byrån rollen ansvarig för båda där det behövs. De två processerna hanteras som separata rader i mallen.\n\nEn vecka före jul kontrollerar salongens driftansvariga vem som ändrar avvikande tider. Om överlåtelsen fortfarande pågår behöver båda byråerna veta vem som ansvarar för den konkreta uppgiften den veckan. En ny inbjudan har inget egenvärde om kunderna möts av gamla tider. När användarrollerna väl är verifierade tas den gamla byråns åtkomst bort där den inte längre behövs. Ansvarig sparar resultatet utan att lägga lösenord i dokumentet.\n\nGör samma kontroll när en anställd slutar eller när ni öppnar ett till ställe. Den tar minst tid om ni redan vet vilka konton som har behörighet och vem som kan besluta om ändringar. För ett företag med en enda profil räcker ett kort driftkort ofta långt. För flera verksamhetsställen är en rad per profil värt den extra minuten, särskilt när ett gemensamt varumärke gör namnen svåra att skilja åt."
+      },
+      {
+        "heading": "Hantera en ändring som måste göras innan överlämningen är färdig",
+        "content": "Ibland går det inte att vänta på att alla roller blir klara. Verksamheten kan behöva stänga en dag eller byta växelnummer mitt i processen. Lös den publika ändringen med den person som faktiskt har behörighet i dag, och behåll ägarfrågan som ett separat ärende. Skriv vad ni bad om och be någon annan kontrollera vad kunden ser efteråt. Uppdatera också motsvarande uppgift på er egen webbplats om den ändringen ingår i er arbetsrutin. När informationen skiljer sig mellan Maps och webbplatsen vet kunden sällan vilken uppgift ni menar ska gälla.\n\nOm ingen med åtkomst kan göra den publika ändringen ännu, börja med era egna kanaler och förklara tillfälliga avvikelser där. Markera Google-ändringen som väntande i driftkortet. Stryk den inte förrän profilen visar rätt uppgift eller ni har ett annat tydligt besked att följa upp."
+      },
+      {
+        "heading": "När åtkomsten är klar: prova det kunden faktiskt ser",
+        "content": "Sök fram den publika profilen utloggad och följ webbplats- eller bokningslänken med en mobil. Stäm av telefon och när ni tar emot besökare. Den publika kontrollen kan visa att rätt information syns, medan ägarlistan visar vem som kan ändra den nästa gång. Spara båda svaren. Om länken leder till en kontaktsida, fortsätt med [Aurora Medias guide till att testa kontaktformuläret](https://auroramedia.se/blogg/testa-kontaktformular) så att en kund som hittar er även kan nå er.\n\nVill ni sedan förbättra hur verksamheten presenteras i den lokala sökningen, gå vidare till [Aurora Medias guide till lokal SEO i Linköping](https://auroramedia.se/blogg/synas-pa-google-linkoping). Om ni bara har tio minuter i dag: öppna Personer och åtkomst, ta reda på vem som står som primär ägare och skriv upp vem på företaget som kan hjälpa om den personen försvinner. Det är en liten kontroll som gör nästa byte enklare."
+      }
+    ],
+    "links": [
+      {
+        "label": "Lokal synlighet hos Aurora Media",
+        "href": "/lokal-synlighet"
+      }
+    ],
+    "editorial": {
+      "aiAssisted": true,
+      "searchIntent": "Kontrollera, överföra eller återfå åtkomst till en befintlig Google Företagsprofil",
+      "sourceUrls": [
+        "https://support.google.com/business/answer/3403100?hl=sv",
+        "https://support.google.com/business/answer/3415281?hl=sv",
+        "https://support.google.com/business/answer/4566671?hl=sv",
+        "https://support.google.com/business/answer/12756178"
+      ],
+      "sourceCheckedAt": "2026-12-09T08:03:00.000Z",
+      "publishedAt": "2026-12-09T08:03:00.000Z"
+    },
+    "status": "ready",
+    "written_at": "2026-12-09T08:03:00.000Z",
+    "publishedDate": "2026-12-09",
+    "metaTitle": "Ägarskap av Google Företagsprofil: checklista vid byråbyte",
+    "metaDesc": "Se vem som äger er Google Företagsprofil, ge byrån rätt åtkomst och återfå kontrollen om en gammal användare står kvar som ägare.",
+    "category": "SEO",
+    "readMinutes": 9,
+    "keyword": "ägarskap Google Företagsprofil",
+    "updatedDate": "2026-12-09",
+    "relatedSlugs": [
+      "synas-pa-google-linkoping",
+      "testa-kontaktformular"
+    ],
+    "ctaTitle": "Vill ni stärka er lokala synlighet?",
+    "ctaText": "Läs om lokal SEO och skötsel av Google Företagsprofil.",
+    "ctaHref": "/lokal-synlighet",
+    "ctaLabel": "Se tjänsten lokal synlighet",
+    "faq": []
+  },
+  {
     "slug": "testa-kontaktformular",
     "title": "Fungerar kontaktformuläret? Så testar du hela vägen från klick till svar",
     "intro": "Ett fungerande kontaktformulär gör mer än att visa ”Tack för ditt meddelande”. Förfrågan ska också sparas, nå rätt person och gå att följa upp. Skicka en märkt testförfrågan med uppgifter du själv kontrollerar. Kontrollera sedan tre saker var för sig: vad besökaren ser, vad företaget faktiskt tog emot och vad mätningen registrerade. Det är först när du kan skilja de här svaren åt som du vet var ett fel finns.",
