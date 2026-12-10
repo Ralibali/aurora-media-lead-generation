@@ -12,6 +12,8 @@ const SeoByraLinkoping = () => (
     h1Italic="i Linköping."
     lead="Vi hjälper företag i Linköping att synas där rätt kunder söker. Teknisk SEO, innehåll som rankar, lokal synlighet på Google – och rapporter ni faktiskt förstår."
     serviceType={["SEO", "Technical SEO", "Local SEO", "Content marketing"]}
+    contactPaket="SEO"
+    examples={["solar", "booking"]}
     problems={[
       { n: "01", title: "Ranking utan konvertering", desc: "Trafiken går uppåt i Search Console – men leads och intäkter står stilla för att sökorden är fel." },
       { n: "02", title: "Sajten är tekniskt trög", desc: "Core Web Vitals är röda, indexeringen är rörig, och nya sidor tar månader att synas på Google." },
@@ -28,7 +30,7 @@ const SeoByraLinkoping = () => (
     ]}
     faqs={[
       { q: "Hur lång tid tar det innan SEO ger resultat?", a: "För etablerade sajter ser vi ofta rörelser inom 6–12 veckor. Nya domäner tar 4–9 månader innan trafiken på riktigt tar fart. Vi säger det innan avtal, inte efter." },
-      { q: "Vad kostar en SEO-byrå i Linköping?", a: "Löpande SEO-arbete från 8 900 kr/månad. Engångsprojekt (audit, migration, större omstruktureringar) offereras med fast pris." },
+      { q: "Vad kostar en SEO-byrå i Linköping?", a: "Välj mellan SEO-audit, audit med rättningar och lokal SEO. Aktuella paketpriser och innehåll finns på vår SEO-tjänstesida, länkad nedan. Omfattning, fast slutpris och eventuell löpande uppföljning bestäms före start." },
       { q: "Kan ni jobba mot vår befintliga byrå eller utvecklare?", a: "Ja. Vi kan leverera specifikationer, tickets och kodförslag som er nuvarande leverantör implementerar. Vi anpassar oss efter er stack." },
       { q: "Vad gör ni för lokal SEO specifikt?", a: "Vi optimerar Google Business Profile, bygger lokala landningssidor (t.ex. tjänst + Linköping), sätter LocalBusiness/ProfessionalService-schema och jobbar aktivt med recensioner." },
       { q: "Rapporterar ni ranking eller intäkter?", a: "Både och – men huvudmätaren är leads/intäkter från organisk trafik. Ranking är ett medel, inte målet." },
@@ -36,7 +38,7 @@ const SeoByraLinkoping = () => (
     ]}
     relatedLinks={[
       { label: "Synlighet i AI-sök", to: "/ai-synlighet", desc: "Följ utvalda kundfrågor, svar och källor. Se vad som går att mäta och vilka förbättringar som kan prövas." },
-      { label: "Tjänst – SEO", to: "/tjanster/seo", desc: "Djupdykning i vår SEO-metodik: teknik, content, länkbygge och lokal synlighet." },
+      { label: "SEO – priser och vad som ingår", to: "/tjanster/seo", desc: "Se aktuella paket för audit, rättningar och lokal SEO samt hur vi arbetar med teknik och innehåll." },
       { label: "Digital marknadsföring i Linköping", to: "/digital-marknadsforing-linkoping", desc: "Kombinera SEO med Ads, content och AI för en samlad kanalstrategi." },
       { label: "Google Ads i Linköping", to: "/google-ads-linkoping", desc: "När SEO tar tid – Ads kan fylla gapet och testa vilka sökord som verkligen konverterar." },
       { label: "AI-byrå i Linköping", to: "/ai-byra-linkoping", desc: "Vi kombinerar SEO med AI-innehåll och automation för snabbare produktion." },

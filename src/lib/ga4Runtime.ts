@@ -163,6 +163,12 @@ export function initGa4(next: Config): void {
     if (!(target instanceof HTMLAnchorElement) || !canSend() || blocked(location.pathname)) return;
     try {
       const url = new URL(target.href);
+      if (url.protocol === 'mailto:' || url.protocol === 'tel:') {
+        // A contact-link click is intent, not a received lead. Never send the
+        // address, number, subject or body contained in the destination URL.
+        sendAnalyticsEvent('contact_click', { props: { contact_method: url.protocol === 'mailto:' ? 'email' : 'telephone' } });
+        return;
+      }
       const extension = url.pathname.match(/\.(pdf|zip|docx?|xlsx?|csv|pptx?|epub)$/i)?.[1]?.toLowerCase();
       if (extension) sendAnalyticsEvent('file_download', { props: { file_extension: extension } });
     } catch { /* Invalid download links are ignored. */ }
