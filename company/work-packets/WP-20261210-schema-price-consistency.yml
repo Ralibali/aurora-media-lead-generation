@@ -1,0 +1,22 @@
+id: WP-20261210-schema-price-consistency
+company: Aurora Media AB
+objective: Keep public organization data consistent with the published offer catalogue.
+why_now: Owner requested project improvements for discovery in AI search on 2026-12-10.
+evidence:
+  - 'VERIFIED FACT: Public HTML at https://auroramedia.se/ and /ai-synlighet returns an organization priceRange of 4900-89000 SEK.'
+  - 'VERIFIED FACT: src/data/offers.ts and the visible homepage describe starting prices and quote-based scope, not a maximum project price of 89000 SEK.'
+  - 'VERIFIED FACT: Google structured data guidance requires markup to represent visible page content: https://developers.google.com/search/docs/appearance/structured-data/sd-policies.'
+  - 'INFERENCE: Removing the optional unsupported range avoids presenting 89000 SEK as an established upper price.'
+  - 'UNKNOWN: Effect on search visibility or qualified leads; no ranking or revenue outcome is claimed.'
+owner: Aurora Media AB
+skill: site-revenue-experiment
+skill_version: '1.0'
+authority: 'EMIT: On 2026-12-10 the owner replied "Publicera" to the explicit request to push the six reviewed corrections to their main branches, publish their existing Lovable frontends and verify the public URLs. This packet covers the reviewed Aurora Media schema correction and its publication only.'
+usage_level: one-field factual consistency correction
+definition_of_done:
+  - Remove the optional unsupported organization priceRange without changing offer prices or visible content
+  - Run existing lint, typecheck, unit tests and production build including static SEO checks
+  - Verify generated homepage and AI visibility page no longer contain the unsupported range
+  - Record local verification and leave publication status explicit
+  - Push the reviewed correction to main, publish the existing Lovable frontend and verify the public organization data
+expected_artifact: company/artifacts/experiments/20261210-schema-price-consistency.md

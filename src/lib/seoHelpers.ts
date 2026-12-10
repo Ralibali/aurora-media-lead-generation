@@ -125,7 +125,6 @@ export const organizationSchema = {
   email: "info@auroramedia.se",
   location: { "@type": "City", name: "Linköping" },
   areaServed: { "@type": "Country", name: "Sweden" },
-  priceRange: "4900-89000 SEK",
   foundingDate: "2020",
   slogan: "AI-byrå i Linköping – SaaS, AI och interna verktyg på veckor.",
   sameAs: [
