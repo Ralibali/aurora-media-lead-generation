@@ -109,11 +109,14 @@ const CasePage = () => {
               {[
                 { label: "Problemet", content: project.problem },
                 { label: "Vad vi byggde", content: project.solution },
-                { label: "Lärdomar", content: project.lessons },
+                { label: "Lärdomar", content: project.lessons, links: project.lessonLinks },
               ].filter((s) => s.content).map((s) => (
                 <div key={s.label} className="prose-section" style={{ paddingBottom: 28, borderBottom: "1px solid var(--hair)" }}>
                   <h2 className="kicker" style={{ marginBottom: 12 }}>{s.label}</h2>
                   <p className="prose">{s.content}</p>
+                  {s.links?.map(link => (
+                    <p key={link.path}><Link className="text-link" to={link.path}>{link.label}</Link></p>
+                  ))}
                 </div>
               ))}
               {project.slug === "bergs-slussar-stayboost" && (

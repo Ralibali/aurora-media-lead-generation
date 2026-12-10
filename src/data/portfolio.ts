@@ -35,6 +35,7 @@ export interface PortfolioItem {
   problem?: string;
   solution?: string;
   lessons?: string;
+  lessonLinks?: { path: string; label: string }[];
   results?: PortfolioResult[];
   evidence?: { month: string; fact: string };
   /** Utkast för owner-review. Synligt på /arbete med UTKAST-chip. Default false. */
@@ -231,9 +232,9 @@ export const PORTFOLIO: PortfolioItem[] = [
     tagline: "Bokningssajt för glamping vid Göta kanal.",
     taglineEn: "Booking site for glamping by Göta Canal.",
     description:
-      "Bokningssajt med SEO-fokus och Sirvoy-integration. Öppnar maj 2026.",
+      "Så byggde Aurora Media bokningssajten för Bergs Slussar Glamping i Ljungsbro. Den första versionen lanserades i maj 2026 och lät gästen boka via Sirvoy.",
     descriptionEn:
-      "Booking site with SEO focus and Sirvoy integration. Opens May 2026.",
+      "How Aurora Media built the booking website for Bergs Slussar Glamping in Ljungsbro. The first version launched in May 2026 and let guests book through Sirvoy.",
     stack: ["React", "Vite", "Sirvoy API", "Tailwind"],
     url: "https://goglampingsweden.se",
     buildTime: "1 vecka",
@@ -241,11 +242,15 @@ export const PORTFOLIO: PortfolioItem[] = [
     order: 6,
     shortLabel: "BOKNING",
     problem:
-      "Ny glamping-anläggning behövde bokningssajt med direktintegration mot Sirvoy och stark lokal SEO inför säsongsöppning.",
+      "Inför säsongen behövde vår glamping i Ljungsbro en webbplats där gästen kunde se tälten vid Göta kanal och gå vidare till bokning.",
     solution:
-      "Byggde React-sajt med Sirvoy-bokning, SEO-optimerad för 'glamping Göta kanal' och relaterade söktermer. Live i tid till säsongen.",
+      "Vi byggde den första versionen i React och kopplade den till Sirvoy. På ett ställe kunde gästen se vad som ingick i boendet, var anläggningen låg och hur man bokade.",
     lessons:
-      "Bokningssajten är separat från Stayboost-gästflödet. Stayboost-caset: /arbete/bergs-slussar-stayboost.",
+      "När en gäst har valt tält och datum börjar nästa del av besöket. På vår anläggning använder vi StayBoost för bland annat tillval och digital incheckning.",
+    lessonLinks: [
+      { path: "/arbete/bergs-slussar-stayboost", label: "Så fungerar tillval och incheckning på Bergs Slussar Glamping" },
+      { path: "/webbyra-linkoping", label: "Så arbetar vår webbyrå i Linköping med hemsidor och bokning" },
+    ],
     results: [{ label: "Lansering", labelEn: "Launch", value: "Maj 2026" }],
   },
   {
