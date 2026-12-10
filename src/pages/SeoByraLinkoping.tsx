@@ -32,8 +32,10 @@ const SeoByraLinkoping = () => (
       { q: "Kan ni jobba mot vår befintliga byrå eller utvecklare?", a: "Ja. Vi kan leverera specifikationer, tickets och kodförslag som er nuvarande leverantör implementerar. Vi anpassar oss efter er stack." },
       { q: "Vad gör ni för lokal SEO specifikt?", a: "Vi optimerar Google Business Profile, bygger lokala landningssidor (t.ex. tjänst + Linköping), sätter LocalBusiness/ProfessionalService-schema och jobbar aktivt med recensioner." },
       { q: "Rapporterar ni ranking eller intäkter?", a: "Både och – men huvudmätaren är leads/intäkter från organisk trafik. Ranking är ett medel, inte målet." },
+      { q: "Hjälper SEO oss att synas i AI-sök?", a: "Vi kontrollerar att viktiga sidor går att läsa och indexera, att erbjudande och priser är tydliga och att påståenden har stöd i källor. I arbetet med AI-synlighet följer vi också vilka svar och källor som visas för utvalda kundfrågor. Ingen placering eller rekommendation i ett AI-svar kan garanteras." },
     ]}
     relatedLinks={[
+      { label: "Synlighet i AI-sök", to: "/ai-synlighet", desc: "Följ utvalda kundfrågor, svar och källor. Se vad som går att mäta och vilka förbättringar som kan prövas." },
       { label: "Tjänst – SEO", to: "/tjanster/seo", desc: "Djupdykning i vår SEO-metodik: teknik, content, länkbygge och lokal synlighet." },
       { label: "Digital marknadsföring i Linköping", to: "/digital-marknadsforing-linkoping", desc: "Kombinera SEO med Ads, content och AI för en samlad kanalstrategi." },
       { label: "Google Ads i Linköping", to: "/google-ads-linkoping", desc: "När SEO tar tid – Ads kan fylla gapet och testa vilka sökord som verkligen konverterar." },
