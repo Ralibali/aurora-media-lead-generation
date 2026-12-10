@@ -4,6 +4,7 @@ import { ArrowRight, Check, MapPin, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
+import { trackEvent } from "@/lib/analytics";
 
 export interface LocalLandingPageProps {
   slug: string; // e.g. "digital-marknadsforing-linkoping"
@@ -16,6 +17,8 @@ export interface LocalLandingPageProps {
   h1Italic?: string;
   lead: string;
   serviceType: string[];
+  contactPaket: string;
+  examples: (keyof typeof serviceCases)[];
   problems: { n: string; title: string; desc: string }[];
   services: { title: string; desc: string }[];
   bulletTitle?: string;
@@ -36,6 +39,8 @@ const LocalLandingPage = ({
   h1Italic,
   lead,
   serviceType,
+  contactPaket,
+  examples,
   problems,
   services,
   bulletTitle = "Så jobbar vi",
@@ -52,8 +57,13 @@ const LocalLandingPage = ({
 }: LocalLandingPageProps) => {
   const { open } = useContactModal();
   const pageUrl = `${SITE_URL}/${slug}`;
-
-
+  const openContact = (placement: "hero" | "services" | "final") => {
+    trackEvent("local_contact_click", { page: slug, placement, service: contactPaket });
+    open({
+      paket: contactPaket,
+      internalNote: `Sida: /${slug} · Tjänst: ${crumbLabel}`,
+    });
+  };
 
   return (
     <NordicLayout>
@@ -91,7 +101,7 @@ const LocalLandingPage = ({
               </Reveal>
               <Reveal delay={0.3}>
                 <div style={{ marginTop: 28, display: "flex", gap: 12, flexWrap: "wrap" }}>
-                  <button onClick={() => open()} className="btn btn-moss">
+                  <button onClick={() => openContact("hero")} className="btn btn-moss">
                     Boka kostnadsfri rådgivning <span className="a"><ArrowRight size={14} /></span>
                   </button>
                   <Link to="/ai-karta" className="btn btn-ghost">
@@ -185,7 +195,7 @@ const LocalLandingPage = ({
             ))}
           </div>
           <div style={{ marginTop: 32 }}>
-            <button onClick={() => open()} className="btn btn-moss">
+            <button onClick={() => openContact("services")} className="btn btn-moss">
               Beskriv ert projekt <span className="a"><ArrowRight size={14} /></span>
             </button>
           </div>
@@ -221,9 +231,9 @@ const LocalLandingPage = ({
       </section>
 
       <section className="section"><div className="wrap">
-        <h2 className="h2">Exempel från Linköpingsområdet</h2>
+        <h2 className="h2">Exempel på vårt arbete</h2>
         <div className="service-prose">
-          {([serviceCases.booking, serviceCases.stayboost]).map(project => <div key={project.path}>
+          {examples.map(key => serviceCases[key]).map(project => <div key={project.path}>
             <h3><Link to={project.path}>{project.name}</Link></h3><p>{project.text}</p>
           </div>)}
         </div>
@@ -290,7 +300,7 @@ const LocalLandingPage = ({
           </Reveal>
           <Reveal delay={0.3}>
             <div style={{ marginTop: 28, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-              <button onClick={() => open()} className="btn btn-moss">
+              <button onClick={() => openContact("final")} className="btn btn-moss">
                 Boka rådgivning <span className="a"><ArrowRight size={14} /></span>
               </button>
               <Link to="/ai-karta" className="btn btn-ghost">Gör AI-kartläggningen</Link>

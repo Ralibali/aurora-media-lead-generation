@@ -1,0 +1,27 @@
+id: WP-20261210-local-service-leads
+company: Aurora Media AB
+objective: "Behåll tjänst och källsida när besökare från lokala tjänstesidor tar kontakt."
+why_now: "Ägaren bad den 10 december 2026 att genomföra relevanta delar av Sarvesh Shrivastavas lokala SEO-artikel."
+evidence:
+  - "VERIFIED FACT: fem LocalLandingPage-sidor öppnar kontaktformuläret utan tjänst eller källsida."
+  - "VERIFIED FACT: samma två glampingcase visas för alla fem tjänster, även apputveckling och SEO."
+  - "VERIFIED FACT: befintlig GA4-runtime mäter nedladdningar men inte klick på mailto- eller tel-länkar."
+  - "VERIFIED FACT: lokala prisuppgifter för bland annat SEO, Google Ads och apputveckling skiljer sig från de kanoniska tjänstesidorna."
+  - "UNKNOWN: liveleverans till GA4 och utfall i kvalificerade leads."
+owner: Aurora Media CEO
+skill: site-revenue-experiment
+skill_version: "1.0"
+authority: PREPARE
+usage_level: "Avgränsade ändringar i befintliga lokala sidor och samtyckesstyrd mätning. Ingen redesign eller prisändring."
+definition_of_done:
+  - "Befintligt kontaktformulär visar relevant tjänst och källsida innan inskick."
+  - "Tjänstesidor länkar till relevanta befintliga arbetsprover."
+  - "Duplicerade lokala prisbelopp ersätts med länkar till befintliga tjänsteprislistor; inga erbjudandepriser ändras."
+  - "Kontaktklick mäts endast efter statistik-samtycke, utan kontaktuppgifter och utan att räknas som mottagen förfrågan."
+  - "Relevanta tester, typkontroll och produktionsbyggnad passerar."
+expected_artifact: docs/seo/local-service-leads-2026-12-10.md
+measurement:
+  primary: "Kvalificerade förfrågningar från de fem lokala tjänstesidorna."
+  secondary: "local_contact_click och contact_click efter samtycke, jämfört med bekräftade lead_conversion."
+  window: "28 kompletta dagar efter verifierad publicering jämfört med föregående period."
+publication: "Huvudagenten granskar lokal commit och hanterar eventuell push/publicering."

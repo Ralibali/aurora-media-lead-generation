@@ -253,7 +253,7 @@ export const seoMap: Record<string, SEOConfig> = {
     canonical: "https://auroramedia.se/seo-byra-linkoping",
   },
   "/ai-automation-linkoping": {
-    title: "AI-automation för företag i Linköping – från 4 900 kr | Aurora Media",
+    title: "AI-automation för företag i Linköping – flöden och integrationer | Aurora Media",
     description: "AI-automation i Linköping: mejl, dokument, offerthantering, Fortnox- och Visma-integrationer. Bygg bort manuellt Excel-arbete med lokal partner.",
     canonical: "https://auroramedia.se/ai-automation-linkoping",
   },
@@ -264,12 +264,12 @@ export const seoMap: Record<string, SEOConfig> = {
   },
   "/google-ads-linkoping": {
     title: "Google Ads-byrå i Linköping – kampanjer som konverterar",
-    description: "Google Ads-byrå i Linköping. Sök, Performance Max, YouTube och Shopping med tydlig konverteringsspårning. Fast månadsarvode från 6 900 kr.",
+    description: "Google Ads-byrå i Linköping. Sök, Performance Max, YouTube och Shopping med konverteringsspårning. Se upplägg, aktuella priser och separat annonsbudget.",
     canonical: "https://auroramedia.se/google-ads-linkoping",
   },
   "/apputveckling-linkoping": {
     title: "Apputveckling i Linköping – iOS, Android & webbappar | Aurora Media",
-    description: "Apputveckling i Linköping. iOS, Android och webbappar byggda med React Native/Expo. Från MVP till skalbar produkt. Fast pris från 89 000 kr.",
+    description: "Apputveckling i Linköping för iOS, Android och webb. Se skillnaden mellan PWA, Capacitor och native, aktuella paket och exempel från våra egna appar.",
     canonical: "https://auroramedia.se/apputveckling-linkoping",
   },
   "/en": {

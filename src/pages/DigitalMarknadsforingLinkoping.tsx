@@ -12,6 +12,8 @@ const DigitalMarknadsforingLinkoping = () => (
     h1Italic="i Linköping."
     lead="Vi hjälper företag i Linköping och Östergötland att bli synliga där rätt kunder faktiskt letar. SEO, Google Ads, Meta Ads, content och AI-driven marknadsföring – ihopsatt som en helhet, inte fyra separata konsulter som pekar på varandra."
     serviceType={["Digital marketing", "SEO", "Google Ads", "Meta Ads", "Content marketing"]}
+    contactPaket="Konsult"
+    examples={["solar", "updro"]}
     problems={[
       { n: "01", title: "Ni syns inte när kunder söker lokalt", desc: "Konkurrenter i Linköping ligger över er på Google för de sökningar som faktiskt genererar affärer." },
       { n: "02", title: "Annonsbudget som försvinner", desc: "Google Ads eller Meta rullar, men ingen kan förklara vilka kampanjer som ger kunder – bara vad de kostar." },
@@ -27,16 +29,16 @@ const DigitalMarknadsforingLinkoping = () => (
       { title: "Mätning, GA4 och dashboards", desc: "Tydliga dashboards som visar leads och intäkter per kanal – inte bara trafik och klick." },
     ]}
     faqs={[
-      { q: "Vad kostar digital marknadsföring i Linköping?", a: "Vi jobbar med fast månadsarvode från cirka 8 900 kr/månad för en enskild kanal (t.ex. SEO eller Google Ads) och paket från 4 900 kr/månad när flera kanaler samverkar. Annonsbudget tillkommer och betalas direkt till Google/Meta." },
+      { q: "Vad kostar digital marknadsföring i Linköping?", a: "Upplägget beror på vilka kanaler och arbetsmoment ni behöver. Aktuella priser och innehåll finns på tjänstesidorna för SEO, Google Ads och Meta Ads, länkade nedan. Vi avgränsar arbetet i en offert före start. Annonsbudget tillkommer och redovisas separat." },
       { q: "Vilka branscher i Östergötland jobbar ni med?", a: "Vi har erfarenhet från bygg, transport, besöksnäring, e-handel och tjänsteföretag. Vi tar inte alla uppdrag – först ett kort samtal där vi säger till om vi är rätt matchning." },
       { q: "Hur skiljer ni er från andra marknadsföringsbyråer i Linköping?", a: "Vi är tekniska. Utvecklare och marknadsförare i samma team gör att vi kan bygga landningssidor, integrationer och automation direkt – inte bara skriva strategier och lämna över till någon annan." },
       { q: "Kan ni ta över befintliga Google Ads-konton?", a: "Ja. Vi gör en gratis granskning där ni får se vad som fungerar, vad som slösar budget och vad vi skulle göra annorlunda innan ni bestämmer er." },
-      { q: "Har ni fysiska möten i Linköping?", a: "Ja. Vi drivs från Linköping och träffas gärna hos er, i vår lokal eller över lunch. Löpande arbete sker digitalt via Slack, e-post och veckoavstämningar." },
+      { q: "Har ni fysiska möten i Linköping?", a: "Aurora Media drivs från Linköping. Fysiska möten i Linköpingsområdet sker efter överenskommelse, hos er eller på en plats vi bokar tillsammans. Löpande avstämningar kan ske digitalt." },
     ]}
     relatedLinks={[
-      { label: "Tjänst – SEO", to: "/tjanster/seo", desc: "Så jobbar vi med SEO tekniskt, redaktionellt och lokalt – från audit till löpande optimering." },
-      { label: "Tjänst – Google Ads", to: "/tjanster/google-ads", desc: "Kampanjstruktur, budstrategi och konverteringsspårning för Sök, Performance Max och YouTube." },
-      { label: "Tjänst – Meta Ads", to: "/tjanster/meta-ads", desc: "Facebook- och Instagramkampanjer med kreativ testning och tydliga CPA-mål." },
+      { label: "SEO – priser och upplägg", to: "/tjanster/seo", desc: "Se aktuella paket och hur vi arbetar tekniskt, redaktionellt och lokalt." },
+      { label: "Google Ads – priser och upplägg", to: "/tjanster/google-ads", desc: "Se kostnaden för uppsättning, löpande arbete och vad som ingår i konverteringsspårningen." },
+      { label: "Meta Ads – priser och upplägg", to: "/tjanster/meta-ads", desc: "Se vad uppsättningen omfattar och hur annonsbudget och kreativt material beställs." },
       { label: "AI-byrå i Linköping", to: "/ai-byra-linkoping", desc: "Om ni vill kombinera marknadsföring med AI-automation och interna system i samma team." },
     ]}
   />
