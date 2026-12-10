@@ -95,9 +95,9 @@ export const PORTFOLIO: PortfolioItem[] = [
     tagline: "Dispatching-SaaS för svenska transportbolag.",
     taglineEn: "Dispatching SaaS for Swedish transport companies.",
     description:
-      "Komplett dispatch- och fakturasystem för åkerier. Bygger schemaläggning, körorder, Fortnox-export och Stripe-fakturering på under två veckor.",
+      "Eget system för åkerier där en körorder följer med från transportledaren till förarens tidrapport och kontorets fakturaunderlag.",
     descriptionEn:
-      "Full dispatch and invoicing platform for trucking firms. Built scheduling, work orders, Fortnox export and Stripe invoicing in under 2 weeks.",
+      "Our transport management system connects dispatch, driver time reports and the billing records for each job.",
     stack: ["Lovable", "Supabase", "Stripe", "Fortnox API", "React", "Tailwind"],
     url: "https://auroratransport.se",
     buildTime: "Under 2 veckor",
@@ -105,12 +105,12 @@ export const PORTFOLIO: PortfolioItem[] = [
     order: 1,
     shortLabel: "FEATURED · TRANSPORT · B2B",
     problem:
-      "Svenska transportbolag använder ofta Excel + telefon för dispatching. Det skalar inte när antalet körningar ökar och fakturering tar dagar manuellt.",
+      "När körordern finns i ett kalkylblad och förarens tider kommer separat måste kontoret hitta rätt uppdrag och kontrollera kundens pris innan det går att fakturera.",
     solution:
-      "Byggde en SaaS som hanterar hela kedjan: order in → schemaläggning → körorder till chaufför → automatisk Fortnox-export → Stripe-faktura. Allt i ett gränssnitt, optimerat för mobil ute på vägen.",
+      "Vi kopplade kundreferens, tider och tillägg till samma uppdrag. Föraren registrerar körningen i mobilen. På kontoret går det sedan att granska de utförda uppdragen och ta fram underlag för fakturering.",
+    lessons: "För att prova en liknande integration behövs ett anonymiserat exempel på en order, kundens prisvillkor och den fakturarad ekonomiavdelningen förväntar sig. Då går det att testa överlämningen med samma uppdrag hela vägen.",
     results: [
-      { label: "Lansering", labelEn: "Launched", value: "Under 2 veckor" },
-      { label: "Betalande kund", labelEn: "Paying customer", value: "Dag 1" },
+      { label: "Första versionen", labelEn: "First release", value: "Under 2 veckor" },
     ],
   },
   {
