@@ -8,17 +8,17 @@ const AuroraSight = () => (
     eyebrow="Aurora Sight"
     title="Syns ni när kunden"
     titleEm="frågar en AI?"
-    intro="Allt fler börjar sin research i ChatGPT, Perplexity, Copilot och Googles AI-svar. Vi mäter hur ert företag beskrivs där, vilka källor svaren bygger på – och åtgärdar det som gör att ni inte nämns."
+    intro="Vi undersöker hur ert företag beskrivs i svar från ChatGPT, Perplexity, Copilot och Googles AI-svar. Ni får dokumenterade stickprov, källorna bakom svaren och en plan för att rätta fel och förbättra ert eget underlag."
     seoTitle="AI-synlighet & GEO-audit – syns ni i ChatGPT och AI-sök? | Aurora Media"
-    seoDescription="Aurora Sight mäter hur ert företag nämns i AI-svar från ChatGPT, Perplexity och Googles AI-översikter, hittar källorna bakom svaren och åtgärdar det som saknas. Från 7 900 kr."
+    seoDescription="Aurora Sight granskar hur ert företag nämns i AI-svar. Få dokumenterade stickprov, källanalys och en prioriterad åtgärdslista. Från 7 900 kr exkl. moms."
     outcomes={[
       { title: "Ni vet var ni står", body: "En nulägesrapport på era viktigaste köpfrågor: nämns ni, nämns konkurrenterna, och stämmer det som sägs?" },
-      { title: "Felaktigheter rättas", body: "AI-svar bygger på källor. Vi hittar de källor som beskriver er fel eller föråldrat och ser till att de uppdateras." },
-      { title: "Innehåll som AI kan citera", body: "Tydliga faktasidor, struktur och schema-markup gör er lättare att hämta och citera – inte bara lättare att ranka." },
-      { title: "Uppföljning över tid", body: "Med bevakning kör vi om frågorna varje månad så ni ser om åtgärderna faktiskt ändrade svaren." },
+      { title: "Underlag för rättningar", body: "Vi spårar felaktiga eller föråldrade uppgifter till källan. Egna sidor kan vi rätta inom uppdraget; för externa sidor tar vi fram underlag till sidans ägare." },
+      { title: "Tydliga faktasidor", body: "Vi gör erbjudande, priser, avgränsningar och källor läsbara på era publika sidor. Strukturerad data följer det synliga innehållet och ger ingen garanti för att sidan citeras." },
+      { title: "Uppföljning över tid", body: "Med bevakning kör vi om frågorna varje månad så ni kan följa vilka svar och källor som förändras." },
     ]}
     includes={[
-      "20–40 köpnära frågor testade i flera AI-tjänster",
+      "Köpnära frågor testade i flera AI-tjänster, med omfattning enligt valt paket",
       "Nulägesrapport: omnämnanden, tonläge, felaktigheter och luckor",
       "Källanalys – vilka sidor AI-svaren bygger på",
       "Jämförelse mot tre konkurrenter",
@@ -59,24 +59,24 @@ const AuroraSight = () => (
     process={[
       { title: "Frågelista", body: "Vi tar fram de frågor era kunder faktiskt ställer inför ett köp – inte generiska sökord." },
       { title: "Mätning", body: "Frågorna körs i flera AI-tjänster och svaren dokumenteras med källor och datum." },
-      { title: "Analys", body: "Vi kartlägger varför svaren ser ut som de gör: vilka källor som väger tungt och vad som saknas om er." },
+      { title: "Analys", body: "Vi granskar de källor som svaren visar och skiljer belagda fel från hypoteser om vad som saknas." },
       { title: "Åtgärder", body: "Innehåll, struktur och schema justeras. Vid behov jobbar vi mot externa källor som beskriver er fel." },
       { title: "Uppföljning", body: "Samma frågor körs om så att förändringen går att se, inte bara påstås." },
     ]}
     honesty={[
-      "Ingen kan garantera att en AI nämner ett visst företag. Svaren varierar mellan tjänster, tillfällen och användare – vi mäter och förbättrar odds, inte utfall.",
+      "Ingen kan garantera att en AI nämner ett visst företag. Svaren varierar mellan tjänster, tillfällen och användare. Vi arbetar med ert underlag och följer utfallet.",
       "Vi rapporterar dokumenterade svar med datum och skärmklipp. Det är stickprov, inte fullständig statistik över alla AI-svar i Sverige.",
       "Aurora Sight är i dag ett arbetsmoment vi utför och rapporterar manuellt med stöd av egna verktyg. Det finns ingen självbetjäningsportal, och vi påstår inte att någon AI-tjänst är integrerad med oss.",
     ]}
     faqs={[
-      { q: "Vad är GEO?", a: "Generative Engine Optimization – arbetet med att bli synlig och korrekt beskriven i AI-genererade svar, till skillnad från klassiska sökresultat. I praktiken överlappar det mycket med bra SEO, men källor, struktur och faktatydlighet väger tyngre." },
-      { q: "Ersätter det SEO?", a: "Nej. Klassisk sökning driver fortfarande merparten av trafiken. Aurora Sight är ett komplement som fångar en snabbt växande del av researchen." },
+      { q: "Vad är GEO?", a: "Generative Engine Optimization är ett namn för arbete med synlighet och korrekta uppgifter i AI-genererade svar. I Aurora Sight granskar vi svar och källor, förbättrar ert publika underlag och följer nya stickprov. Mycket överlappar med SEO." },
+      { q: "Ersätter det SEO?", a: "Nej. Aurora Sight kompletterar SEO med granskning av svar och källor i utvalda AI-tjänster. Indexerbara sidor, tydligt innehåll och korrekta företagsuppgifter behövs också i det arbetet." },
       { q: "Vilka AI-tjänster testar ni?", a: "Normalt ChatGPT, Perplexity, Googles AI-översikter och Copilot. Vill ni ha fler, säg till vid uppstart." },
-      { q: "Hur snabbt syns effekt?", a: "Rättade felaktigheter kan slå igenom på några veckor när källorna hämtas om. Att bli nämnd i nya sammanhang tar oftast två till fyra månader." },
+      { q: "Hur snabbt syns effekt?", a: "Det går inte att lova när ett AI-svar ändras. Det beror bland annat på vilka källor tjänsten hämtar och när de uppdateras. Vi dokumenterar utgångsläget, ändringarna och nya stickprov så att ni kan följa vad som faktiskt har hänt." },
       { q: "Passar det små företag?", a: "Ja, särskilt om ni säljer tjänster där kunder gör research först. För rena lokala verksamheter ger ofta lokal synlighet mer per krona – vi säger till om det är fallet." },
     ]}
     related={[
-      { name: "SEO", price: "Från 4 900 kr", to: "/tjanster/seo" },
+      { name: "SEO", price: "Från 2 490 kr", to: "/tjanster/seo" },
       { name: "Content", price: "995 kr/artikel", to: "/tjanster/content" },
       { name: "Lokal synlighet", price: "Från 1 495 kr/mån", to: "/lokal-synlighet" },
     ]}

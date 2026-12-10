@@ -1,0 +1,24 @@
+id: WP-20261210-seo-ai-offer
+company: Aurora Media AB
+objective: "Hjälp SEO-besökare bedöma det befintliga erbjudandet för AI-synlighet."
+why_now: "Ägaren bad oss genomföra AI-SEO-arbetet på alla projekt. SEO-sidorna saknade en tydlig väg till /ai-synlighet och den sidan hade ett annat SEO-startpris än målsidan."
+evidence:
+  - "VERIFIED FACT: src/pages/tjanster/Seo.tsx beskriver Audit från 2 490 kr."
+  - "VERIFIED FACT: src/pages/erbjudanden/AuroraSight.tsx beskriver en manuell tjänst och dokumenterade stickprov."
+  - "HYPOTHESIS: en tydlig internlänk och avgränsning hjälper besökare välja rätt uppdrag."
+owner: Aurora Media CEO
+skill: site-revenue-experiment
+skill_version: "1.0"
+authority: PREPARE
+usage_level: "Avgränsad text- och länkändring på befintliga publika sidor; gren och pull request för granskning."
+definition_of_done:
+  - "Synlig text och FAQ beskriver relationen mellan SEO och AI-synlighet utan resultatgaranti."
+  - "Byggd HTML har fungerande länkar till den befintliga tjänsten."
+  - "Relaterat SEO-pris matchar målsidan; inga paketpriser eller betalflöden ändras."
+  - "Faktaunderlag och relevanta kontroller är klara för granskning."
+expected_artifact: docs/seo/brand-facts.md
+measurement:
+  baseline: "UNKNOWN: kontrollera att Search Console-egendomen täcker kanonisk domän."
+  primary: "Kvalificerade förfrågningar från SEO-sidorna och AI-erbjudandet."
+  window: "28 kompletta dagar efter verifierad publicering jämfört med föregående period."
+publication: "Huvudagenten har gett uppdrag att skapa gren och pull request. Merge och webbpublicering hanteras separat av huvudagenten."
