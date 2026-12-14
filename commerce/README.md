@@ -22,3 +22,5 @@ Jobben för mobil och dator skapar en nedladdningsbar HTML-fil med exempelproduk
 Kontrollera reservationer med orderknappen om Stripe inte kunnat återrapportera status. En returnerad vara räknas inte automatiskt tillbaka i lagret. Fullt återbetald order kan läggas tillbaka en gång efter kontroll. Vid delretur justeras enbart de mottagna exemplaren i Lager. Kostnad på ordern är en ögonblicksbild. Tillval är en signal från kundvagnen, inte bevis för högre vinst.
 
 I Lager hämtar du en CSV för butikens aktuella sökresultat, inklusive inköpspris, leverantör, tillgängligt antal och varningsgräns. Filen innehåller interna uppgifter. Ordervyn har en utskrivbar följesedel för betalda order med namn, leveransadress, artikelrader och individuella val.
+
+Serverkontrollen i CI kör även den riktiga HTTP-hanteraren och verifierar signerade, simulerade Stripe-händelser med nätverket spärrat. Supabase och kortbetalningen är simulerade i det provet. Kör fortfarande end-to-end i separat testprojekt före öppning.

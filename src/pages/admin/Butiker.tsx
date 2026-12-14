@@ -101,7 +101,7 @@ function exportInventory(channel:Channel,items:Product[]){
   const cell=(value:number|string)=>{
     const text=String(value);
     const safe=typeof value==="string"&&/^[\s\uFEFF]*[=+@-]/.test(text)?"'"+text:text;
-    return '"'+safe.replaceAll('"','""')+'"';
+    return '"'+safe.replace(/"/g,'""')+'"';
   };
   const krText=(ore:number)=>(ore/100).toFixed(2).replace(".",",");
   const rows=[

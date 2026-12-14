@@ -1,0 +1,222 @@
+import {createClient} from "npm:@supabase/supabase-js@2";
+import Stripe from "npm:stripe@22.6.0";
+import {authorizeAdminToken} from "../_shared/adminAuthorization.ts";
+import {sites,visible,check,Rule,saveProduct,settings,reserve,release,pay,manage,requestReturn,recordRefund} from "./rules.mjs";
+
+const env = (name:string) => Deno.env.get(name) || "";
+const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
+const key=env("BUTIK_STRIPE_KEY");
+const live=key.startsWith("sk_live_");
+const ready=!!env("BUTIK_WEBHOOK_SECRET") && (key.startsWith("sk_test_") || (live&&env("BUTIK_LIVE")==="enabled"));
+const stripe=key?new Stripe(key,{maxNetworkRetries:1}):null;
+const brands:Record<string,string>=sites;
+const admins=["https://auroramedia.se","https://www.auroramedia.se"];
+const allowed=(origin:string,site:string)=>origin==="https://"+site||origin==="https://www."+site;
+const uuid=(x:unknown)=>typeof x==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(x);
+function result<T>(r:{data:T,error:unknown}){
+  if(r.error)throw new Error("storage");return r.data;
+}
+async function state(channel:string){
+  return result(await db.from("am_channels").select("revision,catalog").eq("channel",channel).single())!;
+}
+async function lookup(channel:string,id:string){
+  check(uuid(id));
+  return result(await db.from("am_orders").select("number,body").eq("channel",channel).eq("id",id).maybeSingle());
+}
+type Change={event:string,actor:string,entity:string,order?:object,catalog?:object};
+async function commit(channel:string,version:number,c:Change) {
+  const v=result(await db.rpc("am_commit",{p_channel:channel,p_revision:version,p_catalog:c.catalog??null,
+    p_order:c.order??null,p_event:c.event,p_actor:c.actor,p_entity:c.entity}));
+  check(v!==-1,"En annan ändring hann före. Uppdatera sidan och försök igen.");
+}
+async function settle(channel:string,id:string,session:Stripe.Checkout.Session) {
+  const {revision,catalog}=await state(channel);
+  const old=(await lookup(channel,id))?.body;
+  check(old&&old.channel===channel&&session.metadata?.order===id&&session.metadata?.channel===channel&&
+    (!old.session||old.session===session.id)&&session.livemode===live);
+  if(session.status==="expired"&&old.status==="reserved") {
+    await commit(channel,revision,{catalog:release(catalog,old),order:{...old,status:"expired"},event:"expired",actor:"stripe",entity:id});
+  }else if(session.payment_status==="paid"){
+    const order=pay(old,session,Date.now());
+    if(order!==old)await commit(channel,revision,{order,event:"paid",actor:"stripe",entity:id});
+  }
+}
+async function webhook(req:Request) {
+  if(!stripe||!env("BUTIK_WEBHOOK_SECRET"))return new Response(null,{status:503});
+  let e:Stripe.Event;
+  try {
+    e=await stripe.webhooks.constructEventAsync(await req.text(),req.headers.get("stripe-signature")||"",
+      env("BUTIK_WEBHOOK_SECRET"),undefined,Stripe.createSubtleCryptoProvider());
+  }catch{return new Response(null,{status:400});}
+  if(e.livemode!==live)return new Response(null,{status:400});
+  try {
+    if(["checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.expired"].includes(e.type)){
+      const s=e.data.object as Stripe.Checkout.Session;
+      if(s.metadata?.app==="aurora-butik"&&Object.hasOwn(sites,s.metadata.channel)){
+        await settle(s.metadata.channel,s.metadata.order,s);
+      }
+    }else if(e.type==="charge.refunded"){
+      const charge=e.data.object as Stripe.Charge;
+      const meta=charge.metadata;
+      if(meta?.app==="aurora-butik"&&Object.hasOwn(sites,meta.channel)){
+        const channel=meta.channel;
+        const {revision}=await state(channel);
+        const old=(await lookup(channel,meta.order))?.body;
+        check(old?.payment&&old.payment===charge.payment_intent&&charge.currency==="sek");
+        const updated=recordRefund(old,charge.amount_refunded);
+        if(updated!==old)await commit(channel,revision,{order:updated,event:"refund",actor:"stripe",entity:meta.order});
+      }
+    }
+    return new Response("ok");
+  }catch{return new Response("retry",{status:500});}
+}
+
+export async function handle(req:Request){
+  const origin=req.headers.get("origin")||"";
+  const url=new URL(req.url);
+  if(req.method==="POST"&&url.searchParams.get("stripe")==="1")return webhook(req);
+  const headers:Record<string,string>={"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Origin",
+    "Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+  if(admins.includes(origin)||Object.values(sites).some(site=>allowed(origin,site)))headers["Access-Control-Allow-Origin"]=origin;
+  const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+  if(req.method!=="POST"||!headers["Access-Control-Allow-Origin"])return reply({},403);
+  try{
+    const max=admins.includes(origin)?2900000:18000;
+    check(Number(req.headers.get("content-length")||0)<=max);
+    const raw=await req.text();check(raw.length<=max);
+    const b=JSON.parse(raw);
+    const channel:string=b.channel;
+    check(Object.hasOwn(sites,channel));
+    const admin=admins.includes(origin);
+    let actor="guest";
+    if(admin){
+      const token=req.headers.get("authorization")?.replace(/^Bearer /,"")||"";
+      if(!token.includes(".")||!await authorizeAdminToken(token))return reply({error:"Personlig administratörsinloggning med två steg krävs."},403);
+      const {data:{user}}=await db.auth.getUser(token);
+      if(!user||user.app_metadata?.aurora_admin!==true||!/^ey/.test(token))return reply({},403);
+      const claims=JSON.parse(atob(token.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+      if(claims.aal!=="aal2"||claims.sub!==user.id)return reply({},403);
+      actor=user.id;
+    }else if(!allowed(origin,brands[channel]))return reply({},403);
+    const {revision,catalog}=await state(channel);
+    if(admin){
+      if(b.action==="upload"){
+        const extensions:Record<string,string>={"image/jpeg":"jpg","image/webp":"webp","image/png":"png"};
+        check(typeof b.data==="string"&&Object.hasOwn(extensions,b.mime));
+        const bytes=Uint8Array.from(atob(b.data),v=>v.charCodeAt(0));
+        check(bytes.length>16&&bytes.length<=2097152);
+        const magic=(start:number,n:number)=>String.fromCharCode(...bytes.slice(start,start+n));
+        check((b.mime==="image/jpeg"&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255)||
+          (b.mime==="image/png"&&bytes[0]===137&&magic(1,3)==="PNG")||
+          (b.mime==="image/webp"&&magic(0,4)==="RIFF"&&magic(8,4)==="WEBP"));
+        const name=channel+"/"+crypto.randomUUID()+"."+extensions[b.mime];
+        const bucket=db.storage.from("am-products");
+        result(await bucket.upload(name,bytes,{contentType:b.mime,upsert:false}));
+        return reply({url:bucket.getPublicUrl(name).data.publicUrl});
+      }
+      if(b.action==="list"){
+        const page=Number.isSafeInteger(b.page)&&b.page>=0?b.page:0;
+        let orders=db.from("am_orders").select("number,body",{count:"exact"}).eq("channel",channel);
+        if(b.status)orders=orders.eq("body->>status",b.status);
+        if(b.number){check(/^\d{1,15}$/.test(b.number));orders=orders.eq("number",b.number);}
+        const [rows,log,totals]=await Promise.all([
+          orders.order("number",{ascending:false}).range(page*50,page*50+49),
+          db.from("am_log").select("*").eq("channel",channel).order("revision",{ascending:false}).limit(75),
+          db.rpc("am_totals",{p_channel:channel})]);
+        return reply({revision,catalog,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
+      }
+      check(b.revision===revision,"Uppdatera sidan. Lagret eller ordern har ändrats.");
+      if(b.action==="product"){
+        const updated=saveProduct(catalog,b.product);
+        await commit(channel,revision,{event:"product",actor,entity:b.product.sku,catalog:updated});
+      }else if(b.action==="settings"){
+        const s=settings(b.settings);
+        if(s.opened)check(ready&&catalog.products.some((p:{active:boolean,stock:number})=>p.active&&p.stock>0),"Verifiera kassan och lägg till minst en tillgänglig vara.");
+        await commit(channel,revision,{event:s.opened?"open":"closed",entity:channel,actor,catalog:{...catalog,settings:s}});
+      }else{
+        const o=(await lookup(channel,b.id))?.body;check(o);
+        if(b.action==="fulfill"){
+          await commit(channel,revision,{order:manage(o,b),event:b.status||"note",actor,entity:o.id});
+        }else if(b.action==="restock"){
+          check(o.status==="refunded"&&!o.restocked&&b.confirm===o.id);
+          await commit(channel,revision,{order:{...o,restocked:true},catalog:release(catalog,o),event:"restock",actor,entity:o.id});
+        }else if(b.action==="sync"&&stripe&&o.status==="reserved"){
+          if(o.session)await settle(channel,o.id,await stripe.checkout.sessions.retrieve(o.session));
+          else {
+            check(Date.now()>o.expires+60000,"Reservationen är fortfarande aktiv.");
+            // A network timeout may have left a live session. Reconcile by idempotent retry or Stripe metadata before releasing.
+            const sessions=stripe.checkout.sessions.list({created:{gte:Math.floor(o.created/1000)-60,lte:Math.ceil(o.expires/1000)},limit:100});
+            for await(const session of sessions)if(session.metadata?.order===o.id){
+              await settle(channel,o.id,session);return reply({ok:true});
+            }
+            await commit(channel,revision,{catalog:release(catalog,o),order:{...o,status:"expired"},actor,entity:o.id,event:"expired"});
+          }
+        }else if(b.action==="refund"&&stripe&&ready){
+          check(o.payment&&o.refunded<o.total&&b.confirm===o.id&&o.status!=="reserved");
+          check(Number.isSafeInteger(b.amount)&&b.amount>0&&b.amount<=o.total-o.refunded);
+          // Authorize one refund against this version. Never release physical stock automatically.
+          const refund=await stripe.refunds.create({payment_intent:o.payment,amount:b.amount,
+            metadata:{actor,channel,order:o.id}},{idempotencyKey:"refund-"+o.id+"-"+o.refunded});
+          return reply({ok:true,refund:refund.status});
+        }else throw new Rule("Okänd åtgärd.");
+      }
+      return reply({ok:true});
+    }
+    if(b.action==="catalog")return reply({...visible(catalog),test:!live});
+    if(b.action==="return"){
+      const old=(await lookup(channel,b.id))?.body;
+      check(old,"Kontrollera orderuppgifterna.");
+      const order=requestReturn(old,b);
+      if(old!==order)await commit(channel,revision,{actor,order,entity:old.id,event:"return"});
+      return reply({ok:true,at:order.request.at});
+    }
+    if(b.action==="receipt"){
+      const row=await lookup(channel,b.id);check(row);
+      const o=row!.body;
+      return reply({number:row!.number,paid:!!o.paidAt,status:o.status,total:o.total,tracking:o.tracking||"",requested:!!o.request,items:o.items.map((p:{name:string,quantity:number})=>({name:p.name,quantity:p.quantity}))});
+    }
+    if(b.action==="cancel"){
+      const old=(await lookup(channel,b.id))?.body;
+      check(old&&stripe);
+      if(old.status==="reserved"&&old.session){
+        const snap=await stripe!.checkout.sessions.retrieve(old.session);
+        const end=snap.status==="open"?await stripe!.checkout.sessions.expire(old.session):snap;
+        await settle(channel,b.id,end);
+        return reply({cancelled:end.status==="expired"});
+      }
+      return reply({cancelled:old.status==="expired"});
+    }
+    check(b.action==="checkout"&&ready&&stripe&&catalog.settings.opened&&uuid(b.id),"Kassan är stängd.");
+    const existing=(await lookup(channel,b.id))?.body;
+    const now=Date.now();
+    if(existing)check(existing.status==="reserved"&&existing.expires>now,"Reservationen har löpt ut. Uppdatera varukorgen.");
+    const hold=reserve(channel,existing?release(catalog,existing):catalog,b,existing?.created||now);
+    if(existing)check(existing.status==="reserved"&&existing.expires>now&&existing.total===hold.order.total&&
+      JSON.stringify(existing.items.map((p:{sku:string,quantity:number,text:string})=>[p.sku,p.quantity,p.text]))===JSON.stringify(hold.order.items.map((p:{sku:string,quantity:number,text:string})=>[p.sku,p.quantity,p.text])),"Varukorgen har ändrats.");
+    else await commit(channel,revision,{...hold,event:"reserve",actor,entity:b.id});
+    const o=existing||hold.order;
+    const metadata={app:"aurora-butik",channel,order:o.id};
+    const base="https://"+brands[channel]+"/butik";
+    const session=existing?.session?await stripe!.checkout.sessions.retrieve(existing.session):
+      await stripe!.checkout.sessions.create({
+        mode:"payment",locale:"sv",metadata,payment_intent_data:{metadata},
+        payment_method_types:["card"],shipping_address_collection:{allowed_countries:["SE"]},
+        shipping_options:[{shipping_rate_data:{type:"fixed_amount",fixed_amount:{amount:o.shipping,currency:"sek"},display_name:o.shipping?"Frakt":"Fri frakt"}}],
+        line_items:o.items.map((p:{name:string,variant:string,quantity:number,price:number})=>({quantity:p.quantity,
+          price_data:{currency:"sek",unit_amount:p.price,product_data:{name:[p.name,p.variant].filter(Boolean).join(" · ")}}})),
+        expires_at:Math.floor(o.expires/1000),success_url:base+"#order="+o.id,cancel_url:base+"#avbruten="+o.id
+      },{idempotencyKey:"checkout-"+channel+"-"+o.id});
+    if(!existing?.session){
+      // Never return a payment URL until the order is bound to this session.
+      const current=await state(channel);
+      const stored=(await lookup(channel,b.id))?.body;
+      check(stored?.status==="reserved"&&(!stored.session||stored.session===session.id));
+      if(!stored.session)await commit(channel,current.revision,{actor,entity:b.id,event:"checkout",order:{...stored,session:session.id}});
+    }
+    check(session.status==="open"&&session.url,"Kassan är inte längre öppen.");
+    return reply({url:session.url});
+  }catch(e){
+    return e instanceof Rule?reply({error:e.message},admins.includes(origin)?200:409):reply({error:"Kunde inte slutföra. Försök igen."},503);
+  }
+}
