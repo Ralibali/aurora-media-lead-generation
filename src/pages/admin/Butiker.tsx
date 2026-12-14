@@ -534,13 +534,13 @@ function Console(){
   const t=data?.totals;
   const low=products.filter(needsStock).length;
   const noCount=products.filter(waitingForCount).length;
-  const preview=channel==="hons"?"https://honsgarden-git-codex-aurora-butiker-20261214-ralibalis-projects.vercel.app/butik?forhandsvisa=1":"https://"+shops[channel][1]+"/butik?forhandsvisa=1";
+  const storefront="https://"+shops[channel][1]+"/butik";
   return <div className="am-shops">
     <div className="am-row">
       <select id="am-channel" aria-label="Butik" value={channel} disabled={busy} onChange={e=>{select(e.target.value as Channel);next(0);}}>
         {(Object.keys(shops) as Channel[]).map(k=><option key={k} value={k}>{shops[k][0]}</option>)}
       </select>
-      <a target="_blank" rel="noreferrer" href={preview}>Förhandsvisa butiken <ArrowUpRight size={16}/></a>
+      <a target="_blank" rel="noreferrer" href={storefront}>Öppna butikssidan <ArrowUpRight size={16}/></a>
       {data&&<b>{data.catalog.settings.opened?"Öppen":"Stängd"} · {{off:"Kassan ej ansluten",test:"Stripe test",live:"Stripe live"}[data.mode]}</b>}
       <button disabled={busy} onClick={()=>{edit(null);refresh(n=>n+1);}}><RefreshCw size={15}/> Uppdatera</button>
     </div>
