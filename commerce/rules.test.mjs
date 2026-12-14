@@ -47,5 +47,11 @@ ok(ret.status==="return"&&requestReturn(ret,{email:"demo@example.org",message:"A
 const refunded=recordRefund(ret,30800);
 ok(refunded.status==="refunded"&&recordRefund(refunded,3000)===refunded,"refund order");
 reject(()=>recordRefund(ret,50000),"refund size");
-check(passed>=33);
+const staged=saveProduct({products:[],settings:config},{...x,active:false,draftRef:"candidate-1"});
+reject(()=>saveProduct(c,{...x,sku:"CC",draftRef:"candidate-1"}),"no direct publication");
+reject(()=>saveProduct(staged,{...x,active:false,sku:"CC",draftRef:"candidate-1"}),"draft reuse");
+const listed=saveProduct(staged,{...x,edit:true,draftRef:"different"});
+ok(listed.products[0].draftRef==="candidate-1","source is immutable");
+ok(!("draftRef" in visible(listed).products[0]),"private source");
+check(passed>=37);
 console.log(passed+" checks passed");

@@ -39,7 +39,12 @@ export function saveProduct(catalog,x) {
   check(images.length<=6&&(!active||images.length),"Lägg till 1–6 produktbilder innan du publicerar.");
   const related=[...new Set(x.related||[])];
   check(related.length<=8&&related.every(k=>k!==sku&&catalog.products.some(p=>p.sku===k)),"Kontrollera kompletterande artiklar.");
-  const p={sku,active,images,related,name:str(x.name,110,true),category:str(x.category,72,true),
+  const draftRef=old?.draftRef||(!old&&x.draftRef?str(x.draftRef,180,true):undefined);
+  if(!old&&draftRef){
+    check(!active,"Spara som utkast före publicering.");
+    check(!catalog.products.some(y=>y.draftRef===draftRef),"Utkastet är redan kopplat till en artikel.");
+  }
+  const p={sku,active,images,related,...(draftRef?{draftRef}:{}),name:str(x.name,110,true),category:str(x.category,72,true),
     description:str(x.description,3200,active),variant:str(x.variant,72),group:str(x.group,64),
     price_ore:num(x.price_ore,10000000,1),cost:num(x.cost),mode:x.mode,stock:num(x.stock,1000000),
     lead:str(x.lead,130,active),featured:!!x.featured,sort_order:num(x.sort_order,99999),

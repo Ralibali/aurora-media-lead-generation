@@ -50,6 +50,26 @@ try{
       await p.locator('fieldset:not([disabled])').waitFor({state:'attached'});
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
     }
+    await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
+    await p.getByText('Testartikel för Gårdsskylt',{exact:false}).first().click();
+    const prepare=p.getByText('Förbered artikel',{exact:true});
+    assert.ok(await prepare.isDisabled());
+    await p.getByLabel('Jag har kontrollerat källan',{exact:false}).check();
+    await prepare.click();
+    for(const name of ["stock","price","cost"]) assert.equal(await p.locator('input[name="'+name+'"]').inputValue(),"");
+    assert.equal(await p.locator('input[name="active"]').count(),0);
+    for(const [name,value] of Object.entries({sku:"TEST-1",stock:"0",price:"125",cost:"45"}))await p.locator('input[name="'+name+'"]').fill(value);
+    await p.getByText('Spara artikel').click();
+    await p.getByText('Kopplad till TEST-1',{exact:false}).waitFor();
+    await p.getByLabel('Urval av utkast').selectOption('research');
+    await p.getByText('Utred provvara',{exact:false}).first().click();
+    assert.equal(await prepare.count(),0);
+    await p.getByText('Direktlänk saknas').waitFor();
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.locator('#am-channel').selectOption('odling');
+    await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
+    await p.getByText('Testartikel för Växtskylt',{exact:false}).first().waitFor();
+    assert.equal(await p.getByText('Kopplad till TEST-1',{exact:false}).count(),0);
     assert.deepEqual(errors,[]);
     console.log('Admin OK',width);await p.close();
   }

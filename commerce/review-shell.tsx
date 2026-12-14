@@ -27,7 +27,16 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
     return {};
   }
   const visible=(!b.status||state.order.status===b.status)&&(!b.number||b.number==="1");
-  return structuredClone({catalog:state.catalog,revision:state.revision,mode:"off",
+  const drafts=b.drafts?[false,true].map(research=>({
+    external_id:research?"ex-2":"ex-1",category:"Exempel",title:research?"Utred provvara":"Testartikel för "+names[b.channel],
+    description:"Påhittad vara för provadmin.",metadata:{
+      status:research?"research":"pending_source_check",supplier:"Provleverantör",platform:"Faire",
+      internal_source_url:research?null:"https://www.faire.com/sv/product/p_demo",variant:"Standard",
+      wholesale_snapshot:{displayed_price:50,brand_order_minimum:null,sales_units_per_case_if_known:1,observed_on:"Exempeldatum"},
+      facts_to_verify:["Kontrollera säljenheten."]
+    }
+  })):[];
+  return structuredClone({catalog:state.catalog,drafts,revision:state.revision,mode:"off",
     totals:{orders:1,gross:29800,refunds:state.order.refunded,extras:0,open:["done","refunded","sent"].includes(state.order.status)?0:1},
     orders:visible?[{body:state.order,number:1}]:[],count:visible?1:0,log:state.log});
 }

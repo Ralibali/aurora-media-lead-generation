@@ -24,3 +24,9 @@ Kontrollera reservationer med orderknappen om Stripe inte kunnat återrapportera
 I Lager hämtar du en CSV för butikens aktuella sökresultat, inklusive inköpspris, leverantör, tillgängligt antal och varningsgräns. Filen innehåller interna uppgifter. Ordervyn har en utskrivbar följesedel för betalda order med namn, leveransadress, artikelrader och individuella val.
 
 Serverkontrollen i CI kör även den riktiga HTTP-hanteraren och verifierar signerade, simulerade Stripe-händelser med nätverket spärrat. Supabase och kortbetalningen är simulerade i det provet. Kör fortfarande end-to-end i separat testprojekt före öppning.
+
+## Produktutkast från grossister
+
+Produktutkast hämtar inaktiva rader från Aurora Medias interna handelskatalog med butikens exakta domän och kanal. Den befintliga katalogen och dess behörigheter måste finnas. Importunderlag, leverantörslänkar och inköpspriser får endast finnas internt. Lägg dem aldrig i webbpaketet, testdata eller versionshistoriken. Den fristående provvyn använder fiktiva poster.
+
+Kontrollera säljenhet, artikelnummer och varianter. Under Att utreda ligger varor utan direktlänk eller som behöver offert. De kan inte föras vidare här. För övriga utkast kan en operatör efter källkontroll förbereda en ny artikel. Pris, kostnad och lagersaldo fylls i separat. Första lagringen är alltid dold. Jämför möjliga dubbletter innan artikeln aktiveras. Den interna kopplingen till källraden följer artikeln efter redigering men lämnas aldrig till butikskunden.

@@ -23,6 +23,15 @@ async function lookup(channel:string,id:string){
   check(uuid(id));
   return result(await db.from("am_orders").select("number,body").eq("channel",channel).eq("id",id).maybeSingle());
 }
+async function wholesaleDrafts(channel:string){
+  const store=result(await db.from("commerce_ops_stores").select("id").eq("shop_domain",brands[channel])
+    .eq("active",true).eq("platform","manual").maybeSingle());
+  if(!store)return [];
+  return result(await db.from("commerce_ops_catalog").select("external_id,title,category,description,metadata")
+    .eq("store_id",store.id).eq("source","import").eq("active",false)
+    .contains("metadata",{import_kind:"wholesale_draft_v1",publication_status:"draft_only",channel})
+    .order("title").limit(1000))||[];
+}
 type Change={event:string,actor:string,entity:string,order?:object,catalog?:object};
 async function commit(channel:string,version:number,c:Change) {
   const v=result(await db.rpc("am_commit",{p_channel:channel,p_revision:version,p_catalog:c.catalog??null,
@@ -124,10 +133,17 @@ export async function handle(req:Request){
           orders.order("number",{ascending:false}).range(page*50,page*50+49),
           db.from("am_log").select("*").eq("channel",channel).order("revision",{ascending:false}).limit(75),
           db.rpc("am_totals",{p_channel:channel})]);
-        return reply({revision,catalog,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
+        const drafts=b.drafts===true?await wholesaleDrafts(channel):undefined;
+        return reply({revision,catalog,drafts,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
       }
       check(b.revision===revision,"Uppdatera sidan. Lagret eller ordern har ändrats.");
       if(b.action==="product"){
+        if(!b.product.edit&&b.product.draftRef){
+          const rows=await wholesaleDrafts(channel);
+          const draft=rows.find(row=>row.external_id===b.product.draftRef);
+          check(draft?.metadata?.status==="pending_source_check"&&draft.metadata.internal_source_url,
+            "Källan kan inte användas för en artikel i den här butiken.");
+        }
         const updated=saveProduct(catalog,b.product);
         await commit(channel,revision,{event:"product",actor,entity:b.product.sku,catalog:updated});
       }else if(b.action==="settings"){

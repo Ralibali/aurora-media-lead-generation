@@ -101,6 +101,7 @@ export default function CommerceAgent() {
     [data, selectedId],
   );
 
+  const selectedCatalog = (data?.catalog ?? []).filter(item => item.store_id === selectedId);
   const mutate = async (payload: Record<string, unknown>) => {
     setBusy(true);
     try {
@@ -202,7 +203,7 @@ export default function CommerceAgent() {
           <section style={card}>
             <p className="vk-mono" style={{ margin: 0, color: "var(--granbark-mut)" }}>KATALOG · {selected.name.toUpperCase()}</p>
             <p style={{ margin: "7px 0 10px", fontSize: 12, color: "var(--granbark-mut)" }}>
-              {data?.catalog.length ?? 0} produkter i pilotkatalogen. Senare kan samma schema fyllas via Shopify/WooCommerce genom Integrations Hub.
+              {selectedCatalog.length} katalograder varav {selectedCatalog.filter(item => !item.active).length} dolda.
             </p>
             <textarea
               rows={16}
@@ -217,7 +218,7 @@ export default function CommerceAgent() {
               </button>
               <button
                 className="vk-btn"
-                disabled={busy || (data?.catalog.length ?? 0) === 0}
+                disabled={busy || selectedCatalog.length === 0 || selectedCatalog.some(item => item.source === "import" && !item.active)}
                 onClick={async () => {
                   if (window.confirm("Rensa pilotkatalogen för den valda butiken?")) {
                     await mutate({ action: "clear_catalog", store_id: selected.id, confirmation: "CLEAR_CATALOG" });
@@ -229,10 +230,10 @@ export default function CommerceAgent() {
             </div>
 
             <div style={{ display: "grid", gap: 7, marginTop: 14 }}>
-              {(data?.catalog ?? []).slice(0, 30).map((item) => (
+              {selectedCatalog.map((item) => (
                 <div key={item.id} style={{ border: "1px solid var(--linje)", borderRadius: 9, padding: 10 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <strong style={{ fontSize: 12 }}>{item.title}</strong>
+                    <strong style={{ fontSize: 12 }}>{item.title}{!item.active && " · Dold"}</strong>
                     <span className="vk-mono" style={{ fontSize: 10 }}>{item.external_id}</span>
                   </div>
                   <p style={{ margin: "4px 0 0", fontSize: 11, color: "var(--granbark-mut)" }}>
