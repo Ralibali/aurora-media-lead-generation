@@ -1,3 +1,7 @@
+do $images$
+begin
+  if not exists(select 1 from storage.buckets where id='am-products' and public=false and file_size_limit=2097152) then raise exception 'private bucket required'; end if;
+end; $images$;
 -- Run exclusively against the ephemeral PostgreSQL cluster in CI.
 set role service_role;
 do $test$

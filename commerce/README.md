@@ -46,3 +46,10 @@ Kontrollera säljenhet, artikelnummer och varianter. Under Att utreda ligger var
 I Produktutkast kan en operatör öppna lagerlistan i JSON-format som sparats från sortimentsöversikten. Pris i öre avser en säljenhet inklusive moms. Rader med tomt pris eller saldo, avvikande källa eller ett redan använt nummer granskas separat. Ett uttryckligt nollsaldo är tillåtet. Kontrollera möjliga dubbletter och välj högst en rad i varje par. Filnamn på bilder visas lokalt. Inga bilder laddas upp vid lagerimporten.
 
 Kontrollera urvalet. Spara sedan hela gruppen som dolda artiklar i en transaktion. Servern hämtar aktuell text, leverantör och produktkoppling från intern katalog och kontrollerar kopplingen till Hönsgården. Den publicerar ingenting och ersätter inga befintliga artiklar. Gå till Sortiment och komplettera kostnad, moms, bilder, märkning och säkerhetsinformation. E-post är primär kontaktväg. Testläget kan köras utan telefonnummer, men skarp kassa kräver ett företagsnummer i köpinformationen.
+
+
+## Drift i Aurora Medias Lovable-projekt
+
+Tabellerna har installerats via projektets Drizzle-migrationer 0000 och 0001. Kör inte samma SQL en gång till på den databasen. SQL-filerna i supabase/migrations används även för en ny isolerad databas och för testerna. I Lovable hanteras bildlagringen separat. Använd en privat lagringsyta am-products med 2 MiB och JPEG, WebP och PNG. Aktivera aldrig offentlig läsning av hela lagringsytan.
+
+Databasen sparar stabila bildreferenser. Servern skapar tidsbegränsade länkar efter att den har kontrollerat kanal och synlighet. Admin ser förhandsvisningar under tio minuter. Öppna butiker kan visa publicerade bilder under en timme per utfärdad länk. En utlämnad länk kan fortsätta fungera till utgångstiden även om artikeln därefter döljs. Klistra aldrig in en sådan tillfällig länk i en produkt eller som omslag. Använd den permanenta referensen från bilduppladdningen. 

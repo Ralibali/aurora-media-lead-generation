@@ -12,8 +12,11 @@ for (const [k,v] of Object.entries({
   BUTIK_WEBHOOK_SECRET:hook,
   BUTIK_LIVE:"", BUTIK_TEST_RECIPIENT:"test@example.org", BUTIK_RESEND_KEY:"fake-key"
 })) Deno.env.set(k,v);
+const photoPath="hons/19ab7881-07a1-4545-91c3-66da7c6f7a43.jpg";
+const photoRoot="https://shop-test.invalid/storage/v1/object/authenticated/am-products/";
+const signings=[];
 const product={sku:"H-1",compliance:true,maker:"Exempel",identifier:"T-1",name:"Skylt",description:"Exemplar",category:"Skyltar",
-  images:["https://example.org/a.jpg"],edit:false,active:true,mode:"stock",stock:2,
+  images:[photoRoot+photoPath],edit:false,active:true,mode:"stock",stock:2,
   price_ore:21900,lead:"Två dagar",threshold:1,cost:5300,sort_order:0,vat:25};
 let catalog=saveProduct({products:[],settings:{opened:true,shipping:3900,free:49900,checkoutMode:"test",version:"v1",terms:"Frakt 39 kr. Fri frakt 499 kr.",notice:"Data",reviewed:true,dataReviewed:true,
   phone:"Test",returns:"Testadress",privacy:"https://example.org/policy",seller:"Test",address:"Testadress",reg:"Test",email:"butik@example.org",delivery:"SE"}},product);
@@ -44,6 +47,13 @@ globalThis.fetch=async (input,init)=>{
         return new Response(null,{status:204});
       }
       return json(queue.filter(match));
+    }
+    if(u.pathname==="/storage/v1/object/sign/am-products"){
+      const body=await req.json();
+      signings.push(body.paths);
+      assert.equal(body.expiresIn,3600);
+      assert.deepEqual(body.paths,[photoPath]);
+      return json([{path:photoPath,error:null,signedURL:"/object/sign/am-products/"+photoPath+"?token=simulated"}]);
     }
     if(u.pathname==="/rest/v1/am_channels")return json({catalog,revision});
     if(u.pathname==="/rest/v1/am_orders"){
@@ -107,7 +117,19 @@ async function event(type,object,valid=true){
 try{
   assert.equal((await call("list",{},"https://www.auroramedia.se")).status,403);
   assert.equal((await call("catalog",{},"https://agilitymanager.se")).status,403);
+  catalog.products.push({...catalog.products[0],active:false,sku:"H-2",images:[photoRoot+"hons/4077f077-187a-483b-9730-153cec5057fe.jpg"]});
+  catalog.settings.opened=false;
+  assert.equal((await (await call("catalog")).json()).opened,false);
+  assert.equal(signings.length,0);
+  catalog.settings.opened=true;
   const publicView=await (await call("catalog")).json();
+  assert.equal(publicView.products.length,1);
+  assert.match(publicView.products[0].images[0],/token=simulated/);
+  assert.equal(catalog.products[0].images[0],photoRoot+photoPath);
+  catalog.products[0].images=[photoRoot+photoPath.replace("hons/","agility/")];
+  assert.equal((await call("catalog")).status,503);
+  assert.equal(signings.length,1);
+  catalog.products[0].images=[photoRoot+photoPath];
   assert.equal(publicView.products[0].cost,undefined);
   const id=crypto.randomUUID();
   const basket={id,accepted:true,termsVersion:"v1",total:25800,lines:[{sku:"H-1",quantity:1,price:1}]};

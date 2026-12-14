@@ -8,7 +8,7 @@ type Channel=keyof typeof shops;
 type Settings={phone?:string;returns?:string;notice?:string;dataReviewed?:boolean;opened:boolean;shipping:number;free:number;email:string;seller:string;reg:string;address:string;delivery:string;terms:string;privacy:string;hero:string;cover:string;intro:string;reviewed:boolean};
 type Product={maker?:string;responsible?:string;identifier?:string;safety?:string;compliance?:boolean;draftRef?:string;sku:string;group:string;variant:string;name:string;category:string;price_ore:number;stock:number;active:boolean;threshold:number;images:string[];cost:number|null;mode:string;lead:string;featured:boolean;related:string[];vat:number|null;description:string;production:string;prompt:string;supplier:string;sort_order:number};
 type Order={withdrawals?:{at:number;name:string;message:string}[];id:string;customer?:string;name:string;email:string;address?:Record<string,string>;items:{name:string;quantity:number;variant:string;text:string;mode:string;price:number;sku:string;extra:boolean}[];status:string;total:number;refunded:number;note:string;tracking:string;shipping:number;paidAt:number;created:number;restocked:boolean;request?:{at:number;message:string}};
-type Result={mailReady?:boolean;waiting?:{id:string;kind:string}[];drafts?:Draft[];revision:number;catalog:{products:Product[];settings:Settings};orders:{number:number;body:Order}[];count:number;log:{event:string;revision:number;actor:string;at:string;entity:string}[];totals:{orders:number;gross:number;cost:number;refunds:number;extras:number;open:number};mode:"off"|"test"|"live"};
+type Result={previews?:Record<string,string>;mailReady?:boolean;waiting?:{id:string;kind:string}[];drafts?:Draft[];revision:number;catalog:{products:Product[];settings:Settings};orders:{number:number;body:Order}[];count:number;log:{event:string;revision:number;actor:string;at:string;entity:string}[];totals:{orders:number;gross:number;cost:number;refunds:number;extras:number;open:number};mode:"off"|"test"|"live"};
 const labels:Record<string,string>={reserved:"Reserverad",expired:"Utgången",paid:"Betald",making:"Tillverkas",packing:"Packas",sent:"Skickad",done:"Slutförd",return:"Retur",review:"Kontroll",refunded:"Återbetald",
   stage_inventory:"Lagerimport",product:"Produkt",checkout:"Kassa",reserve:"Reservation",note:"Anteckning",open:"Öppen",closed:"Stängd",refund:"Återbetalning",restock:"Återlagt"};
 const stages:Record<string,string[]>={paid:["making","packing","review"],making:["packing","review"],packing:["sent","review"],sent:["done","return","review"],done:["return"],return:["review","done"],review:["packing","making","return","done"]};
@@ -169,7 +169,28 @@ function Wholesale({rows,products,start}:{rows:Draft[];products:Product[];start:
   </>;
 }
 
-function ProductForm({channel,item,products,edit,submit,cancel}:{channel:Channel;item:Product;products:Product[];edit:boolean;submit:(v:object)=>void;cancel:()=>void}){
+function imageSource(src:string,previews:Record<string,string>){
+  return src.includes("/storage/v1/object/authenticated/am-products/")?previews[src]:src;
+}
+async function stripPhotoMetadata(file:File){
+  const bitmap=await createImageBitmap(file);
+  try{
+    if(!bitmap.width||!bitmap.height||bitmap.width*bitmap.height>50000000)throw Error("size");
+    const scale=Math.min(1,2048/Math.max(bitmap.width,bitmap.height));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+    const ctx=canvas.getContext("2d");if(!ctx)throw Error("image");
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for(const quality of [.91,.82,.7]){
+      const url=canvas.toDataURL("image/webp",quality);
+      if(url.startsWith("data:image/")&&url.length<2795900)return {data:url.split(",")[1],mime:url.slice(5,url.indexOf(";"))};
+    }
+    throw Error("size");
+  }finally{bitmap.close();}
+}
+function ProductForm({channel,item,products,edit,submit,cancel,previews}:{previews:Record<string,string>;channel:Channel;item:Product;products:Product[];edit:boolean;submit:(v:object)=>void;cancel:()=>void}){
+  const [temporary,show]=useState<Record<string,string>>(previews);
   const [images,setImages]=useState(item.images.join("\n"));
   const [mode,setMode]=useState(item.mode);
   const fromDraft=!!item.draftRef&&!edit;
@@ -178,11 +199,13 @@ function ProductForm({channel,item,products,edit,submit,cancel}:{channel:Channel
   const net=price/(1+Number(vat)/100);
   async function addFile(file?:File){
     if(!file)return;
-    if(file.size>2*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type)){setUpload("Välj JPG, PNG eller WebP, max 2 MB.");return;}
+    if(file.size>12*1024*1024||!["image/png","image/jpeg","image/webp"].includes(file.type)){setUpload("Välj JPG, PNG eller WebP, max 12 MB.");return;}
+    if(images.split("\n").filter(x=>x.trim()).length>=6){setUpload("Du har redan sex bilder.");return;}
     setUpload("Laddar upp …");
     try{
-      const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file);});
-      const v=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"upload",channel,mime:file.type,data})}) as {url:string};
+      const photo=await stripPhotoMetadata(file);
+      const v=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"upload",channel,...photo})}) as {url:string;preview:string};
+      show(x=>({...x,[v.url]:v.preview}));
       setImages(x=>[x,v.url].filter(Boolean).join("\n"));setUpload("");
     }catch{setUpload("Uppladdningen misslyckades. Kontrollera bildlagringen.");}
   }
@@ -201,9 +224,10 @@ function ProductForm({channel,item,products,edit,submit,cancel}:{channel:Channel
     </div>
     <Field label="Produktbeskrivning"><textarea name="description" rows={4} maxLength={3200} defaultValue={item.description}/></Field>
     <Field label="Bildlänkar · en per rad, första bilden visas i butiken"><textarea name="images" rows={3} value={images} onChange={e=>setImages(e.target.value)}/></Field>
-    <input type="file" aria-label="Ladda upp produktbild" accept="image/jpeg,image/png,image/webp" onChange={e=>void addFile(e.target.files?.[0])}/>
+    <small>Välj JPG, PNG eller WebP. Bilden skalas ned vid behov och platsdata tas bort före uppladdning. Privata förhandsvisningar gäller i tio minuter. Uppdatera sidan för nya länkar.</small>
+    <input type="file" disabled={upload==="Laddar upp …"} aria-label="Ladda upp produktbild" accept="image/jpeg,image/png,image/webp" onChange={e=>void addFile(e.target.files?.[0])}/>
     <small role="status">{upload}</small>
-    <div className="am-row">{images.split("\n").filter(x=>x.startsWith("https://")).slice(0,6).map((src,i)=><img key={i} alt={"Produktbild "+(i+1)} src={src} referrerPolicy="no-referrer"/>)}</div>
+    <div className="am-row">{images.split("\n").filter(x=>x.startsWith("https://")).slice(0,6).map((src,i)=><img key={i} alt={"Produktbild "+(i+1)} src={imageSource(src,temporary)} referrerPolicy="no-referrer"/>)}</div>
     {channel==="hons"&&<>
       <h3>Produktinformation och säkerhet</h3>
       <Field label="Modell, tillverkarens artikelnummer eller EAN"><input name="identifier" maxLength={130} defaultValue={item.identifier}/></Field>
@@ -365,7 +389,7 @@ function Console(){
     const ticket=++serial.current;
     wait(true);fail("");
     try{
-      const res=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"list",channel,page,status,drafts:tab===7,withOrders:tab>=2&&tab<=4,email:tab===2?email:"",number:tab===2?number:""})}) as Result;
+      const res=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"list",channel,page,status,drafts:tab===7,withOrders:tab>=2&&tab<=4,previews:tab<2||tab===7,email:tab===2?email:"",number:tab===2?number:""})}) as Result;
       if(ticket===serial.current)set(res);
     }catch(e){if(ticket===serial.current){set(null);fail(e instanceof Error?e.message:"Butiken kunde inte hämtas.");}}
     finally{if(ticket===serial.current)wait(false);}
@@ -406,14 +430,14 @@ function Console(){
           {[...new Set(data.waiting.map(n=>n.id))].map(id=><button key={id} onClick={()=>submit({action:"retry_notice",id})}>Försök igen · {id.slice(0,8)}</button>)}</aside>}</>}
       {tab===7&&!editing&&channel==="hons"&&<StockImport key={data.revision} rows={data.drafts||[]} products={products} submit={submit}/>}
       {tab===7&&!editing&&<Wholesale rows={data.drafts||[]} products={products} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
-      {(tab<2||tab===7)&&editing&&<ProductForm key={channel+editing.sku} channel={channel} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
+      {(tab<2||tab===7)&&editing&&<ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
       {tab<2&&!editing&&<>
         <div className="am-row"><Search size={16}/><input aria-label="Sök produkt" type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Produkt, artikelnummer, leverantör"/>
         <button className="am-save" onClick={()=>edit(blank)}><PackagePlus size={16}/> Ny artikel</button>
         {tab===1&&<button disabled={!items.length} onClick={()=>exportInventory(channel,items)}>Hämta lagerlista ({items.length})</button>}</div>
         {!items.length&&<p>{query?"Inga träffar.":"Sortimentet är tomt. Nya artiklar sparas som utkast tills du gör dem synliga."}</p>}
         {items.map(p=><div key={p.sku} className="am-box am-row">
-          {p.images[0]&&<img alt="" src={p.images[0]} referrerPolicy="no-referrer"/>}
+          {p.images[0]&&<img alt="" src={imageSource(p.images[0],data.previews||{})} referrerPolicy="no-referrer"/>}
           <div className="am-grow"><strong>{p.name} {p.variant}</strong><small>{p.sku} · {methods[p.mode]} · {p.active?"Aktiv":"Utkast"}</small></div>
           <div>{sek(p.price_ore)}<small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></div>
           <b className={p.stock<=p.threshold?"am-red":""}>{p.stock} {p.mode==="stock"?"st":"platser"}</b>
