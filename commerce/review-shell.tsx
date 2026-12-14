@@ -32,8 +32,8 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
     }
   })):[];
   if(b.action==="stage_inventory"){
-    if(!b.confirmed||b.channel!=="hons")throw Error("Kontrollera valda varor.");
-    state.catalog=stageInventory(state.catalog,drafts,b.entries);
+    if(!b.confirmed)throw Error("Kontrollera valda varor.");
+    state.catalog=stageInventory(b.channel,state.catalog,drafts,b.entries);
   }
   if(b.action==="upload")throw new Error("Provvy utan filuppladdning");
   if(b.action==="product")state.catalog=saveProduct(state.catalog,b.product);

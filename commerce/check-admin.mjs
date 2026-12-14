@@ -7,7 +7,7 @@ assert.ok(process.cwd().endsWith('/tmp/butik-admin'));
 await writeFile('index.html','<meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}</style><div id="root"></div><script type="module" src="/check.tsx"></script>');
 await writeFile('check.tsx','import {createRoot} from "react-dom/client"; import App from "./Butiker";createRoot(document.querySelector("#root")!).render(<App/>);');
 const server=await createServer({esbuild:{jsx:'automatic'},server:{host:'127.0.0.1'}});
-await server.listen();const browser=await chromium.launch({channel:'chrome'});
+await server.listen();const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{channel:'chrome'});
 try{
   for(const width of [375,1440]){
     const p=await browser.newPage({viewport:{width,height:900}});
@@ -97,6 +97,19 @@ try{
     await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
     await p.getByText('Testartikel för Växtskylt',{exact:false}).first().waitFor();
     assert.equal(await p.getByText('Kopplad till TEST-1',{exact:false}).count(),0);
+    for(const [channel,name] of [['odling','Växtskylt'],['agility','Medaljhängare']]){
+      await p.locator('#am-channel').selectOption(channel);
+      await p.getByRole('button',{name:'Inställningar',exact:true}).click();
+      await p.getByLabel('Returadress',{exact:true}).waitFor();
+      await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
+      await p.getByText('Importera lager och kundpriser',{exact:true}).click();
+      await picker.setInputFiles(inventoryFile([{...stock[0],produkt:'Testartikel för '+name}]));
+      await p.getByLabel('Jag har kontrollerat valda varor',{exact:false}).check();
+      await trigger.click();
+      await p.getByText('Kopplad till HG01',{exact:false}).waitFor();
+      await p.getByRole('button',{name:'Order',exact:true}).click();
+      await p.getByRole('textbox',{name:'Exakt e-postadress'}).waitFor();
+    }
     await p.goto(server.resolvedUrls.local[0]+'#catalog-test');
     await p.reload();
     await p.getByText('Saldo saknas',{exact:true}).waitFor();

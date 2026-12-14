@@ -1,5 +1,6 @@
 // All amounts in öre. Functions never trust prices, order states or stock from the browser.
 export const sites = {hons:"honsgarden.se",odling:"odlingsdagboken.com",agility:"agilitymanager.se"};
+export const channelNames = {hons:"Hönsgården",odling:"Odlingsdagboken",agility:"AgilityManager"};
 export class Rule extends Error {}
 export function check(value,message="Kontrollera uppgifterna.") {
   if(!value) throw new Rule(message);
@@ -153,7 +154,8 @@ export function launchCheck(catalog,sandbox=false){
 
 // Inventory files contain quantities and retail prices only. Source content is
 // fetched by the server, so a file cannot supply an image, supplier or active flag.
-export function stageInventory(catalog, drafts, entries) {
+export function stageInventory(channel, catalog, drafts, entries) {
+  check(Object.hasOwn(sites,channel));
   check(Array.isArray(entries)&&entries.length>=1&&entries.length<=100,"Välj mellan 1 och 100 rader.");
   const byRef=new Map(drafts.map(d=>[d.external_id,d]));
   // A linked inactive stock draft accepts one initial inventory count. Keep any existing retail price.
@@ -166,10 +168,10 @@ export function stageInventory(catalog, drafts, entries) {
     const {external_id,ref,antal,kundpris_ore,produkt}=entry;
     const d=byRef.get(external_id);
     const m=d?.metadata;
-    check(typeof ref==="string"&&/^HG[0-9]{2,4}$/.test(ref)&&m?.review_ref===ref&&
-      d.title===produkt&&m.channel==="hons"&&m.status==="pending_source_check"&&
+    check(typeof ref==="string"&&/^[A-Z0-9][A-Z0-9_-]{1,47}$/.test(ref)&&m?.review_ref===ref&&
+      d.title===produkt&&m.channel===channel&&m.status==="pending_source_check"&&
       m.publication_status==="draft_only"&&m.internal_source_url,
-      "Underlaget matchar inte ett granskningsbart utkast för Hönsgården.");
+      "Underlaget matchar inte ett granskningsbart utkast för "+channelNames[channel]+".");
     check(!taken.has(external_id)&&!m.possible_cross_listing?.candidate_refs?.some(other=>taken.has(other)),
       ref+" är redan kopplad eller kan vara samma vara som en annan rad.");
     const existing=catalog.products.find(p=>p.sku===ref||p.draftRef===external_id);
