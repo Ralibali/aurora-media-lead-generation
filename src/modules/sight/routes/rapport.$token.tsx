@@ -60,7 +60,7 @@ function SharedReportPage() {
     );
   }
 
-  const { report, brand, run, results, actions, citations } = q.data;
+  const { report, brand, run, results, actions, citations, evidence } = q.data;
   const metrics = (run?.metrics ?? {}) as Record<string, number>;
   const strongest = results.filter(
     (r) => r.classification === "RECOMMENDED" || r.classification === "CITED",
@@ -110,12 +110,19 @@ function SharedReportPage() {
 
         <section>
           <h2 className="font-display text-xl font-semibold">Sammanfattning</h2>
+          {evidence && !evidence.complete ? (
+            <p className="mt-3 rounded-lg border border-border/70 bg-background p-4 text-sm">
+              Delvis underlag: rapporten omfattar {evidence.valid_results} av {evidence.total_prompts} planerade svar.
+              Misslyckade, tomma eller saknade svar räknas inte som frånvaro. Siffrorna gäller endast
+              de giltiga svaren; tidigare sammanfattningar och åtgärdsförslag visas inte.
+            </p>
+          ) : null}
           <div className="mt-4 grid gap-4 sm:grid-cols-4">
             {[
               { label: "Synlighetsgrad", value: pct(metrics["visibility_rate"]) },
               { label: "Rekommendationsgrad", value: pct(metrics["recommendation_rate"]) },
               { label: "Citeringsgrad", value: pct(metrics["citation_rate"]) },
-              { label: "Antal prompter", value: String(results.length) },
+              { label: "Giltiga svar", value: String(results.length) },
             ].map((m) => (
               <div key={m.label} className="rounded-xl border border-border/70 bg-background p-4">
                 <p className="text-xs text-muted-foreground">{m.label}</p>
@@ -133,7 +140,7 @@ function SharedReportPage() {
           <h2 className="font-display text-xl font-semibold">Starkaste köpfrågor</h2>
           {strongest.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Varumärket rekommenderades eller citerades inte i någon prompt i denna körning.
+              Varumärket rekommenderades eller citerades inte i något av de giltiga svar som rapporten omfattar.
             </p>
           ) : (
             <ul className="mt-3 space-y-2">
@@ -156,7 +163,7 @@ function SharedReportPage() {
           <h2 className="font-display text-xl font-semibold">Svagaste köpfrågor</h2>
           {weakest.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">
-              Varumärket nämndes i samtliga prompter.
+              Varumärket nämndes i samtliga giltiga svar som rapporten omfattar.
             </p>
           ) : (
             <ul className="mt-3 space-y-2">
@@ -203,7 +210,11 @@ function SharedReportPage() {
             placeringsförbättringar.
           </p>
           {actions.length === 0 ? (
-            <p className="mt-3 text-sm text-muted-foreground">Inga åtgärder registrerade ännu.</p>
+            <p className="mt-3 text-sm text-muted-foreground">
+              {evidence && !evidence.complete
+                ? "Tidigare åtgärdsförslag visas inte eftersom analysunderlaget är ofullständigt."
+                : "Inga åtgärder med verifierat underlag finns för denna rapport."}
+            </p>
           ) : (
             <ol className="mt-3 space-y-3">
               {actions.map((a) => (
