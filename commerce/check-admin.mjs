@@ -181,6 +181,21 @@ try{
     await p.locator('#am-channel').selectOption('odling');
     await p.getByText('Växtskylt',{exact:true}).waitFor();
     assert.equal(await p.getByRole('link',{name:supplierName}).count(),0);
+    await p.goto(server.resolvedUrls.local[0]+'#catalog-test-suppliers');await p.reload();
+    await p.getByText('Visa inköpslistan',{exact:true}).click();
+    await p.getByLabel('Filtrera inköp').selectOption('over');
+    await purchase.getByText(/4,25 EUR Publikt inkl/).waitFor();
+    await purchase.getByText(/Över tak före frakt med 2,75/).waitFor();
+    assert.equal(await purchase.getByRole('link',{name:'Granska hos HEKA · HG01'}).getAttribute('href'),'https://www.heka-brutgeraete.de/en/products/test-only?variant=123');
+    assert.equal(await purchase.getByRole('link',{name:'Granska bildreferens'}).count(),1);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.goto(server.resolvedUrls.local[0]+'#catalog-test-dkk');await p.reload();
+    await p.getByText('Visa inköpslistan',{exact:true}).click();
+    await p.getByLabel('Filtrera inköp').selectOption('quote');
+    await purchase.getByText(/65,00 DKK Publikt exkl/).waitFor();
+    assert.equal(await purchase.getByRole('link',{name:'Granska hos America A/S · HG01'}).getAttribute('href'),'https://america-thisted.dk/shop/123-test/123-exempel/');
+    assert.equal(await purchase.getByRole('link',{name:'Granska bildreferens'}).count(),0);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log('Admin OK',width);await p.close();
   }

@@ -31,6 +31,18 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
       facts_to_verify:["Kontrollera säljenheten."]
     }
   })):[];
+  if(drafts.length&&b.channel==="hons"&&location.hash==="#catalog-test-suppliers"){
+    Object.assign(drafts[0].metadata,{platform:"HEKA",procurement_priority:1,assortment_recommendation:"1 Provorder",
+      internal_source_url:"https://www.heka-brutgeraete.de/en/products/test-only?variant=123",
+      internal_image_reference:"https://www.heka-brutgeraete.de/cdn/shop/files/example.jpg?v=1",
+      wholesale_snapshot:{displayed_price:4.25,currency:"EUR",price_basis:"Publikt inkl. moms",ceiling_sek:48,room_sek:-2.75,observed_on:"Exempeldatum"}});
+  }
+  if(drafts.length&&b.channel==="hons"&&location.hash==="#catalog-test-dkk"){
+    Object.assign(drafts[0].metadata,{platform:"America A/S",procurement_priority:2,assortment_recommendation:"2 Efter offert",
+      internal_source_url:"https://america-thisted.dk/shop/123-test/123-exempel/",
+      internal_image_reference:"https://shop85311.sfstatic.io.invalid/upload_dir/shop/_thumbs/test.jpg",
+      wholesale_snapshot:{displayed_price:65,currency:"DKK",price_basis:"Publikt exkl. moms",ceiling_sek:150,room_sek:33,observed_on:"Exempeldatum"}});
+  }
   if(b.action==="stage_inventory"){
     if(!b.confirmed)throw Error("Kontrollera valda varor.");
     state.catalog=stageInventory(b.channel,state.catalog,drafts,b.entries);

@@ -44,3 +44,7 @@
 .am-shops [aria-label="Inköpslista"] .am-source{flex:1 1 270px}
 .am-shops [aria-label="Inköpslista"] .am-grow{flex:1.55 1 310px}
 @media(max-width:600px){.am-shops .am-source,.am-shops .am-source a,.am-shops .am-reminder button{width:100%}}
+
+.am-shops .am-buy-info{padding:10px 12px;border-radius:8px;background:#f3f5ef;line-height:1.55;margin:6px 0;min-width:0;overflow-wrap:anywhere}
+.am-shops .am-buy-info strong,.am-shops .am-buy-info small{display:block}
+.am-shops .am-source .am-buy-info a{font-size:14px}

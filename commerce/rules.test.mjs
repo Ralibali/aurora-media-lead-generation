@@ -136,5 +136,11 @@ for(const channel of ["hons","odling","agility"]){
   const named={...drafts[0],metadata:{...drafts[0].metadata,review_ref:"ITEM_42-A"}};
   ok(stageInventory(channel,c,[named],[{...input[0],ref:"ITEM_42-A"}]).products.at(-1).sku==="ITEM_42-A","source-owned review code");
 }
-check(passed>=112);
+const onDemand={...emptyItem,related:[],mode:"supplier",price_ore:329900,stock:null,active:false};
+const byOrder={...emptyCatalog,products:[onDemand]};
+const savedOrder=saveProduct(byOrder,{...onDemand,edit:true});
+ok(savedOrder.products[0].stock===null,"saving an inactive supplier item preserves unknown capacity");
+reject(()=>saveProduct(byOrder,{...onDemand,edit:true,active:true,images:["https://example.org/i"],cost:1000,vat:25,lead:"SE"}),"activation needs capacity");
+reject(()=>saveProduct({...byOrder,products:[{...onDemand,stock:0}]},{...onDemand,edit:true}),"do not blank supplier capacity");
+check(passed>=115);
 console.log(passed+" checks passed");
