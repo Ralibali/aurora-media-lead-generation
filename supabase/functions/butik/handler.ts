@@ -1,13 +1,14 @@
 import {createClient} from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@22.6.0";
 import {authorizeAdminToken} from "../_shared/adminAuthorization.ts";
-import {sites,visible,check,Rule,saveProduct,settings,reserve,release,pay,manage,requestReturn,recordRefund} from "./rules.mjs";
+import {formatNotice} from "./notice.ts";
+import {launchCheck,sites,visible,check,Rule,saveProduct,settings,reserve,release,pay,manage,requestReturn,recordRefund} from "./rules.mjs";
 
 const env = (name:string) => Deno.env.get(name) || "";
 const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
 const key=env("BUTIK_STRIPE_KEY");
-const live=key.startsWith("sk_live_");
-const ready=!!env("BUTIK_WEBHOOK_SECRET") && (key.startsWith("sk_test_") || (live&&env("BUTIK_LIVE")==="enabled"));
+const live=/^(?:sk|rk)_live_/.test(key);
+const ready=!!env("BUTIK_WEBHOOK_SECRET") && (/^(?:sk|rk)_test_/.test(key) || (live&&env("BUTIK_LIVE")==="enabled"));
 const stripe=key?new Stripe(key,{maxNetworkRetries:1}):null;
 const brands:Record<string,string>=sites;
 const admins=["https://auroramedia.se","https://www.auroramedia.se"];
@@ -38,16 +39,47 @@ async function commit(channel:string,version:number,c:Change) {
     p_order:c.order??null,p_event:c.event,p_actor:c.actor,p_entity:c.entity}));
   check(v!==-1,"En annan ändring hann före. Uppdatera sidan och försök igen.");
 }
+const mailKey=env("BUTIK_RESEND_KEY")||env("RESEND_API_KEY");
+const sandboxTo=env("BUTIK_TEST_RECIPIENT");
+const mailReady=!!mailKey&&(live||!!sandboxTo);
+async function deliver(channel:string,id:string){
+  if(channel!=="hons")return true;
+  try{
+    const pending=result(await db.from("am_mail").select("kind,stamp").eq("channel",channel).eq("id",id).is("sent_at",null).order("stamp"));
+    if(!pending?.length)return true;
+    const row=await lookup(channel,id);
+    if(!row||!mailReady||!row.body.email||live&&!ready)return false;
+    for(const n of pending){
+      const mail=formatNotice(row.body,row.number,n.kind,Number(n.stamp));
+      const response=await fetch("https://api.resend.com/emails",{
+        method:"POST",signal:AbortSignal.timeout(6000),
+        headers:{"Authorization":"Bearer "+mailKey,"Content-Type":"application/json","Idempotency-Key":"hons-"+id+"-"+n.kind+"-"+n.stamp},
+        body:JSON.stringify({from:"Hönsgården <noreply@auroramedia.se>",to:[live?row.body.email:sandboxTo],reply_to:"info@auroramedia.se",...mail})
+      });
+      if(!response.ok||!(await response.json()).id)return false;
+      result(await db.from("am_mail").update({sent_at:new Date().toISOString()}).eq("channel",channel).eq("id",id).eq("kind",n.kind).eq("stamp",n.stamp).is("sent_at",null));
+    }
+    return true;
+  }catch{return false;}
+}
+async function allow(req:Request,kind:string,limit:number){
+  const addr=req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()||"shared";
+  const bytes=new TextEncoder().encode(env("BUTIK_WEBHOOK_SECRET")+"|"+kind+"|"+addr+"|"+Math.floor(Date.now()/86400000));
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  const p_bucket=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+  return result(await db.rpc("am_limit",{p_bucket,p_limit:limit}))===true;
+}
 async function settle(channel:string,id:string,session:Stripe.Checkout.Session) {
   const {revision,catalog}=await state(channel);
   const old=(await lookup(channel,id))?.body;
   check(old&&old.channel===channel&&session.metadata?.order===id&&session.metadata?.channel===channel&&
     (!old.session||old.session===session.id)&&session.livemode===live);
   if(session.status==="expired"&&old.status==="reserved") {
-    await commit(channel,revision,{catalog:release(catalog,old),order:{...old,status:"expired"},event:"expired",actor:"stripe",entity:id});
+    await commit(channel,revision,{catalog:release(catalog,old),order:{...old,items:old.items.map((item:{text:string})=>({...item,text:""})),status:"expired"},event:"expired",actor:"stripe",entity:id});
   }else if(session.payment_status==="paid"){
     const order=pay(old,session,Date.now());
     if(order!==old)await commit(channel,revision,{order,event:"paid",actor:"stripe",entity:id});
+    if(!await deliver(channel,id))throw new Error("pending notice");
   }
 }
 async function webhook(req:Request) {
@@ -108,6 +140,10 @@ export async function handle(req:Request){
       if(claims.aal!=="aal2"||claims.sub!==user.id)return reply({},403);
       actor=user.id;
     }else if(!allowed(origin,brands[channel]))return reply({},403);
+    if(!admin&&channel==="hons"&&["checkout","withdraw","return","cancel","receipt"].includes(b.action)){
+      const permitted=await allow(req,b.action,b.action==="receipt"?120:b.action==="checkout"?10:15);
+      if(!permitted)return reply({error:"För många försök. Vänta en stund eller kontakta info@auroramedia.se."},429);
+    }
     const {revision,catalog}=await state(channel);
     if(admin){
       if(b.action==="upload"){
@@ -134,7 +170,8 @@ export async function handle(req:Request){
           db.from("am_log").select("*").eq("channel",channel).order("revision",{ascending:false}).limit(75),
           db.rpc("am_totals",{p_channel:channel})]);
         const drafts=b.drafts===true?await wholesaleDrafts(channel):undefined;
-        return reply({revision,catalog,drafts,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
+        const waiting=channel==="hons"?result(await db.from("am_mail").select("id,kind").eq("channel",channel).is("sent_at",null).limit(100)):[];
+        return reply({revision,catalog,drafts,waiting,mailReady,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
       }
       check(b.revision===revision,"Uppdatera sidan. Lagret eller ordern har ändrats.");
       if(b.action==="product"){
@@ -145,15 +182,28 @@ export async function handle(req:Request){
             "Källan kan inte användas för en artikel i den här butiken.");
         }
         const updated=saveProduct(catalog,b.product);
+        if(channel==="hons"&&b.product.active){
+          const p=updated.products.find((x:{sku:string})=>x.sku===b.product.sku.trim().toUpperCase());
+          check(p?.compliance&&p.maker&&p.identifier,"Kontrollera produktuppgifter, säkerhet och bildrättigheter före visning.");
+          check(p.images.every((url:string)=>url.startsWith(db.storage.from("am-products").getPublicUrl("hons/").data.publicUrl)),"Ladda upp egna eller godkända bilder till Hönsgården.");
+        }
         await commit(channel,revision,{event:"product",actor,entity:b.product.sku,catalog:updated});
       }else if(b.action==="settings"){
-        const s=settings(b.settings);
+        const s={...settings(b.settings),version:crypto.randomUUID()};
+        if(channel==="hons"&&s.opened){
+          check(mailReady,"Anslut ordermejl före öppning.");
+          check(!s.cover||s.cover.startsWith(db.storage.from("am-products").getPublicUrl("hons/").data.publicUrl),"Använd en godkänd omslagsbild i butikens lagring.");
+          launchCheck({...catalog,settings:s});
+        }
         if(s.opened)check(ready&&catalog.products.some((p:{active:boolean,stock:number})=>p.active&&p.stock>0),"Verifiera kassan och lägg till minst en tillgänglig vara.");
         await commit(channel,revision,{event:s.opened?"open":"closed",entity:channel,actor,catalog:{...catalog,settings:s}});
       }else{
         const o=(await lookup(channel,b.id))?.body;check(o);
-        if(b.action==="fulfill"){
+        if(b.action==="retry_notice"&&channel==="hons"){
+          check(await deliver(channel,o.id),"Mejlet är fortfarande i kö. Kontrollera avsändare och anslutning.");
+        }else if(b.action==="fulfill"){
           await commit(channel,revision,{order:manage(o,b),event:b.status||"note",actor,entity:o.id});
+          if(b.status==="sent")await deliver(channel,o.id);
         }else if(b.action==="restock"){
           check(o.status==="refunded"&&!o.restocked&&b.confirm===o.id);
           await commit(channel,revision,{order:{...o,restocked:true},catalog:release(catalog,o),event:"restock",actor,entity:o.id});
@@ -166,7 +216,7 @@ export async function handle(req:Request){
             for await(const session of sessions)if(session.metadata?.order===o.id){
               await settle(channel,o.id,session);return reply({ok:true});
             }
-            await commit(channel,revision,{catalog:release(catalog,o),order:{...o,status:"expired"},actor,entity:o.id,event:"expired"});
+            await commit(channel,revision,{catalog:release(catalog,o),order:{...o,items:o.items.map((item:{text:string})=>({...item,text:""})),status:"expired"},actor,entity:o.id,event:"expired"});
           }
         }else if(b.action==="refund"&&stripe&&ready){
           check(o.payment&&o.refunded<o.total&&b.confirm===o.id&&o.status!=="reserved");
@@ -180,7 +230,17 @@ export async function handle(req:Request){
       return reply({ok:true});
     }
     if(b.action==="catalog")return reply({...visible(catalog),test:!live});
-    if(b.action==="return"){
+    if(channel==="hons"&&b.action==="withdraw"){
+      check(b.confirmed===true&&typeof b.number==="string"&&/^[1-9][0-9]{0,14}$/.test(b.number),"Kontrollera orderuppgifterna.");
+      const row=result(await db.from("am_orders").select("body").eq("channel",channel).eq("number",b.number).maybeSingle());
+      const old=row?.body;
+      check(old,"Kontrollera orderuppgifterna.");
+      const order=requestReturn(old,b);
+      if(order!==old)await commit(channel,revision,{actor,order,entity:old.id,event:"return"});
+      const receipt=order.withdrawals.find((r:{message:string;name:string})=>r.message===b.message.trim()&&r.name===b.name.trim());
+      return reply({ok:true,at:receipt.at,sent:await deliver(channel,old.id)});
+    }
+    if(b.action==="return"&&channel!=="hons"){
       const old=(await lookup(channel,b.id))?.body;
       check(old,"Kontrollera orderuppgifterna.");
       const order=requestReturn(old,b);
@@ -204,16 +264,20 @@ export async function handle(req:Request){
       return reply({cancelled:old.status==="expired"});
     }
     check(b.action==="checkout"&&ready&&stripe&&catalog.settings.opened&&uuid(b.id),"Kassan är stängd.");
+    if(channel==="hons"){
+      launchCheck(catalog);
+      check(mailReady&&b.accepted===true&&catalog.settings.version===b.termsVersion,"Villkoren eller betalningen har ändrats. Ladda om sidan.");
+    }
     const existing=(await lookup(channel,b.id))?.body;
     const now=Date.now();
-    if(existing)check(existing.status==="reserved"&&existing.expires>now,"Reservationen har löpt ut. Uppdatera varukorgen.");
+    if(existing)check(existing.status==="reserved"&&existing.expires>now&&existing.version===catalog.settings.version,"Reservationen har löpt ut. Uppdatera varukorgen.");
     const hold=reserve(channel,existing?release(catalog,existing):catalog,b,existing?.created||now);
     if(existing)check(existing.status==="reserved"&&existing.expires>now&&existing.total===hold.order.total&&
       JSON.stringify(existing.items.map((p:{sku:string,quantity:number,text:string})=>[p.sku,p.quantity,p.text]))===JSON.stringify(hold.order.items.map((p:{sku:string,quantity:number,text:string})=>[p.sku,p.quantity,p.text])),"Varukorgen har ändrats.");
     else await commit(channel,revision,{...hold,event:"reserve",actor,entity:b.id});
     const o=existing||hold.order;
     const metadata={app:"aurora-butik",channel,order:o.id};
-    const base="https://"+brands[channel]+"/butik";
+    const base=origin+"/butik";
     const session=existing?.session?await stripe!.checkout.sessions.retrieve(existing.session):
       await stripe!.checkout.sessions.create({
         mode:"payment",locale:"sv",metadata,payment_intent_data:{metadata},

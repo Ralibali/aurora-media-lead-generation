@@ -23,6 +23,7 @@ export function settings(x) {
   const s={opened,shipping:num(x.shipping),free:num(x.free),email:str(x.email,180,opened),
     seller:str(x.seller,180,opened),reg:str(x.reg,32,opened),address:str(x.address,300,opened),
     delivery:str(x.delivery,260,opened),terms:str(x.terms,16000,opened),privacy:link(x.privacy,opened),
+    phone:str(x.phone,50),returns:str(x.returns,300),notice:str(x.notice,16000),dataReviewed:x.dataReviewed===true,
     hero:str(x.hero,85),cover:link(x.cover), intro:str(x.intro,200)};
   check(!s.email||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email),"Kontrollera e-postadressen.");
   check(!opened||x.reviewed===true,"Kontrollera villkoren före öppning.");
@@ -44,7 +45,8 @@ export function saveProduct(catalog,x) {
     check(!active,"Spara som utkast före publicering.");
     check(!catalog.products.some(y=>y.draftRef===draftRef),"Utkastet är redan kopplat till en artikel.");
   }
-  const p={sku,active,images,related,...(draftRef?{draftRef}:{}),name:str(x.name,110,true),category:str(x.category,72,true),
+  const p={sku,active,images,related,maker:str(x.maker,600),responsible:str(x.responsible,600),
+    safety:str(x.safety,1800),identifier:str(x.identifier,130),compliance:x.compliance===true,...(draftRef?{draftRef}:{}),name:str(x.name,110,true),category:str(x.category,72,true),
     description:str(x.description,3200,active),variant:str(x.variant,72),group:str(x.group,64),
     price_ore:num(x.price_ore,10000000,1),cost:num(x.cost),mode:x.mode,stock:num(x.stock,1000000),
     lead:str(x.lead,130,active),featured:!!x.featured,sort_order:num(x.sort_order,99999),
@@ -60,6 +62,7 @@ export function visible(catalog) {
   if(!s.opened)return {opened:false};
   const products=catalog.products.filter(p=>p.active).map(p=>({
     sku:p.sku,name:p.name,category:p.category,variant:p.variant,group:p.group,featured:p.featured,
+    identifier:p.identifier,maker:p.maker,responsible:p.responsible,safety:p.safety,
     images:p.images,description:p.description,price_ore:p.price_ore,mode:p.mode,lead:p.lead,prompt:p.prompt,
     sort_order:p.sort_order,stock:p.stock,related:p.related.filter(k=>catalog.products.some(y=>y.sku===k&&y.active))
   }));
@@ -86,7 +89,8 @@ export function reserve(channel,catalog,body,now) {
   const total=num(subtotal+shipping,99999999,300);
   check(body.total===total,"Priset har ändrats. Ladda om sidan innan du fortsätter.");
   const order={channel,id:body.id,status:"reserved",items,total,shipping,subtotal,cost,refunded:0,created:now,
-    expires:now+2100000,terms:s.terms,seller:s.seller,delivery:s.delivery};
+    expires:now+2100000,terms:s.terms,seller:s.seller,delivery:s.delivery,notice:s.notice,version:s.version,
+    contact:[s.seller,s.reg,s.address,s.email,s.phone,"Returadress · "+(s.returns||s.address)].filter(Boolean).join("\n")};
   return {catalog:updated,order};
 }
 export function release(catalog,order) {
@@ -120,11 +124,25 @@ export function manage(order,body) {
 export function requestReturn(order,x) {
   check(order.paidAt&&order.status!=="refunded"&&order.email&&
     str(x.email,180,true).toLowerCase()===order.email.toLowerCase(),"Kontrollera orderuppgifterna.");
-  if(order.request)return order;
-  return {...order,status:"return",request:{at:Date.now(),message:str(x.message,1200,true),was:order.status}};
+  const message=str(x.message,1200,true);
+  const name=str(x.name,150,!!x.confirmed);
+  const records=order.withdrawals||[];
+  if(records.some(r=>r.message===message&&r.name===name)||order.request&&!x.confirmed)return order;
+  const request={name,at:Math.max(Date.now(),(order.request?.at||0)+1),message,was:order.status};
+  return {...order,status:"return",request,withdrawals:[...records,request]};
 }
 export function recordRefund(order,amount) {
   num(amount,order.total);
   if(amount<=order.refunded)return order;
   return {...order,status:amount===order.total?"refunded":"review",refunded:amount};
+}
+
+export function launchCheck(catalog){
+  const s=catalog.settings;
+  check(s.reviewed&&s.dataReviewed&&s.phone&&s.returns&&s.notice&&s.terms&&s.version&&s.privacy&&s.email&&s.seller&&s.address&&s.reg&&s.delivery,"Granska säljaruppgifter, returadress, integritet och villkor.");
+  check((s.shipping===0||s.terms.includes((s.shipping/100).toLocaleString("sv-SE")+" kr"))&&(s.free===0||s.terms.includes((s.free/100).toLocaleString("sv-SE")+" kr")),"Frakten måste stämma med de granskade villkoren.");
+  for(const p of catalog.products.filter(p=>p.active)){
+    check(p.compliance&&p.maker&&p.identifier&&p.images.length>0&&p.lead&&p.price_ore>0,
+      "Verifiera bilder, produktidentitet, kontaktuppgifter och säkerhet för "+p.name+".");
+  }
 }

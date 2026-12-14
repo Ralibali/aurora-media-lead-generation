@@ -10,23 +10,44 @@ for (const [k,v] of Object.entries({
   SUPABASE_SERVICE_ROLE_KEY:"test-store",
   BUTIK_STRIPE_KEY:"sk_test_"+crypto.randomUUID(),
   BUTIK_WEBHOOK_SECRET:hook,
-  BUTIK_LIVE:""
+  BUTIK_LIVE:"", BUTIK_TEST_RECIPIENT:"test@example.org", BUTIK_RESEND_KEY:"fake-key"
 })) Deno.env.set(k,v);
-const product={sku:"H-1",name:"Skylt",description:"Exemplar",category:"Skyltar",
+const product={sku:"H-1",compliance:true,maker:"Exempel",identifier:"T-1",name:"Skylt",description:"Exemplar",category:"Skyltar",
   images:["https://example.org/a.jpg"],edit:false,active:true,mode:"stock",stock:2,
   price_ore:21900,lead:"Två dagar",threshold:1,cost:5300,sort_order:0,vat:25};
-let catalog=saveProduct({products:[],settings:{opened:true,shipping:3900,free:49900}},product);
-let revision=0;
+let catalog=saveProduct({products:[],settings:{opened:true,shipping:3900,free:49900,version:"v1",terms:"Frakt 39 kr. Fri frakt 499 kr.",notice:"Data",reviewed:true,dataReviewed:true,
+  phone:"Test",returns:"Testadress",privacy:"https://example.org/policy",seller:"Test",address:"Testadress",reg:"Test",email:"butik@example.org",delivery:"SE"}},product);
+let revision=0,permitted=true,mailOutage=false;
+const queue=[],notices=[];
 const orders=new Map(),events=[],sessions=new Map();
 const json=(data)=>Response.json(data);
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async (input,init)=>{
   const req=new Request(input,init);
   const u=new URL(req.url);
+  if(u.hostname==="api.resend.com"){
+    if(mailOutage)return new Response("unavailable",{status:503});
+    const payload=await req.json();
+    assert.deepEqual(payload.to,["test@example.org"]);
+    assert.ok(req.headers.get("idempotency-key").startsWith("hons-"));
+    notices.push(payload);
+    return json({id:"mock"});
+  }
   if(u.hostname==="shop-test.invalid"){
+    if(u.pathname==="/rest/v1/rpc/am_limit")return json(permitted);
+    if(u.pathname==="/rest/v1/am_mail"){
+      const match=n=>["id","stamp","kind"].every(k=>!u.searchParams.has(k)||u.searchParams.get(k)==="eq."+n[k]);
+      if(req.method==="PATCH"){
+        const index=queue.findIndex(match);
+        assert.ok(index>=0);
+        queue.splice(index,1);
+        return new Response(null,{status:204});
+      }
+      return json(queue.filter(match));
+    }
     if(u.pathname==="/rest/v1/am_channels")return json({catalog,revision});
     if(u.pathname==="/rest/v1/am_orders"){
-      const id=u.searchParams.get("id").slice(3);
+      const id=u.searchParams.get("number")==="eq.1"?orders.keys().next().value:u.searchParams.get("id")?.slice(3);
       const body=orders.get(id);
       const row=body?{number:1,body}:null;
       return json(req.headers.get("accept")?.includes("object")?row:(row?[row]:[]));
@@ -36,6 +57,8 @@ globalThis.fetch=async (input,init)=>{
       assert.equal(b.p_channel,"hons");
       if(b.p_revision!==revision)return json(-1);
       events.push(b.p_event);
+      if(b.p_event==="paid")queue.push({id:b.p_order.id,kind:"paid",stamp:b.p_order.paidAt});
+      if(b.p_event==="return")queue.push({id:b.p_order.id,kind:"withdrawal",stamp:b.p_order.request.at});
       if(b.p_catalog)catalog=b.p_catalog;
       if(b.p_order)orders.set(b.p_order.id,b.p_order);
       return json(++revision);
@@ -87,7 +110,12 @@ try{
   const publicView=await (await call("catalog")).json();
   assert.equal(publicView.products[0].cost,undefined);
   const id=crypto.randomUUID();
-  const basket={id,total:25800,lines:[{sku:"H-1",quantity:1,price:1}]};
+  const basket={id,accepted:true,termsVersion:"v1",total:25800,lines:[{sku:"H-1",quantity:1,price:1}]};
+  permitted=false;
+  assert.equal((await call("checkout",basket)).status,429);
+  permitted=true;
+  assert.equal((await call("checkout",{...basket,accepted:false})).status,409);
+  assert.equal((await call("checkout",{...basket,termsVersion:"stale"})).status,409);
   assert.equal((await call("checkout",{...basket,total:1})).status,409);
   assert.deepEqual(events,[]);
   const start=await call("checkout",basket);
@@ -103,12 +131,31 @@ try{
   const completed="checkout.session.completed";
   assert.equal((await event(completed,paid,false)).status,400);
   assert.equal(orders.get(id).status,"reserved");
+  mailOutage=true;
+  assert.equal((await event(completed,paid)).status,500);
+  assert.equal(orders.get(id).status,"paid");
+  assert.equal(queue.length,1);
+  mailOutage=false;
   assert.equal((await event(completed,paid)).status,200);
   assert.equal((await event(completed,paid)).status,200);
   assert.deepEqual(events,["reserve","checkout","paid"]);
   const receipt=await (await call("receipt",{id})).json();
   assert.ok(receipt.paid&&!receipt.email&&!receipt.address);
-  assert.equal((await call("return",{id,email:"demo@example.org",message:"Exemplar"})).status,200);
+  assert.equal(notices.length,1);
+  assert.match(notices[0].text,/Skylt/);
+  assert.match(notices[0].text,/258,00/);
+  assert.match(notices[0].text,/Fri frakt 499 kr/);
+  assert.ok(!notices[0].text.includes("5300"));
+  const request={confirmed:true,number:"1",name:"Testkund",email:"demo@example.org",message:"Exemplar"};
+  assert.equal((await call("withdraw",{...request,confirmed:false})).status,409);
+  assert.equal((await call("withdraw",{...request,email:"another@example.org"})).status,409);
+  const proof=await (await call("withdraw",request)).json();
+  assert.ok(proof.sent&&proof.at);
+  assert.deepEqual(await (await call("withdraw",request)).json(),proof);
+  assert.equal(notices.length,2);
+  assert.match(notices[1].text,/Testkund/);
+  assert.match(notices[1].text,/Exemplar/);
+  assert.equal(queue.length,0);
   const refund={metadata:paid.metadata,payment_intent:paid.payment_intent,currency:"sek",amount_refunded:25800};
   assert.equal((await event("charge.refunded",refund)).status,200);
   assert.equal(orders.get(id).status,"refunded");

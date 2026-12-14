@@ -1,4 +1,4 @@
-import {check,visible,settings,saveProduct,reserve,pay,release,manage,recordRefund,requestReturn,Rule} from "../supabase/functions/butik/rules.mjs";
+import {launchCheck,check,visible,settings,saveProduct,reserve,pay,release,manage,recordRefund,requestReturn,Rule} from "../supabase/functions/butik/rules.mjs";
 let passed=0;
 function ok(x,msg){if(!x)throw Error(msg);passed++;}
 function reject(fn,msg){try{fn();}catch(e){if(e instanceof Rule){passed++;return;}throw e;}throw Error(msg);}
@@ -53,5 +53,17 @@ reject(()=>saveProduct(staged,{...x,active:false,sku:"CC",draftRef:"candidate-1"
 const listed=saveProduct(staged,{...x,edit:true,draftRef:"different"});
 ok(listed.products[0].draftRef==="candidate-1","source is immutable");
 ok(!("draftRef" in visible(listed).products[0]),"private source");
-check(passed>=37);
+const ready={settings:{...config,version:"v1",notice:"Policy",terms:"59 kr, 499 kr",phone:"Test",returns:"Test",dataReviewed:true},products:[{...x,maker:"Test",identifier:"X",compliance:true}]};
+launchCheck(ready);
+for(const field of ["reviewed","dataReviewed","phone","returns","notice","version","terms","privacy","seller","delivery"])
+  reject(()=>launchCheck({...ready,settings:{...ready.settings,[field]:null}}),field);
+for(const field of ["maker","identifier","compliance","lead"])
+  reject(()=>launchCheck({...ready,products:[{...ready.products[0],[field]:null}]}),field);
+reject(()=>launchCheck({...ready,settings:{...ready.settings,shipping:7900}}),"delivery mismatch");
+const w={name:"Test",email:"demo@example.org",message:"Del 1",confirmed:true};
+const first=requestReturn(paid,w);
+ok(requestReturn(first,w)===first,"duplicate withdrawal");
+const second=requestReturn(first,{...w,message:"Del 2"});
+ok(second.withdrawals.length===2&&second.request.at>first.request.at,"separate withdrawals");
+check(passed>=54);
 console.log(passed+" checks passed");

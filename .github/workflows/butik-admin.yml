@@ -1,7 +1,7 @@
 name: Butik · server och admin
 on:
   pull_request:
-    paths: ['src/pages/admin/Butiker.tsx','src/pages/admin/butiker.css','supabase/functions/butik/**','commerce/**','.github/workflows/butik-admin.yml']
+    paths: ['supabase/migrations/*_aurora_stores.sql','supabase/migrations/*_hons_checkout.sql','src/pages/admin/Butiker.tsx','src/pages/admin/butiker.css','supabase/functions/butik/**','commerce/**','.github/workflows/butik-admin.yml']
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,19 @@ jobs:
         with:
           node-version: '22'
       - run: node commerce/rules.test.mjs
+      - name: PostgreSQL · behörigheter, reservationer och ordermejl
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres createdb shop_checks
+          (
+            echo 'create role anon; create role authenticated; create role service_role bypassrls; create schema storage;'
+            echo 'create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);'
+            cat supabase/migrations/20261214190000_aurora_stores.sql
+            echo
+            cat supabase/migrations/20261214200000_hons_checkout.sql
+            echo
+            cat commerce/database-check.sql
+          ) | sudo -u postgres psql --no-psqlrc --set ON_ERROR_STOP=1 --dbname shop_checks
       - name: Administration med simulerad server
         run: |
           mkdir -p /tmp/butik-admin
