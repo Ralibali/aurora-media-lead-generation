@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 assert.ok(process.cwd().endsWith('/tmp/butik-admin'));
 await writeFile('AdminShell.tsx',`
 const shops:Record<string,unknown[]>={hons:[],odling:[],agility:[]};
-export async function adminFetch(_path:string,init:RequestInit){
+export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>{
   const b=JSON.parse(String(init.body));
   if(b.action==="product")shops[b.channel].push(b.product);
   return {catalog:{products:shops[b.channel],settings:{opened:false}},revision:1,mode:"off",totals:{orders:0,gross:0,refunds:0,extras:0,open:0},orders:[],log:[]};
