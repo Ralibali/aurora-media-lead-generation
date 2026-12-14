@@ -1,0 +1,18 @@
+# Tre butiker i Aurora Media
+
+Förberedda butikskanaler för honsgarden.se, odlingsdagboken.com och agilitymanager.se. Förutsätter en gemensam säljare, ett SEK-konto och leverans inom Sverige. Sortiment, priser, reservationer, kunddata och historik är separerade per kanal. En variant är ett eget artikelnummer. Knyt samman varianter genom att ge dem samma variantgrupp. Tillverkning och beställningsvaror har platsbegränsning som justeras i lagerfliken.
+
+## Driftsättning i testmiljö
+
+1. Installera databasändringen 20261214190000_aurora_stores i Aurora Medias testprojekt. Den skapar tre stängda kanaler och en separat bildhink. Hönsgårdens gamla tabeller, prenumerationer och Agdas äggbod påverkas inte. Importera inte gamla testposter eller fiktiva lagersaldon.
+2. Driftsätt funktionen butik med verify_jwt=false. Den kontrollerar ursprung och har egen verifiering av personliga admin-sessioner och Stripe-signaturer. Använd Aurora Medias befintliga admin med aurora_admin i app_metadata och två steg. Dela inga service-nycklar med webbläsaren.
+3. Ange BUTIK_STRIPE_KEY för sandlådan och BUTIK_WEBHOOK_SECRET för just den här slutpunkten. Konfigurera Stripe för checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.expired samt charge.refunded på /functions/v1/butik?stripe=1. Slå på kvittomejl i Stripe. Kontrollera testbetalning, utgången reservation, avbrott, dubbelt event, frakt, återbetalning och retur innan skarp aktivering. Skydda kassan mot automatiserade reservationer med trafikbegränsning vid driftsättning. Betalkort är den implementerade metoden.
+4. Tillåt endast de exakta testdomänerna i testversionens sites och admins och peka klienterna på testprojektets funktion. /butik?forhandsvisa=1 visar endast statiska exempel, utan backend. /butik använder riktig katalog. Vercels förhandsdomäner har ingen åtkomst till produktions-API. Kontrollera mobil och dator i respektive projekt. Kvitto och retur öppnas via kundens orderlänk efter köp. Spårningslänkar och orderaviseringar skickas inte automatiskt.
+5. Kontrollera säljaruppgifter, villkor, produktinfo, frakt, produktbilder och belopp manuellt. Godkänn varje artikel för visning. Bekräfta först med ägaren före aktivering av livebetalningar. Sätt aldrig BUTIK_LIVE=enabled i en testmiljö. Separera testdata och produktionsdata. Vid driftstopp, stäng vald kanal i Inställningar och behåll webhooken aktiv för redan startade köp.
+6. Verifiera med node commerce/rules.test.mjs och butikernas isolerade CI-jobb. Kontrollera även att varje webbplats länkar till rätt butik när den är öppen. Produktionslänkar i huvudmenyn ska inte visas för stängda kanaler.
+
+## Operatör
+
+/admin/butiker visar alla tre kanaler med butiksväljare. Skapa produktutkast, lägg in inköpskostnad exkl. moms, moms, pris inkl. moms och disponibla exemplar. Välj kompletterande produkter på huvudartikeln. För egen tillverkning, ange instruktion, eventuell textfråga, ledtid och antal lediga platser. Öppna först efter manuell verifiering. En parallell lagerändring kräver omladdning före en ny lagring.
+
+Kontrollera reservationer med orderknappen om Stripe inte kunnat återrapportera status. En returnerad vara räknas inte automatiskt tillbaka i lagret. Fullt återbetald order kan läggas tillbaka en gång efter kontroll. Vid delretur justeras enbart de mottagna exemplaren i Lager. Kostnad på ordern är en ögonblicksbild. Tillval är en signal från kundvagnen, inte bevis för högre vinst.

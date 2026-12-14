@@ -1,0 +1,31 @@
+name: Butik · server och admin
+on:
+  pull_request:
+    paths: ['src/pages/admin/Butiker.tsx','src/pages/admin/butiker.css','supabase/functions/butik/**','commerce/**','.github/workflows/butik-admin.yml']
+permissions:
+  contents: read
+jobs:
+  order:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node commerce/rules.test.mjs
+      - name: Administration med simulerad server
+        run: |
+          mkdir -p /tmp/butik-admin
+          cp src/pages/admin/Butiker.tsx src/pages/admin/butiker.css commerce/check-admin.mjs /tmp/butik-admin/
+          cd /tmp/butik-admin
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund --save-exact react@18.3.1 react-dom@18.3.1 @types/react@18.3.23 @types/react-dom@18.3.7 typescript@5.9.3 vite@6.4.1 lucide-react@0.462.0 playwright@1.56.1
+          node check-admin.mjs
+          ./node_modules/.bin/tsc --noEmit --skipLibCheck --strict --target ES2022 --moduleResolution bundler --module ESNext --jsx react-jsx --types vite/client --resolveJsonModule Butiker.tsx
+      - name: Deno
+        run: |
+          cd supabase/functions/butik
+          npx --yes deno@2.5.6 check --no-config --node-modules-dir=auto index.ts
