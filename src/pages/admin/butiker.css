@@ -34,3 +34,13 @@
 .am-shops .am-choose input{width:20px;height:20px;flex-shrink:0;accent-color:#153f31}
 .am-shops .am-import input[type=file]{min-width:0}
 .am-shops .am-import input::file-selector-button{padding:9px 14px;border:0;border-radius:6px;color:white;background:#153f31;margin-right:12px}
+
+.am-shops .am-reminder{background:#fcf1d8;color:#403716;padding:16px 18px;border:1px solid #edd597;border-radius:12px}
+.am-shops .am-badge{background:#9e3a18;color:white;border-radius:16px;padding:1px 7px;font-size:12px}
+.am-source{max-width:100%;min-width:0}.am-source a{margin-top:5px}
+.am-source small:empty{display:none}
+.am-shops [aria-label="Inköpslista"] article{align-items:flex-start}
+.am-shops [aria-label="Inköpslista"] .am-grow button{margin-top:10px;font-size:14px}
+.am-shops [aria-label="Inköpslista"] .am-source{flex:1 1 270px}
+.am-shops [aria-label="Inköpslista"] .am-grow{flex:1.55 1 310px}
+@media(max-width:600px){.am-shops .am-source,.am-shops .am-source a,.am-shops .am-reminder button{width:100%}}

@@ -11,6 +11,11 @@ function initial(channel:string){
     held.catalog.products.push({...held.catalog.products[0],name:"Testartikel för Gårdsskylt",sku:"HG01",draftRef:"ex-1",mode:"stock",images:[],stock:null,price_ore:location.hash.endsWith("-priced")?19900:null,cost:null,vat:null,active:false});
   }
   const order=pay(held.order,{id:"prov",metadata:{channel,order:held.order.id},currency:"sek",payment_status:"paid",payment_intent:"simulerad",amount_total:29800,customer_details:{email:"test@example.org"},shipping_details:{name:"Testkund",address:{city:"Exempelstad"}}},created);
+  if(channel==="hons"&&location.hash==="#catalog-test-low"){
+    const product=held.catalog.products.find((p:{sku:string})=>p.sku==="HG01");
+    Object.assign(product,{active:true,stock:1,price_ore:19900,cost:3000,vat:25});
+    Object.assign(order.items[0],{sku:"HG01",mode:"stock",name:"Testartikel för Gårdsskylt"});
+  }
   return {catalog:held.catalog,order,revision:0,log:[] as object[]};
 }
 const shops=new Map<string,ReturnType<typeof initial>>();
@@ -21,7 +26,7 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
     external_id:research?"ex-2":"ex-1",category:"Exempel",title:research?"Utred provvara":"Testartikel för "+names[b.channel],
     description:"Påhittad vara för provadmin.",metadata:{
       channel:b.channel,publication_status:"draft_only",review_ref:research?"HG02":"HG01",status:research?"research":"pending_source_check",supplier:"Provleverantör",platform:"Faire",
-      internal_source_url:research?null:"https://www.faire.com/sv/product/p_demo",variant:"Standard",
+      internal_source_url:research?null:location.hash.endsWith("-invalid")?"https://www.faire.com.invalid/sv/product/p_demo":"https://www.faire.com/sv/product/p_demo",variant:"Standard",
       wholesale_snapshot:{displayed_price:50,brand_order_minimum:null,sales_units_per_case_if_known:1,observed_on:"Exempeldatum"},
       facts_to_verify:["Kontrollera säljenheten."]
     }

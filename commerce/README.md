@@ -55,3 +55,10 @@ Driftsätt reglerna i supabase/functions/butik/rules.mjs tillsammans med adminve
 Tabellerna har installerats via projektets Drizzle-migrationer 0000 och 0001. Kör inte samma SQL en gång till på den databasen. SQL-filerna i supabase/migrations används även för en ny isolerad databas och för testerna. I Lovable hanteras bildlagringen separat. Använd en privat lagringsyta am-products med 2 MiB och JPEG, WebP och PNG. Aktivera aldrig offentlig läsning av hela lagringsytan.
 
 Databasen sparar stabila bildreferenser. Servern skapar tidsbegränsade länkar efter att den har kontrollerat kanal och synlighet. Admin ser förhandsvisningar under tio minuter. Öppna butiker kan visa publicerade bilder under en timme per utfärdad länk. En utlämnad länk kan fortsätta fungera till utgångstiden även om artikeln därefter döljs. Klistra aldrig in en sådan tillfällig länk i en produkt eller som omslag. Använd den permanenta referensen från bilduppladdningen. 
+
+
+## Inköp i admin
+
+Under Butiker → Inköp går det att söka på namn, SKU, leverantör och EAN. Sortiment och Lager visar en notis när en aktiv lagervara når sin varningsgräns. Okänt saldo har en separat påminnelse för inventering. Varje länk hämtas från den valda butikens interna produktunderlag. Den öppnar artikeln hos Faire eller Ankorstore. Kontrollera variant, kolli, minimiorder och frakt innan du beställer. Extra granskning markeras för möjliga dubbletter och osäkra villkor.
+
+I en betald order syns länken även på orderraden fram till leverans. Inga beställningar läggs hos grossisten automatiskt. Hönsgårdens förhandslänk visar en fryst kopia av kunduppgifter om varorna som uppdateras separat från admin. Inköpspriser och grossistlänkar ingår bara i admin.

@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useRef,useState, type ReactNode} from "react";
-import {ArrowUpRight,Box,Check,Cog,FileClock,ListOrdered,PackagePlus,RefreshCw,Search,ShoppingBag,Truck} from "lucide-react";
+import {ArrowUpRight,Bell,Box,Check,Cog,FileClock,ListOrdered,PackagePlus,RefreshCw,Search,ShoppingBag,Truck} from "lucide-react";
 import AdminShell,{adminFetch} from "./AdminShell";
 import "./butiker.css";
 
@@ -13,7 +13,7 @@ const labels:Record<string,string>={reserved:"Reserverad",expired:"Utgången",pa
   import_catalog:"Sortimentsimport",stage_inventory:"Lagerimport",product:"Produkt",checkout:"Kassa",reserve:"Reservation",note:"Anteckning",open:"Öppen",closed:"Stängd",refund:"Återbetalning",restock:"Återlagt"};
 const stages:Record<string,string[]>={paid:["making","packing","review"],making:["packing","review"],packing:["sent","review"],sent:["done","return","review"],done:["return"],return:["review","done"],review:["packing","making","return","done"]};
 const methods:Record<string,string>={stock:"Lagervara",supplier:"Beställningsvara",print:"Egen tillverkning / 3D"};
-const tabs=[["Sortiment",ShoppingBag],["Lager",Box],["Order",ListOrdered],["Produktion",Truck],["Returer",RefreshCw],["Inställningar",Cog],["Historik",FileClock],["Produktutkast",PackagePlus]] as const;
+const tabs=[["Sortiment",ShoppingBag],["Lager",Box],["Order",ListOrdered],["Produktion",Truck],["Returer",RefreshCw],["Inställningar",Cog],["Historik",FileClock],["Produktutkast",PackagePlus],["Inköp",Bell]] as const;
 const sek=(n:number)=>new Intl.NumberFormat("sv-SE",{style:"currency",currency:"SEK",maximumFractionDigits:2,minimumFractionDigits:0}).format(n/100);
 const date=(v:number|string)=>new Date(v).toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"short",timeZone:"Europe/Stockholm"});
 const kr=(s:FormDataEntryValue|null)=>Math.round(Number(s)*100);
@@ -29,6 +29,74 @@ type Draft = {
       sales_units_per_case_if_known:number|null;note_sv:string|null};
   };
 };
+
+function buyingUrl(d?:Draft){
+  const u=d?.metadata.internal_source_url;
+  if(!u)return "";
+  if(d?.metadata.platform==="Faire"&&/^https:\/\/www\.faire\.com\/sv\/product\/p_[a-zA-Z0-9_-]+$/.test(u))return u;
+  if(d?.metadata.platform==="Ankorstore"&&/^https:\/\/www\.ankorstore\.com\/brand\/[a-zA-Z0-9_%-]+\/[a-zA-Z0-9_%-]+-\d+$/.test(u))return u;
+  return "";
+}
+const needsStock=(p:Product)=>p.mode==="stock"&&p.active&&p.stock!==null&&p.stock<=p.threshold;
+const waitingForCount=(p:Product)=>p.mode==="stock"&&p.stock===null;
+function Supplier({p,d,full=false}:{p?:Product;d?:Draft;full?:boolean}){
+  if(!p||p.mode==="print")return null;
+  const m=d?.metadata;
+  const url=buyingUrl(d);
+  const attention=m?.status==="research"||m?.possible_cross_listing;
+  const vendor=m?.supplier||p.supplier;
+  const pack=m?.wholesale_snapshot.sales_units_per_case_if_known;
+  const minimum=m?.wholesale_snapshot.brand_order_minimum;
+  const label=attention?"Granska hos ":"Beställ hos ";
+  return <div className="am-source">
+    {full&&<small>{[vendor,m?.supplier_sku&&"Art.nr "+m.supplier_sku,m?.ean&&"EAN "+m.ean].filter(Boolean).join(" · ")}</small>}
+    {full&&<small>{[pack&&pack+" per kolli",minimum&&"Minimiorder för märket "+sek(Math.round(minimum*100))].filter(Boolean).join(" · ")}</small>}
+    {m?.status==="research"&&<small className="am-red">Begär besked om villkor och frakt före inköp.</small>}
+    {m?.possible_cross_listing&&<small className="am-red">Möjlig dubblett. Jämför variant och säljenhet.</small>}
+    {url&&m?<a href={url} aria-label={label+m.platform+" · "+p.sku} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
+      {label}{m.platform} <ArrowUpRight size={15}/></a>:<small>{vendor||p.sku} · Inköpslänk saknas</small>}
+  </div>;
+}
+function Purchasing({products,sources,start}:{products:Product[];sources:Map<string,Draft>;start:(product:Product)=>void}){
+  const [query,search]=useState(""),[view,choose]=useState("all");
+  const pool=products.filter(p=>p.mode!=="print");
+  const options:[string,string,(p:Product)=>boolean][]=[
+    ["all","Alla",()=>true],["low","Fyll på",needsStock],["unknown","Saldo saknas",waitingForCount],
+    ["review","Granska först",p=>{const m=sources.get(p.draftRef||"")?.metadata;return m?.status==="research"||!!m?.possible_cross_listing;}],
+    ["missing","Utan länk",p=>!buyingUrl(sources.get(p.draftRef||""))]
+  ];
+  const rank=(p:Product)=>needsStock(p)?p.stock===0?0:1:waitingForCount(p)?2:3;
+  const selected=options.find(([id])=>id===view)??options[0];
+  const rows=pool.filter(selected[2]).filter(p=>{
+    const m=sources.get(p.draftRef||"")?.metadata;
+    return [p.sku,p.name,p.variant,p.supplier,m?.supplier,m?.platform,m?.ean,m?.supplier_sku].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+  }).sort((a,b)=>rank(a)-rank(b)||a.supplier.localeCompare(b.supplier,"sv")||a.sku.localeCompare(b.sku,"sv"));
+  return <section aria-label="Inköpslista">
+    <h2>Inköp</h2>
+    <p>Länken öppnar varan hos grossisten. Kontrollera variant, kolli och frakt där innan du beställer.</p>
+    <div className="am-row">
+      <input className="am-grow" type="search" aria-label="Sök inköp" placeholder="Vara, leverantör eller EAN" value={query} onChange={e=>search(e.target.value)}/>
+      <select aria-label="Filtrera inköp" value={view} onChange={e=>choose(e.target.value)}>
+        {options.map(([id,label,test])=><option key={id} value={id}>{label} ({pool.filter(test).length})</option>)}
+      </select>
+    </div>
+    {!rows.length&&<p>Inga varor i urvalet.</p>}
+    {rows.map(p=>{
+      const d=sources.get(p.draftRef||"");
+      const w=d?.metadata.wholesale_snapshot;
+      return <article className="am-box am-row" key={p.sku}>
+        <div className="am-grow">
+          <small>{p.sku} · {p.active?"Aktiv":"Utkast"}{p.variant?" · "+p.variant:""}</small>
+          <strong>{p.name}</strong>
+          <small className={needsStock(p)?"am-red":""}>{p.stock===null?"Saldo saknas":p.mode==="stock"?(needsStock(p)?"Fyll på · ":"")+p.stock+" kvar · varning vid "+p.threshold:"Beställningsvara"}</small>
+          {w&&w.displayed_price!=null&&<small>Visat grossistpris {sek(Math.round(w.displayed_price*100))} · {w.observed_on}</small>}
+          <button type="button" onClick={()=>start(p)}>Öppna artikel</button>
+        </div>
+        <Supplier p={p} d={d} full/>
+      </article>;
+    })}
+  </section>;
+}
 
 function awaitsCount(p:Product){
   return p.active===false&&p.mode==="stock"&&!!p.draftRef&&p.stock===null;
@@ -145,8 +213,8 @@ function Wholesale({rows,products,start}:{rows:Draft[];products:Product[];start:
     {subset.map(d=>{
       const m=d.metadata, w=m.wholesale_snapshot, ref=d.external_id;
       const used=products.find(p=>p.draftRef===ref);
-      const link=m.internal_source_url;
-      const valid=link&&/^https:\/\/www\.(?:faire\.com\/sv\/product\/|ankorstore\.com\/brand\/)/.test(link);
+      const link=buyingUrl(d);
+      const valid=!!link;
       const other=m.possible_cross_listing?.candidate_refs.map(id=>rows.find(r=>r.external_id===id)).filter((r):r is Draft=>!!r)||[];
       return <details key={ref} className="am-box">
         <summary><strong>{m.review_ref&&m.review_ref+" · "}{d.title}</strong>
@@ -226,8 +294,8 @@ function ProductForm({channel,item,products,edit,submit,cancel,previews,source}:
     {source&&<aside>
       {research&&<p><b>Att utreda</b> · Granska grossistens villkor innan den här artikeln kan bli synlig.</p>}
       {source.metadata.possible_cross_listing&&<p>Kontrollera eventuell dubblett och säljenhet innan du publicerar.</p>}
-      {source.metadata.internal_source_url&&/^https:\/\/www\.(?:faire\.com\/sv\/product\/|ankorstore\.com\/brand\/)/.test(source.metadata.internal_source_url)&&
-        <a href={source.metadata.internal_source_url} target="_blank" rel="noopener noreferrer">Öppna hos {source.metadata.platform} <ArrowUpRight size={15}/></a>}
+      {buyingUrl(source)&&
+        <a href={buyingUrl(source)} target="_blank" rel="noopener noreferrer">Öppna hos {source.metadata.platform} <ArrowUpRight size={15}/></a>}
     </aside>}
     <div className="am-grid">
       <Field label="Produktnamn"><input name="name" required maxLength={110} defaultValue={item.name}/></Field>
@@ -352,7 +420,7 @@ function orderData({number,body:o}:Result["orders"][number]){
   link.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:"application/json"}));
   link.download="Order-"+number+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 }
-function OrderCard({row,submit,products,channel,settings}:{channel:Channel;settings:Settings;row:Result["orders"][number];submit:(v:object)=>void;products:Product[]}){
+function OrderCard({row,submit,products,channel,settings,sources}:{sources:Map<string,Draft>;channel:Channel;settings:Settings;row:Result["orders"][number];submit:(v:object)=>void;products:Product[]}){
   const {number,body:o}=row;
   const [show,expand]=useState(false);
   return <details className="am-box" open={show} onToggle={e=>expand(e.currentTarget.open)}>
@@ -362,7 +430,10 @@ function OrderCard({row,submit,products,channel,settings}:{channel:Channel;setti
     {o.items.map((p,i)=><div className="am-item" key={i}><strong>{p.quantity} × {p.name} {p.variant} · {sek(p.price*p.quantity)}</strong>
       <small>{p.sku} · {methods[p.mode]} {p.extra?" · Tillval":""}</small>
       {p.text&&<pre>{p.text}</pre>}
-      <p>{products.find(x=>x.sku===p.sku)?.production}</p></div>)}
+      {products.filter(x=>x.sku===p.sku).map(item=><div key={item.sku}>
+        {item.production&&<p>{item.production}</p>}
+        {o.paidAt&&["paid","making","packing"].includes(o.status)&&<Supplier p={item} d={sources.get(item.draftRef||"")} full/>}
+      </div>)}</div>)}
     <p>Frakt {sek(o.shipping)} · Återbetalt {sek(o.refunded)}</p>
     {o.withdrawals?.map(w=><p key={w.at}><b>Ånger {date(w.at)}</b> · {w.name} · {w.message}</p>)}
     {!o.withdrawals?.length&&o.request&&<p><b>Returbegäran {date(o.request.at)}</b> · {o.request.message}</p>}
@@ -404,7 +475,7 @@ function Console(){
     const ticket=++serial.current;
     wait(true);fail("");
     try{
-      const res=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"list",channel,page,status,drafts:tab===7||(channel==="hons"&&tab<2),withOrders:tab>=2&&tab<=4,previews:tab<2||tab===7,email:tab===2?email:"",number:tab===2?number:""})}) as Result;
+      const res=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"list",channel,page,status,drafts:tab<3||tab===7||tab===8,withOrders:tab>=2&&tab<=4,previews:tab<2||tab===7||tab===8,email:tab===2?email:"",number:tab===2?number:""})}) as Result;
       if(ticket===serial.current)set(res);
     }catch(e){if(ticket===serial.current){set(null);fail(e instanceof Error?e.message:"Butiken kunde inte hämtas.");}}
     finally{if(ticket===serial.current)wait(false);}
@@ -424,29 +495,39 @@ function Console(){
   const sources=new Map((data?.drafts||[]).map(d=>[d.external_id,d]));
   const items=products.filter(p=>[p.sku,p.name,p.category,p.variant,p.supplier].join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>tab===1?(a.stock??-1)-(b.stock??-1):a.sort_order-b.sort_order);
   const t=data?.totals;
-  const low=products.filter(p=>p.active&&p.stock!==null&&p.stock<=p.threshold).length;
+  const low=products.filter(needsStock).length;
+  const noCount=products.filter(waitingForCount).length;
+  const preview=channel==="hons"?"https://honsgarden-git-codex-aurora-butiker-20261214-ralibalis-projects.vercel.app/butik?forhandsvisa=1":"https://"+shops[channel][1]+"/butik?forhandsvisa=1";
   return <div className="am-shops">
     <div className="am-row">
       <select id="am-channel" aria-label="Butik" value={channel} disabled={busy} onChange={e=>{select(e.target.value as Channel);next(0);}}>
         {(Object.keys(shops) as Channel[]).map(k=><option key={k} value={k}>{shops[k][0]}</option>)}
       </select>
-      <a target="_blank" rel="noreferrer" href={"https://"+shops[channel][1]+"/butik?forhandsvisa=1"}>Exempelsortiment <ArrowUpRight size={16}/></a>
+      <a target="_blank" rel="noreferrer" href={preview}>Förhandsvisa butiken <ArrowUpRight size={16}/></a>
       {data&&<b>{data.catalog.settings.opened?"Öppen":"Stängd"} · {{off:"Kassan ej ansluten",test:"Stripe test",live:"Stripe live"}[data.mode]}</b>}
       <button disabled={busy} onClick={()=>{edit(null);refresh(n=>n+1);}}><RefreshCw size={15}/> Uppdatera</button>
     </div>
     {t&&<div className="am-stats">
       {[["Försäljning inkl. moms",sek(t.gross-t.refunds)],["Betalda order",t.orders],["Snitt före retur",t.orders?sek(t.gross/t.orders):"–"],["Med tillval",t.extras],["Att hantera",t.open],["Lågt lager",low]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}
     </div>}
-    <nav aria-label="Butiksadministration">{tabs.map(([name,Icon],i)=><button key={i} disabled={busy} aria-pressed={tab===i} onClick={()=>{if(i!==tab)next(i);}}><Icon size={16}/>{name}</button>)}</nav>
+    <nav aria-label="Butiksadministration">{tabs.map(([name,Icon],i)=><button key={i} disabled={busy} aria-pressed={tab===i} onClick={()=>{if(i!==tab)next(i);}}><Icon size={16}/>{name}{i===8&&low>0&&<b className="am-badge">{low}</b>}</button>)}</nav>
     {error&&<p role="alert">{error}</p>}
     <div role="status">{busy?"Arbetar …":notice&&<span><Check size={16}/> {notice}</span>}</div>
     {data&&<fieldset disabled={busy}>
       {channel==="hons"&&<><small>{data.mailReady?"Ordermejl konfigurerade":"Ordermejl behöver anslutas"}</small>
         {!!data.waiting?.length&&<aside className="am-box"><h3>Väntande ordermejl</h3>
           {[...new Set(data.waiting.map(n=>n.id))].map(id=><button key={id} onClick={()=>submit({action:"retry_notice",id})}>Försök igen · {id.slice(0,8)}</button>)}</aside>}</>}
+      {data&&tab<2&&!editing&&(low>0||noCount>0)&&<div className="am-row am-reminder" role="status">
+        <Bell size={20} aria-hidden="true"/>
+        <div className="am-grow"><strong>{low>0?(low===1?"1 vara behöver fyllas på":low+" varor behöver fyllas på"):"Kontrollera lagret inför öppning"}</strong>
+          {noCount>0&&<small>{noCount} {noCount===1?"artikel saknar":"artiklar saknar"} lagersaldo. Kontrollera vad som finns hemma innan du beställer.</small>}
+        </div>
+        <button className="am-save" onClick={()=>next(8)}>Visa inköpslistan</button>
+      </div>}
+      {tab===8&&!editing&&<Purchasing products={products} sources={sources} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
       {tab===7&&!editing&&channel==="hons"&&<StockImport key={data.revision} rows={data.drafts||[]} products={products} submit={submit}/>}
       {tab===7&&!editing&&<Wholesale rows={data.drafts||[]} products={products} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
-      {(tab<2||tab===7)&&editing&&<ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} source={sources.get(editing.draftRef||"")} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
+      {(tab<2||tab===7||tab===8)&&editing&&<ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} source={sources.get(editing.draftRef||"")} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
       {tab<2&&!editing&&<>
         <div className="am-row"><Search size={16}/><input aria-label="Sök produkt" type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Produkt, artikelnummer, leverantör"/>
         <button className="am-save" onClick={()=>edit(blank)}><PackagePlus size={16}/> Ny artikel</button>
@@ -460,6 +541,7 @@ function Console(){
           <b className={p.stock!==null&&p.stock<=p.threshold?"am-red":""}>{p.stock===null?"Saldo saknas":p.stock+(p.mode==="stock"?" st":" platser")}</b>
           {tab===1&&<form className="am-row" key={p.stock??"empty"} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
             <input name="stock" aria-label={"Antal "+p.name} type="number" min="0" required defaultValue={p.stock??""}/><button>Spara antal</button></form>}
+          {p.draftRef&&<Supplier p={p} d={sources.get(p.draftRef)}/>}
           <button onClick={()=>edit(p)}>Redigera</button>
           <button onClick={()=>edit({...p,draftRef:undefined,sku:"",active:false,stock:0,variant:"",compliance:false,identifier:""})}>Kopiera</button>
         </div>)}
@@ -472,7 +554,7 @@ function Console(){
         {tab===2&&filter==="retention"&&<p>Kontrollera avslutsdatum, anspråk, anteckningar och vad som måste sparas för bokföringen innan du gallrar. Åldern mäts från orderdatum, räknat i hela kalendermånader.</p>}
         {tab===3&&<p>Flytta betalda beställningar till Tillverkas under Order. Här visas arbetskön med artikelnummer, antal och kundens text.</p>}
         {data.orders.length===0&&<p>Inga order i den här vyn.</p>}
-        {data.orders.map(row=><OrderCard key={row.body.id+"-"+data.revision} row={row} products={products} submit={submit} channel={channel} settings={data.catalog.settings}/>)}
+        {data.orders.map(row=><OrderCard key={row.body.id+"-"+data.revision} row={row} products={products} sources={sources} submit={submit} channel={channel} settings={data.catalog.settings}/>)}
         {data.count>50&&<div className="am-row"><button disabled={page===0} onClick={()=>paginate(page-1)}>Föregående</button>{page+1} / {Math.ceil(data.count/50)}<button disabled={(page+1)*50>=data.count} onClick={()=>paginate(page+1)}>Nästa</button></div>}
       </>}
       {tab===5&&<SettingsForm channel={channel} key={data.revision} s={data.catalog.settings} submit={submit}/>}
