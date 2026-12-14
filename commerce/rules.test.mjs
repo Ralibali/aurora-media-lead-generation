@@ -126,7 +126,7 @@ ok(counted.products[2].stock===null&&priced.products[1].stock===null,"only targe
 reject(()=>stageInventory(priced,trialDrafts,[{...file[0],kundpris_ore:12501}]),"never overwrite a different price");
 reject(()=>stageInventory(counted,trialDrafts,[file[0]]),"never overwrite a count");
 reject(()=>stageInventory(priced,pair,file),"still refuse both members of pair");
-const onDemand={...emptyItem,mode:"supplier",price_ore:329900,stock:null,active:false};
+const onDemand={...emptyItem,related:[],mode:"supplier",price_ore:329900,stock:null,active:false};
 const byOrder={...emptyCatalog,products:[onDemand]};
 const savedOrder=saveProduct(byOrder,{...onDemand,edit:true});
 ok(savedOrder.products[0].stock===null,"saving an inactive supplier item preserves unknown capacity");
