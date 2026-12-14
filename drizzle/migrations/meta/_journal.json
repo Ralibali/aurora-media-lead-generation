@@ -15,6 +15,13 @@
       "when": 1797280288189,
       "tag": "0001_hons_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797284800133,
+      "tag": "0002_channel_notices",
+      "breakpoints": true
     }
   ]
 }

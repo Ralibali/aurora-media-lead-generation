@@ -2260,6 +2260,7 @@ export type Database = {
         Args: { p_bucket: string; p_limit: number }
         Returns: boolean
       }
+      am_notice_channels: { Args: Record<PropertyKey, never>; Returns: Json }
       am_totals: { Args: { p_channel: string }; Returns: Json }
       guardian_claim_flows: {
         Args: { p_limit?: number; p_origins?: string[] }
