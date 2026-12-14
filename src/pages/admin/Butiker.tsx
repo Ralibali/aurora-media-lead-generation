@@ -86,7 +86,7 @@ function StockImport({rows,products,submit}:{rows:Draft[];products:Product[];sub
     <Field label="Lagerlista i JSON-format"><input type="file" accept=".json,application/json" onChange={e=>void handleFile(e.target.files?.[0])}/></Field>
     {message&&<p role="alert">{message}</p>}
     {!!lines.length&&<>
-      <p role="status">{lines.length} {lines.length===1?"rad":"rader"} · {ready.length} valbara · {lines.length-ready.length-blocked.length} tomma · {blocked.length} {blocked.length===1?"stoppad":"stoppade"}</p>
+      <p role="status">{lines.length} {lines.length===1?"rad":"rader"} · {ready.length} {ready.length===1?"valbar":"valbara"} · {lines.length-ready.length-blocked.length} {lines.length-ready.length-blocked.length===1?"tom":"tomma"} · {blocked.length} {blocked.length===1?"stoppad":"stoppade"}</p>
       {!!blocked.length&&<details><summary>Kontrollera stoppade rader</summary>
         {blocked.map(x=><p key={x.line.ref}>{x.line.ref} · {x.line.produkt} · {x.problem}</p>)}</details>}
       {ready.map(({line:l,pair})=><label key={l.ref} className="am-choose">
@@ -455,7 +455,7 @@ function Console(){
         {items.map(p=><div key={p.sku} className="am-box am-row">
           {p.images[0]&&<img alt="" src={imageSource(p.images[0],data.previews||{})} referrerPolicy="no-referrer"/>}
           <div className="am-grow"><strong>{p.name} {p.variant}</strong><small>{p.sku} · {methods[p.mode]} · {p.active?"Aktiv":"Utkast"}{sources.get(p.draftRef||"")?.metadata.status==="research"?" · Att utreda":""}{sources.get(p.draftRef||"")?.metadata.possible_cross_listing?" · Möjlig dubblett":""}</small></div>
-          <div>{p.price_ore===null?"Kundpris saknas":sek(p.price_ore)}<small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></div>
+          <div><span>{p.price_ore===null?"Kundpris saknas":sek(p.price_ore)}</span><small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></div>
           <b className={p.stock!==null&&p.stock<=p.threshold?"am-red":""}>{p.stock===null?"Saldo saknas":p.stock+(p.mode==="stock"?" st":" platser")}</b>
           {tab===1&&<form className="am-row" key={p.stock??"empty"} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
             <input name="stock" aria-label={"Antal "+p.name} type="number" min="0" required defaultValue={p.stock??""}/><button>Spara antal</button></form>}

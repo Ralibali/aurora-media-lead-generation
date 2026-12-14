@@ -67,7 +67,7 @@ try{
     await picker.setInputFiles(inventoryFile([stock[0],stock[0]]));
     await p.getByText("Kontrollera referenser och dubbla rader i filen.").waitFor();
     await picker.setInputFiles(inventoryFile(stock));
-    await p.getByText("2 rader · 1 valbara · 0 tomma · 1 stoppad").waitFor();
+    await p.getByText("2 rader · 1 valbar · 0 tomma · 1 stoppad").waitFor();
     const trigger=p.getByRole("button",{name:"Spara som dolda artiklar (1)"});
     assert.ok(await trigger.isDisabled());
     await p.getByLabel("Jag har kontrollerat valda varor",{exact:false}).check();
@@ -99,8 +99,8 @@ try{
     assert.equal(await p.getByText('Kopplad till TEST-1',{exact:false}).count(),0);
     await p.goto(server.resolvedUrls.local[0]+'#catalog-test');
     await p.reload();
-    await p.getByText('Kundpris saknas',{exact:true}).waitFor();
     await p.getByText('Saldo saknas',{exact:true}).waitFor();
+    await p.getByText('Kundpris saknas',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Lager',exact:true}).click();
     await p.getByRole('searchbox',{name:'Sök produkt'}).fill('HG01');
     const blankExport=p.waitForEvent('download');
