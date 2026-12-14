@@ -28,6 +28,10 @@ jobs:
             cat supabase/migrations/20261214200000_hons_checkout.sql
             echo
             cat commerce/database-check.sql
+            echo 'begin;'
+            cat commerce/migrations/20261214_channel_notices.sql
+            echo 'commit;'
+            cat commerce/channel-database-check.sql
           ) | sudo -u postgres psql --no-psqlrc --set ON_ERROR_STOP=1 --dbname shop_checks
       - name: Administration med simulerad server
         run: |
@@ -52,3 +56,4 @@ jobs:
           cd supabase/functions/butik
           npx --yes deno@2.5.6 check --no-config --node-modules-dir=auto index.ts
           npx --yes deno@2.5.6 run --no-config --node-modules-dir=auto --allow-env --allow-read --deny-net ../../../commerce/api-check.mjs
+          npx --yes deno@2.5.6 run --no-config --node-modules-dir=auto --allow-env --allow-read --deny-net ../../../commerce/channel-api-check.mjs

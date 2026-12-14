@@ -10,7 +10,7 @@ for (const [k,v] of Object.entries({
   SUPABASE_SERVICE_ROLE_KEY:"test-store",
   BUTIK_STRIPE_KEY:"sk_test_"+crypto.randomUUID(),
   BUTIK_WEBHOOK_SECRET:hook,
-  BUTIK_LIVE:"", BUTIK_TEST_RECIPIENT:"test@example.org", BUTIK_RESEND_KEY:"fake-key"
+  BUTIK_LIVE:"", BUTIK_CLIENT_READY_CHANNELS:"hons", BUTIK_TEST_RECIPIENT:"test@example.org", BUTIK_RESEND_KEY:"fake-key"
 })) Deno.env.set(k,v);
 const photoPath="hons/19ab7881-07a1-4545-91c3-66da7c6f7a43.jpg";
 const photoRoot="https://shop-test.invalid/storage/v1/object/authenticated/am-products/";
@@ -37,6 +37,7 @@ globalThis.fetch=async (input,init)=>{
     return json({id:"mock"});
   }
   if(u.hostname==="shop-test.invalid"){
+    if(u.pathname==="/rest/v1/rpc/am_notice_channels")return json(["hons","odling","agility"]);
     if(u.pathname==="/rest/v1/rpc/am_limit")return json(permitted);
     if(u.pathname==="/rest/v1/am_mail"){
       const match=n=>["id","stamp","kind"].every(k=>!u.searchParams.has(k)||u.searchParams.get(k)==="eq."+n[k]);

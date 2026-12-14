@@ -44,8 +44,8 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
       wholesale_snapshot:{displayed_price:65,currency:"DKK",price_basis:"Publikt exkl. moms",ceiling_sek:150,room_sek:33,observed_on:"Exempeldatum"}});
   }
   if(b.action==="stage_inventory"){
-    if(!b.confirmed||b.channel!=="hons")throw Error("Kontrollera valda varor.");
-    state.catalog=stageInventory(state.catalog,drafts,b.entries);
+    if(!b.confirmed)throw Error("Kontrollera valda varor.");
+    state.catalog=stageInventory(b.channel,state.catalog,drafts,b.entries);
   }
   if(b.action==="upload")throw new Error("Provvy utan filuppladdning");
   if(b.action==="product")state.catalog=saveProduct(state.catalog,b.product);
