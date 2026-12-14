@@ -481,6 +481,149 @@ export type Database = {
           },
         ]
       }
+      am_channels: {
+        Row: {
+          catalog: NonNullable<Json>
+          channel: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          catalog?: NonNullable<Json>
+          channel: string
+          revision?: number
+        }
+        Update: {
+          catalog?: NonNullable<Json>
+          channel?: string
+          revision?: number
+        }
+        Relationships: []
+      }
+      am_limits: {
+        Row: {
+          bucket: string
+          slot: number
+          used: number
+        }
+        ComputedFields: never
+        Insert: {
+          bucket: string
+          slot: number
+          used: number
+        }
+        Update: {
+          bucket?: string
+          slot?: number
+          used?: number
+        }
+        Relationships: []
+      }
+      am_log: {
+        Row: {
+          actor: string
+          at: string
+          channel: string
+          entity: string
+          event: string
+          revision: number
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          at?: string
+          channel: string
+          entity: string
+          event: string
+          revision: number
+        }
+        Update: {
+          actor?: string
+          at?: string
+          channel?: string
+          entity?: string
+          event?: string
+          revision?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "am_log_channel_fkey"
+            columns: ["channel"]
+            isOneToOne: false
+            referencedRelation: "am_channels"
+            referencedColumns: ["channel"]
+          },
+        ]
+      }
+      am_mail: {
+        Row: {
+          channel: string
+          created_at: string
+          id: string
+          kind: string
+          sent_at: string | null
+          stamp: number
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          created_at?: string
+          id: string
+          kind: string
+          sent_at?: string | null
+          stamp: number
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          id?: string
+          kind?: string
+          sent_at?: string | null
+          stamp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "am_mail_channel_id_fkey"
+            columns: ["channel", "id"]
+            isOneToOne: false
+            referencedRelation: "am_orders"
+            referencedColumns: ["channel", "id"]
+          },
+        ]
+      }
+      am_orders: {
+        Row: {
+          body: NonNullable<Json>
+          channel: string
+          created_at: string
+          id: string
+          number: number
+        }
+        ComputedFields: never
+        Insert: {
+          body: NonNullable<Json>
+          channel: string
+          created_at?: string
+          id: string
+          number?: never
+        }
+        Update: {
+          body?: NonNullable<Json>
+          channel?: string
+          created_at?: string
+          id?: string
+          number?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "am_orders_channel_fkey"
+            columns: ["channel"]
+            isOneToOne: false
+            referencedRelation: "am_channels"
+            referencedColumns: ["channel"]
+          },
+        ]
+      }
       commerce_agent_sessions: {
         Row: {
           answer: string | null
@@ -2101,6 +2244,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      am_commit: {
+        Args: {
+          p_actor: string
+          p_catalog: Json
+          p_channel: string
+          p_entity: string
+          p_event: string
+          p_order: Json
+          p_revision: number
+        }
+        Returns: number
+      }
+      am_limit: {
+        Args: { p_bucket: string; p_limit: number }
+        Returns: boolean
+      }
+      am_totals: { Args: { p_channel: string }; Returns: Json }
       guardian_claim_flows: {
         Args: { p_limit?: number; p_origins?: string[] }
         Returns: {
