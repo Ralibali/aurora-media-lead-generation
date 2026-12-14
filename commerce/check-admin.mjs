@@ -59,6 +59,25 @@ try{
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label);
     }
     await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
+    const inventoryFile=(rows)=>({name:"Honsgarden-lager.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(rows))});
+    const stock=[{ref:"HG01",external_id:"ex-1",produkt:"Testartikel för Gårdsskylt",antal:7,kundpris_ore:19900,bilder:"HG01.jpg"},
+      {ref:"HG02",external_id:"ex-2",produkt:"Utred provvara",antal:1,kundpris_ore:3000}];
+    await p.getByText("Importera lager och kundpriser",{exact:true}).click();
+    const picker=p.getByLabel("Lagerlista i JSON-format");
+    await picker.setInputFiles(inventoryFile([stock[0],stock[0]]));
+    await p.getByText("Kontrollera referenser och dubbla rader i filen.").waitFor();
+    await picker.setInputFiles(inventoryFile(stock));
+    await p.getByText("2 rader · 1 valbara · 0 tomma · 1 stoppade").waitFor();
+    const trigger=p.getByRole("button",{name:"Spara som dolda artiklar (1)"});
+    assert.ok(await trigger.isDisabled());
+    await p.getByLabel("Jag har kontrollerat valda varor",{exact:false}).check();
+    await trigger.click();
+    await p.getByText("Kopplad till HG01",{exact:false}).waitFor();
+    await p.getByRole("button",{name:"Sortiment",exact:true}).click();
+    await p.getByText("HG01 · Lagervara · Utkast",{exact:false}).waitFor();
+    await p.getByText("Inköpspris saknas",{exact:true}).waitFor();
+    await p.reload();
+    await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
     await p.getByText('Testartikel för Gårdsskylt',{exact:false}).first().click();
     const prepare=p.getByText('Förbered artikel',{exact:true});
     assert.ok(await prepare.isDisabled());

@@ -28,3 +28,9 @@
 .am-shops pre{white-space:pre-wrap;background:#f2f5ee;padding:10px}
 .am-shops [role=status] span{display:inline-flex;align-items:center;gap:6px}
 @media(max-width:640px){.am-shops .am-row>*{min-width:0}.am-shops :is(nav button,input,select){font-size:16px}.am-shops .am-grow{min-width:55%}.am-shops nav{gap:2px}}
+
+.am-shops .am-import{background:#f1f5ee}
+.am-shops .am-choose{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.am-shops .am-choose input{width:20px;height:20px;flex-shrink:0;accent-color:#153f31}
+.am-shops .am-import input[type=file]{min-width:0}
+.am-shops .am-import input::file-selector-button{padding:9px 14px;border:0;border-radius:6px;color:white;background:#153f31;margin-right:12px}

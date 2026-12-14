@@ -1,4 +1,4 @@
-import {launchCheck,check,visible,settings,saveProduct,reserve,pay,release,manage,recordRefund,requestReturn,Rule} from "../supabase/functions/butik/rules.mjs";
+import {stageInventory,launchCheck,check,visible,settings,saveProduct,reserve,pay,release,manage,recordRefund,requestReturn,Rule} from "../supabase/functions/butik/rules.mjs";
 let passed=0;
 function ok(x,msg){if(!x)throw Error(msg);passed++;}
 function reject(fn,msg){try{fn();}catch(e){if(e instanceof Rule){passed++;return;}throw e;}throw Error(msg);}
@@ -53,7 +53,7 @@ reject(()=>saveProduct(staged,{...x,active:false,sku:"CC",draftRef:"candidate-1"
 const listed=saveProduct(staged,{...x,edit:true,draftRef:"different"});
 ok(listed.products[0].draftRef==="candidate-1","source is immutable");
 ok(!("draftRef" in visible(listed).products[0]),"private source");
-const ready={settings:{...config,version:"v1",notice:"Policy",terms:"59 kr, 499 kr",phone:"Test",returns:"Test",dataReviewed:true},products:[{...x,maker:"Test",identifier:"X",compliance:true}]};
+const ready={settings:{...config,version:"v1",notice:"Policy",terms:"59 kr, 499 kr",phone:"+46 8 000 00 00",returns:"Test",dataReviewed:true},products:[{...x,maker:"Test",identifier:"X",compliance:true}]};
 launchCheck(ready);
 for(const field of ["reviewed","dataReviewed","phone","returns","notice","version","terms","privacy","seller","delivery"])
   reject(()=>launchCheck({...ready,settings:{...ready.settings,[field]:null}}),field);
@@ -65,5 +65,35 @@ const first=requestReturn(paid,w);
 ok(requestReturn(first,w)===first,"duplicate withdrawal");
 const second=requestReturn(first,{...w,message:"Del 2"});
 ok(second.withdrawals.length===2&&second.request.at>first.request.at,"separate withdrawals");
-check(passed>=54);
+const trialDrafts=["HG01","HG02","HG03"].map((ref,i)=>({
+  title:"Test "+ref,description:"Intern källa",external_id:"test-"+ref,category:"Kök",
+  metadata:{review_ref:ref,channel:"hons",publication_status:"draft_only",supplier:"Test",
+  status:i===2?"research":"pending_source_check",internal_source_url:"https://example.org/item",
+  complements:[i?"test-HG01":"test-HG02"],ean:"demo-"+ref}
+}));
+const input=trialDrafts.map(d=>({ref:d.metadata.review_ref,produkt:d.title,external_id:d.external_id,antal:3,kundpris_ore:12500}));
+const file=[{...input[0],active:true,images:["https://example.org/pixel"],maker:"Unsafe",cost:50,vat:0},input[1]];
+const stage=stageInventory(c,trialDrafts,file);
+const stagedItem=stage.products.find(p=>p.sku==="HG01");
+ok(c.products.length===1&&stage.products.length===3&&stagedItem.stock===3&&stagedItem.price_ore===12500,"stage quantities");
+ok(!stagedItem.active&&!stagedItem.images.length&&!stagedItem.maker&&stagedItem.cost===null&&stagedItem.vat===null,"no invented details");
+ok(stagedItem.related[0]==="HG02"&&stage.products[2].related[0]==="HG01","two-pass links");
+ok(visible(stage).products.length===1&&!JSON.stringify(visible(stage)).includes("test-HG01"),"no public exposure");
+reject(()=>saveProduct(stage,{...stagedItem,edit:true,active:true,images:["https://example.org/1"],lead:"SE"}),"supply cost and vat first");
+reject(()=>stageInventory(stage,trialDrafts,file),"no re-import");
+reject(()=>stageInventory(c,trialDrafts,[input[0],input[0]]),"duplicate source");
+reject(()=>stageInventory(c,trialDrafts,[input[2]]),"hold research");
+reject(()=>stageInventory(c,trialDrafts,[]),"empty filter");
+reject(()=>stageInventory(c,trialDrafts,[...file,{...input[0],external_id:"missing"}]),"all or none");
+ok(c.products.length===1,"unchanged after failed import");
+for(const invalid of [{ref:"HG02"},{produkt:"Wrong"},{antal:null},{antal:-1},{antal:1.5},{kundpris_ore:0},{kundpris_ore:1.1},{kundpris_ore:"125"}])
+ reject(()=>stageInventory(c,trialDrafts,[{...input[0],...invalid}]),"invalid row");
+const suspect=structuredClone(trialDrafts);
+suspect[1].metadata.possible_cross_listing={candidate_refs:["test-HG01"]};
+reject(()=>stageInventory(c,suspect,file),"possible duplicate");
+suspect[0].metadata.channel="agility";
+reject(()=>stageInventory(c,suspect,[input[0]]),"other shop");
+launchCheck({...ready,settings:{...ready.settings,phone:""}},true);
+reject(()=>launchCheck({...ready,settings:{...ready.settings,phone:"mejl"}}),"no text in place of a business number");
+check(passed>=76);
 console.log(passed+" checks passed");

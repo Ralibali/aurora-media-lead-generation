@@ -48,9 +48,9 @@ export function saveProduct(catalog,x) {
   const p={sku,active,images,related,maker:str(x.maker,600),responsible:str(x.responsible,600),
     safety:str(x.safety,1800),identifier:str(x.identifier,130),compliance:x.compliance===true,...(draftRef?{draftRef}:{}),name:str(x.name,110,true),category:str(x.category,72,true),
     description:str(x.description,3200,active),variant:str(x.variant,72),group:str(x.group,64),
-    price_ore:num(x.price_ore,10000000,1),cost:num(x.cost),mode:x.mode,stock:num(x.stock,1000000),
+    price_ore:num(x.price_ore,10000000,1),cost:!active&&draftRef&&x.cost===null?null:num(x.cost),mode:x.mode,stock:num(x.stock,1000000),
     lead:str(x.lead,130,active),featured:!!x.featured,sort_order:num(x.sort_order,99999),
-    prompt:str(x.prompt,90),vat:num(x.vat,100),threshold:num(x.threshold,1000000),
+    prompt:str(x.prompt,90),vat:!active&&draftRef&&x.vat===null?null:num(x.vat,100),threshold:num(x.threshold,1000000),
     supplier:str(x.supplier,160),production:str(x.production,600)};
   check(!old||old.mode===p.mode,"Skapa nytt artikelnummer för en annan leveranstyp.");
   check(!p.group||p.variant,"Ange ett variantnamn.");
@@ -137,12 +137,52 @@ export function recordRefund(order,amount) {
   return {...order,status:amount===order.total?"refunded":"review",refunded:amount};
 }
 
-export function launchCheck(catalog){
+export function launchCheck(catalog,sandbox=false){
   const s=catalog.settings;
-  check(s.reviewed&&s.dataReviewed&&s.phone&&s.returns&&s.notice&&s.terms&&s.version&&s.privacy&&s.email&&s.seller&&s.address&&s.reg&&s.delivery,"Granska säljaruppgifter, returadress, integritet och villkor.");
+  check(sandbox||typeof s.phone==="string"&&/^\+?[\d ()-]+$/.test(s.phone)&&/^\d{7,15}$/.test(s.phone.replace(/\D/g,"")),"Ange företagets telefonnummer i köpinformationen före skarpa köp. Du kan fortsätta i testläge utan nummer.");
+  check(s.reviewed&&s.dataReviewed&&s.returns&&s.notice&&s.terms&&s.version&&s.privacy&&s.email&&s.seller&&s.address&&s.reg&&s.delivery,"Granska säljaruppgifter, returadress, integritet och villkor.");
   check((s.shipping===0||s.terms.includes((s.shipping/100).toLocaleString("sv-SE")+" kr"))&&(s.free===0||s.terms.includes((s.free/100).toLocaleString("sv-SE")+" kr")),"Frakten måste stämma med de granskade villkoren.");
   for(const p of catalog.products.filter(p=>p.active)){
-    check(p.compliance&&p.maker&&p.identifier&&p.images.length>0&&p.lead&&p.price_ore>0,
+    check(p.compliance&&p.maker&&p.identifier&&p.images.length>0&&p.lead&&p.price_ore>0&&Number.isSafeInteger(p.cost)&&Number.isSafeInteger(p.vat),
       "Verifiera bilder, produktidentitet, kontaktuppgifter och säkerhet för "+p.name+".");
   }
+}
+
+// Inventory files contain quantities and retail prices only. Source content is
+// fetched by the server, so a file cannot supply an image, supplier or active flag.
+export function stageInventory(catalog, drafts, entries) {
+  check(Array.isArray(entries)&&entries.length>=1&&entries.length<=100,"Välj mellan 1 och 100 rader.");
+  const byRef=new Map(drafts.map(d=>[d.external_id,d]));
+  const taken=new Set(catalog.products.map(p=>p.draftRef).filter(Boolean));
+  const pending=new Map();
+  let next=catalog;
+  for(const entry of entries){
+    check(entry&&typeof entry==="object"&&!Array.isArray(entry));
+    const {external_id,ref,antal,kundpris_ore,produkt}=entry;
+    const d=byRef.get(external_id);
+    const m=d?.metadata;
+    check(typeof ref==="string"&&/^HG[0-9]{2,4}$/.test(ref)&&m?.review_ref===ref&&
+      d.title===produkt&&m.channel==="hons"&&m.status==="pending_source_check"&&
+      m.publication_status==="draft_only"&&m.internal_source_url,
+      "Underlaget matchar inte ett granskningsbart utkast för Hönsgården.");
+    check(!taken.has(external_id)&&!m.possible_cross_listing?.candidate_refs?.some(other=>taken.has(other)),
+      ref+" är redan kopplad eller kan vara samma vara som en annan rad.");
+    check(!catalog.products.some(p=>p.sku===ref),"Artikelnummer "+ref+" används redan.");
+    check(![...taken].some(id=>byRef.get(id)?.metadata.possible_cross_listing?.candidate_refs?.includes(external_id)),
+      ref+" kan vara en dubblett av en annan rad.");
+    taken.add(external_id);
+    pending.set(external_id,ref);
+    next=saveProduct(next,{edit:false,active:false,compliance:false,sku:ref,draftRef:external_id,
+      name:d.title,category:d.category,description:d.description,variant:m.variant||"",supplier:m.supplier,
+      identifier:m.ean||m.supplier_sku||"",price_ore:kundpris_ore,stock:antal,vat:null,cost:null,
+      images:[],mode:"stock",lead:catalog.settings.delivery?.length<=130?catalog.settings.delivery:"",sort_order:0,threshold:3});
+  }
+  // Resolve both directions after allocation, independent of file order.
+  const sourceToSku=new Map(next.products.filter(p=>p.draftRef).map(p=>[p.draftRef,p.sku]));
+  return {...next,products:next.products.map(p=>{
+    if(!pending.has(p.draftRef))return p;
+    const refs=byRef.get(p.draftRef).metadata.complements||[];
+    const related=[...new Set(refs.map(source=>sourceToSku.get(source)).filter(sku=>sku&&sku!==p.sku))].slice(0,8);
+    return {...p,related};
+  })};
 }

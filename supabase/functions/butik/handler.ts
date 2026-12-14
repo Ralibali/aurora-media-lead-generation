@@ -2,7 +2,7 @@ import {createClient} from "npm:@supabase/supabase-js@2";
 import Stripe from "npm:stripe@22.6.0";
 import {authorizeAdminToken} from "../_shared/adminAuthorization.ts";
 import {formatNotice} from "./notice.ts";
-import {launchCheck,sites,visible,check,Rule,saveProduct,settings,reserve,release,pay,manage,requestReturn,recordRefund} from "./rules.mjs";
+import {launchCheck,sites,visible,check,Rule,stageInventory,saveProduct,settings,reserve,release,pay,manage,requestReturn,recordRefund} from "./rules.mjs";
 
 const env = (name:string) => Deno.env.get(name) || "";
 const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false,autoRefreshToken:false}});
@@ -182,6 +182,12 @@ export async function handle(req:Request){
         return reply({revision,catalog,drafts,waiting,mailReady,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
       }
       check(b.revision===revision,"Uppdatera sidan. Lagret eller ordern har ändrats.");
+      if(b.action==="stage_inventory"){
+        check(channel==="hons"&&b.confirmed===true,"Kontrollera urvalet innan du sparar.");
+        const updated=stageInventory(catalog,await wholesaleDrafts(channel),b.entries);
+        await commit(channel,revision,{event:"stage_inventory",actor,entity:String(b.entries.length),catalog:updated});
+        return reply({ok:true,staged:b.entries.length});
+      }
       if(b.action==="product"){
         if(!b.product.edit&&b.product.draftRef){
           const rows=await wholesaleDrafts(channel);
@@ -201,7 +207,7 @@ export async function handle(req:Request){
         if(channel==="hons"&&s.opened){
           check(mailReady,"Anslut ordermejl före öppning.");
           check(!s.cover||s.cover.startsWith(db.storage.from("am-products").getPublicUrl("hons/").data.publicUrl),"Använd en godkänd omslagsbild i butikens lagring.");
-          launchCheck({...catalog,settings:s});
+          launchCheck({...catalog,settings:s},!live);
         }
         if(s.opened)check(ready&&catalog.products.some((p:{active:boolean,stock:number})=>p.active&&p.stock>0),"Verifiera kassan och lägg till minst en tillgänglig vara.");
         await commit(channel,revision,{event:s.opened?"open":"closed",entity:channel,actor,catalog:{...catalog,settings:s}});
@@ -277,7 +283,7 @@ export async function handle(req:Request){
     }
     check(b.action==="checkout"&&ready&&stripe&&catalog.settings.opened&&uuid(b.id),"Kassan är stängd.");
     if(channel==="hons"){
-      launchCheck(catalog);
+      launchCheck(catalog,!live);
       check(catalog.settings.checkoutMode===checkoutMode&&mailReady&&b.accepted===true&&catalog.settings.version===b.termsVersion,"Villkoren eller betalningen har ändrats. Ladda om sidan.");
     }
     const existing=(await lookup(channel,b.id))?.body;

@@ -1,5 +1,5 @@
 // Standalone QA only. The generated artifact never imports the application's auth or API clients.
-import {saveProduct,settings,manage,release,recordRefund,reserve,pay} from "./rules.mjs";
+import {stageInventory,saveProduct,settings,manage,release,recordRefund,reserve,pay} from "./rules.mjs";
 const names:Record<string,string>={hons:"Gårdsskylt",odling:"Växtskylt",agility:"Medaljhängare"};
 function initial(channel:string){
   const created=Date.now();
@@ -14,6 +14,19 @@ const shops=new Map<string,ReturnType<typeof initial>>();
 export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>{
   const b=JSON.parse(String(init.body));
   const state=shops.get(b.channel)||initial(b.channel);shops.set(b.channel,state);
+  const drafts=(b.drafts||b.action==="stage_inventory")?[false,true].map(research=>({
+    external_id:research?"ex-2":"ex-1",category:"Exempel",title:research?"Utred provvara":"Testartikel för "+names[b.channel],
+    description:"Påhittad vara för provadmin.",metadata:{
+      channel:b.channel,publication_status:"draft_only",review_ref:research?"HG02":"HG01",status:research?"research":"pending_source_check",supplier:"Provleverantör",platform:"Faire",
+      internal_source_url:research?null:"https://www.faire.com/sv/product/p_demo",variant:"Standard",
+      wholesale_snapshot:{displayed_price:50,brand_order_minimum:null,sales_units_per_case_if_known:1,observed_on:"Exempeldatum"},
+      facts_to_verify:["Kontrollera säljenheten."]
+    }
+  })):[];
+  if(b.action==="stage_inventory"){
+    if(!b.confirmed||b.channel!=="hons")throw Error("Kontrollera valda varor.");
+    state.catalog=stageInventory(state.catalog,drafts,b.entries);
+  }
   if(b.action==="upload")throw new Error("Provvy utan filuppladdning");
   if(b.action==="product")state.catalog=saveProduct(state.catalog,b.product);
   if(b.action==="settings")state.catalog.settings=settings(b.settings);
@@ -24,18 +37,9 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
   }
   if(b.action!=="list"){
     state.log.unshift({at:Date.now(),actor:"Provkonto",entity:b.product?.sku||b.channel,event:b.action,revision:++state.revision});
-    return {};
+    return b.action==="stage_inventory"?{staged:b.entries.length}:{};
   }
   const visible=b.withOrders&&(!b.email||b.email===state.order.email)&&(!b.status||state.order.status===b.status)&&(!b.number||b.number==="1");
-  const drafts=b.drafts?[false,true].map(research=>({
-    external_id:research?"ex-2":"ex-1",category:"Exempel",title:research?"Utred provvara":"Testartikel för "+names[b.channel],
-    description:"Påhittad vara för provadmin.",metadata:{
-      status:research?"research":"pending_source_check",supplier:"Provleverantör",platform:"Faire",
-      internal_source_url:research?null:"https://www.faire.com/sv/product/p_demo",variant:"Standard",
-      wholesale_snapshot:{displayed_price:50,brand_order_minimum:null,sales_units_per_case_if_known:1,observed_on:"Exempeldatum"},
-      facts_to_verify:["Kontrollera säljenheten."]
-    }
-  })):[];
   return structuredClone({catalog:state.catalog,drafts,revision:state.revision,mode:"off",
     totals:{orders:1,gross:29800,refunds:state.order.refunded,extras:0,open:["done","refunded","sent"].includes(state.order.status)?0:1},
     orders:visible?[{body:state.order,number:1}]:[],count:visible?1:0,log:state.log});
