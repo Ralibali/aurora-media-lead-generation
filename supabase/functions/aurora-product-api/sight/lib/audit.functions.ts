@@ -50,19 +50,26 @@ export const generateFindings = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => FindingsInput.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase } = context;
-    const { data: run } = await supabase
+    const { data: run, error: runError } = await supabase
       .from("audit_runs")
-      .select("id, org_id, brand_id, mode, model_label")
+      .select("id, org_id, brand_id, mode, model_label, status")
       .eq("id", data.runId)
       .single();
-    if (!run) throw new Error("Körningen hittades inte.");
+    if (runError || !run) throw new Error("Körningen hittades inte.");
+    if (run.status !== "completed" && run.status !== "partial") {
+      throw new Error("Körningen saknar färdiga analysresultat.");
+    }
 
-    const { data: results } = await supabase
+    const { data: results, error: resultsError } = await supabase
       .from("audit_results")
-      .select("id, intent, classification, competitor_mentions, prompt_text")
-      .eq("run_id", data.runId);
-    const rows = results ?? [];
-    if (rows.length === 0) throw new Error("Körningen saknar resultat.");
+      .select("id, intent, classification, competitor_mentions, prompt_text, error, raw_answer")
+      .eq("run_id", data.runId)
+      .eq("org_id", run.org_id);
+    if (resultsError) throw new Error("Analysresultaten kunde inte läsas.");
+    const rows = (results ?? []).filter((row) =>
+      !row.error && typeof row.raw_answer === "string" && row.raw_answer.trim().length > 0
+    );
+    if (rows.length === 0) throw new Error("Körningen saknar giltiga analysresultat.");
 
     const created: string[] = [];
 

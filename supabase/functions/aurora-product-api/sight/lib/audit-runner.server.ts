@@ -99,11 +99,12 @@ export async function executeAuditRun({
     );
   }
 
-  const { data: competitorRows } = await supabase
+  const { data: competitorRows, error: competitorError } = await supabase
     .from("competitors")
     .select("name, aliases")
     .eq("brand_id", data.brandId)
     .eq("org_id", brand.org_id);
+  if (competitorError) throw new Error("Konkurrenterna kunde inte läsas.");
 
   const competitors = (competitorRows ?? []).map((c) => ({
     name: c.name as string,
@@ -173,7 +174,7 @@ export async function executeAuditRun({
 
         if (answer.error) {
           failed += 1;
-          await supabase.from("audit_results").insert({
+          const { error: resultError } = await supabase.from("audit_results").insert({
             org_id: brand.org_id,
             run_id: run.id,
             prompt_id: prompt.id,
@@ -184,6 +185,7 @@ export async function executeAuditRun({
             raw_answer: null,
             error: answer.error,
           });
+          if (resultError) throw new Error("Det misslyckade analysanropet kunde inte sparas.");
           continue;
         }
 
@@ -195,7 +197,7 @@ export async function executeAuditRun({
           citationUrls: answer.citationUrls,
         });
 
-        const { data: inserted } = await supabase
+        const { data: inserted, error: resultError } = await supabase
           .from("audit_results")
           .insert({
             org_id: brand.org_id,
@@ -214,26 +216,26 @@ export async function executeAuditRun({
           })
           .select("id")
           .single();
+        if (resultError || !inserted) throw new Error("Analyssvaret kunde inte sparas.");
 
-        if (inserted) {
-          const urls = Array.from(new Set(answer.citationUrls));
-          if (urls.length > 0) {
-            await supabase.from("citations").insert(
-              urls.slice(0, 20).map((url) => ({
-                org_id: brand.org_id,
-                result_id: inserted.id,
-                url,
-                domain: (() => {
-                  try {
-                    return new URL(url).hostname.replace(/^www\./, "");
-                  } catch {
-                    return null;
-                  }
-                })(),
-                is_brand_domain: verdict.brandCitationUrls.includes(url),
-              })),
-            );
-          }
+        const urls = Array.from(new Set(answer.citationUrls));
+        if (urls.length > 0) {
+          const { error: citationError } = await supabase.from("citations").insert(
+            urls.slice(0, 20).map((url) => ({
+              org_id: brand.org_id,
+              result_id: inserted.id,
+              url,
+              domain: (() => {
+                try {
+                  return new URL(url).hostname.replace(/^www\./, "");
+                } catch {
+                  return null;
+                }
+              })(),
+              is_brand_domain: verdict.brandCitationUrls.includes(url),
+            })),
+          );
+          if (citationError) throw new Error("Analyssvarets källor kunde inte sparas.");
         }
 
         completed += 1;
@@ -246,7 +248,7 @@ export async function executeAuditRun({
     }
 
     const metrics = computeMetrics(summaries);
-    await supabase
+    const { data: savedRun, error: completionError } = await supabase
       .from("audit_runs")
       .update({
         status: failed === 0 ? "completed" : completed === 0 ? "failed" : "partial",
@@ -256,9 +258,12 @@ export async function executeAuditRun({
         metrics: JSON.parse(JSON.stringify(metrics)),
         completed_at: new Date().toISOString(),
       })
-      .eq("id", run.id);
+      .eq("id", run.id)
+      .select("id")
+      .single();
+    if (completionError || !savedRun) throw new Error("Körningens resultat kunde inte sparas.");
 
-    await supabase.from("audit_log").insert({
+    const { error: logError } = await supabase.from("audit_log").insert({
       org_id: brand.org_id,
       user_id: userId,
       action: "audit_run.completed",
@@ -272,6 +277,7 @@ export async function executeAuditRun({
         automatic: userId == null,
       },
     });
+    if (logError) throw new Error("Körningens logg kunde inte sparas.");
 
     return { runId: run.id as string, completed, failed, metrics };
   } catch (error) {

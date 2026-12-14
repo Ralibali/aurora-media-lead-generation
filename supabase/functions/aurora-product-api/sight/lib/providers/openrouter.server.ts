@@ -100,14 +100,15 @@ export function createOpenRouterAdapter(apiKey: string | undefined): ProviderAda
         }
 
         const message = data.choices?.[0]?.message;
+        const answer = typeof message?.content === "string" ? message.content : "";
         return {
-          answer: message?.content ?? "",
+          answer,
           citationUrls: collectAnnotationUrls(message?.annotations),
           tokensIn: data.usage?.prompt_tokens ?? 0,
           tokensOut: data.usage?.completion_tokens ?? 0,
           modelReported: data.model ?? modelId,
           nativeSearchUsed: request.nativeSearch,
-          error: null,
+          error: answer.trim() ? null : "OpenRouter returnerade inget textsvar.",
         };
       } catch (error) {
         return {
