@@ -46,7 +46,19 @@ function SharedReportPage() {
     );
   }
 
-  if (q.isError || !q.data || !q.data.found) {
+  // Frontend and API can publish at different times. Never label a legacy RPC
+  // response as verified evidence while the backend migration is still pending.
+  const proof = q.data?.evidence;
+  const verifiedEvidence = q.data?.evidence_version === 2 && proof &&
+    typeof proof === "object" && typeof proof.complete === "boolean" &&
+    Number.isInteger(proof.valid_results) && proof.valid_results > 0 &&
+    Number.isInteger(proof.excluded_results) && proof.excluded_results >= 0 &&
+    Number.isInteger(proof.total_prompts) &&
+    proof.total_prompts >= proof.valid_results + proof.excluded_results &&
+    (!proof.complete || (proof.excluded_results === 0 && proof.total_prompts === proof.valid_results)) &&
+    Array.isArray(q.data.results) && q.data.results.length === proof.valid_results;
+
+  if (q.isError || q.data?.found !== true || !verifiedEvidence) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
         <div className="max-w-md text-center">

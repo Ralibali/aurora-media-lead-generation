@@ -8,20 +8,49 @@ vi.mock('@tanstack/react-query', () => ({ useQuery: () => query.current, useQuer
 vi.mock('@/modules/sight/lib/report.functions', () => ({ getSharedReport: vi.fn() }));
 afterEach(cleanup);
 const Page = Route.options.component!;
-function view(complete = false, classification = 'RECOMMENDED') {
-  query.current = { isLoading: false, isError: false, data: {
+function fixture(complete = false, classification = 'RECOMMENDED') {
+  return {
     found: true,
+    evidence_version: 2,
     report: { title: 'Fixture report' },
     brand: { name: 'Fixture', domain: 'example.invalid' },
     run: { mode: 'demo', model_label: 'Fixture', search_mode: 'offline', started_at: '2026-12-14T12:00:00Z', metrics: { visibility_rate: 1, recommendation_rate: 1, citation_rate: 0 } },
     evidence: { complete, valid_results: 1, excluded_results: complete ? 0 : 1, total_prompts: complete ? 1 : 2 },
     results: [{ id: 'fixture', prompt_text: 'Valid question', classification, competitor_mentions: [] }],
     actions: [], citations: [],
-  } };
+  };
+}
+function view(complete = false, classification = 'RECOMMENDED') {
+  query.current = { isLoading: false, isError: false, data: fixture(complete, classification) };
   return render(<MemoryRouter initialEntries={['/rapport/fixture-token']}><Routes><RouterRoute path='/rapport/:token' element={<Page />} /></Routes></MemoryRouter>);
 }
 
 describe('Shared Sight report evidence presentation', () => {
+  it('rejects a legacy found report when the frontend ships before the API', () => {
+    const legacy: Record<string, unknown> = fixture(true, 'ABSENT');
+    delete legacy.evidence_version;
+    delete legacy.evidence;
+    query.current = { isLoading: false, isError: false, data: legacy };
+    render(<MemoryRouter><Page /></MemoryRouter>);
+    expect(screen.getByText('Rapporten är inte tillgänglig')).toBeInTheDocument();
+    expect(screen.queryByText('Fixture report')).not.toBeInTheDocument();
+    expect(screen.queryByText('Giltiga svar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Svagaste köpfrågor')).not.toBeInTheDocument();
+  });
+  it.each([
+    ['older version', { ...fixture(), evidence_version: 1 }],
+    ['missing proof', { ...fixture(), evidence: undefined }],
+    ['null proof', { ...fixture(), evidence: null }],
+    ['incomplete proof', { ...fixture(), evidence: { complete: true } }],
+    ['false completeness', { ...fixture(), evidence: { ...fixture().evidence, complete: true } }],
+    ['wrong result count', { ...fixture(), evidence: { complete: true, valid_results: 2, excluded_results: 0, total_prompts: 2 } }],
+  ])('rejects %s without rendering any measured result', (_name, data) => {
+    query.current = { isLoading: false, isError: false, data };
+    render(<MemoryRouter><Page /></MemoryRouter>);
+    expect(screen.getByText('Rapporten är inte tillgänglig')).toBeInTheDocument();
+    expect(screen.queryByText('Giltiga svar')).not.toBeInTheDocument();
+    expect(screen.queryByText('Valid question')).not.toBeInTheDocument();
+  });
   it('shows partial coverage without claiming failed answers were measured', () => {
     view();
     expect(screen.getByText(/Delvis underlag: rapporten omfattar 1 av 2 planerade svar/)).toBeInTheDocument();
