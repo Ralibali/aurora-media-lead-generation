@@ -30,8 +30,8 @@ type Draft = {
   };
 };
 
-function unpriced(p:Product){
-  return p.active===false&&p.mode==="stock"&&!!p.draftRef&&p.price_ore===null&&p.stock===null;
+function awaitsCount(p:Product){
+  return p.active===false&&p.mode==="stock"&&!!p.draftRef&&p.stock===null;
 }
 type StockLine={ref:string;external_id:string;produkt:string;antal:number;kundpris_ore:number;bilder?:string};
 type CheckedLine={line:StockLine;problem:string;pair:string[]};
@@ -52,10 +52,11 @@ function readStock(text:string,rows:Draft[],products:Product[]):CheckedLine[]{
     const pair=m?.possible_cross_listing?.candidate_refs||[];
     const existing=products.find(p=>p.sku===ref||p.draftRef===external_id);
     const problem=!d||m?.review_ref!==ref||d.title!==produkt?"Fel källa eller ändrad titel":
-      existing&&(!unpriced(existing)||existing.sku!==ref||existing.draftRef!==external_id)?"Redan inlagd":
-      products.some(p=>p.draftRef&&!unpriced(p)&&pair.includes(p.draftRef))?"Möjlig dubblett har redan fått pris eller saldo":
+      existing&&(!awaitsCount(existing)||existing.sku!==ref||existing.draftRef!==external_id)?"Redan inlagd":
+      products.some(p=>p.draftRef&&!awaitsCount(p)&&pair.includes(p.draftRef))?"Möjlig dubblett har redan fått saldo":
       m.status!=="pending_source_check"||!m.internal_source_url?"Utred först":
-      (antal==null&&kundpris_ore==null)?"Ej ifylld":
+      (antal==null&&(kundpris_ore==null||kundpris_ore===existing?.price_ore))?"Ej ifylld":
+      existing&&existing.price_ore!==null&&existing.price_ore!==kundpris_ore?"Kundpriset skiljer sig från butikens pris":
       !Number.isSafeInteger(antal)||antal<0||antal>1000000?"Kontrollera antal":
       !Number.isSafeInteger(kundpris_ore)||kundpris_ore<1||kundpris_ore>10000000?"Kontrollera pris":"";
     return {line:{ref,external_id,produkt,antal,kundpris_ore,bilder:typeof bilder==="string"?bilder.slice(0,400):""},problem,pair};
@@ -82,7 +83,7 @@ function StockImport({rows,products,submit}:{rows:Draft[];products:Product[];sub
   }
   return <details className="am-box am-import">
     <summary>Importera lager och kundpriser</summary>
-    <p>Läs in Honsgarden-lager.json från sortimentsöversikten. Ingen artikel ändras förrän du sparar. Importen fyller bara i pris och antal när båda saknas i ett kopplat utkast. Nya rader sparas som dolda artiklar.</p>
+    <p>Läs in Honsgarden-lager.json från sortimentsöversikten. Ingen artikel ändras förrän du sparar. Importen fyller i saknade saldon i kopplade utkast. Ett sparat pris måste stämma med filen och ändras aldrig. Nya rader sparas som dolda artiklar.</p>
     <Field label="Lagerlista i JSON-format"><input type="file" accept=".json,application/json" onChange={e=>void handleFile(e.target.files?.[0])}/></Field>
     {message&&<p role="alert">{message}</p>}
     {!!lines.length&&<>
@@ -451,7 +452,7 @@ function Console(){
         <button className="am-save" onClick={()=>edit(blank)}><PackagePlus size={16}/> Ny artikel</button>
         {tab===1&&<button disabled={!items.length} onClick={()=>exportInventory(channel,items)}>Hämta lagerlista ({items.length})</button>}</div>
         {!items.length&&<p>{query?"Inga träffar.":"Sortimentet är tomt. Nya artiklar sparas som utkast tills du gör dem synliga."}</p>}
-        {products.some(unpriced)&&<small>{products.filter(unpriced).length} utkast väntar på pris och saldo. Du kan fylla i dem under Produktutkast.</small>}
+        {products.some(awaitsCount)&&<small>{products.filter(awaitsCount).length} utkast väntar på lagersaldo. Du kan läsa in saldon under Produktutkast.</small>}
         {items.map(p=><div key={p.sku} className="am-box am-row">
           {p.images[0]&&<img alt="" src={imageSource(p.images[0],data.previews||{})} referrerPolicy="no-referrer"/>}
           <div className="am-grow"><strong>{p.name} {p.variant}</strong><small>{p.sku} · {methods[p.mode]} · {p.active?"Aktiv":"Utkast"}{sources.get(p.draftRef||"")?.metadata.status==="research"?" · Att utreda":""}{sources.get(p.draftRef||"")?.metadata.possible_cross_listing?" · Möjlig dubblett":""}</small></div>

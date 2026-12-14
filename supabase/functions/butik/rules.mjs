@@ -156,9 +156,9 @@ export function launchCheck(catalog,sandbox=false){
 export function stageInventory(catalog, drafts, entries) {
   check(Array.isArray(entries)&&entries.length>=1&&entries.length<=100,"Välj mellan 1 och 100 rader.");
   const byRef=new Map(drafts.map(d=>[d.external_id,d]));
-  // Only a linked, inactive placeholder with two empty fields can receive its first stock file.
-  const unpriced=p=>p.active===false&&p.mode==="stock"&&!!p.draftRef&&p.price_ore===null&&p.stock===null;
-  const taken=new Set(catalog.products.filter(p=>!unpriced(p)).map(p=>p.draftRef).filter(Boolean));
+  // A linked inactive stock draft accepts one initial inventory count. Keep any existing retail price.
+  const awaitsCount=p=>p.active===false&&p.mode==="stock"&&!!p.draftRef&&p.stock===null;
+  const taken=new Set(catalog.products.filter(p=>!awaitsCount(p)).map(p=>p.draftRef).filter(Boolean));
   const pending=new Map();
   let next=catalog;
   for(const entry of entries){
@@ -173,7 +173,7 @@ export function stageInventory(catalog, drafts, entries) {
     check(!taken.has(external_id)&&!m.possible_cross_listing?.candidate_refs?.some(other=>taken.has(other)),
       ref+" är redan kopplad eller kan vara samma vara som en annan rad.");
     const existing=catalog.products.find(p=>p.sku===ref||p.draftRef===external_id);
-    check(!existing||(existing.sku===ref&&existing.draftRef===external_id&&unpriced(existing)),
+    check(!existing||(existing.sku===ref&&existing.draftRef===external_id&&awaitsCount(existing)),
       "Artikelnummer "+ref+" används redan.");
     check(![...taken].some(id=>byRef.get(id)?.metadata.possible_cross_listing?.candidate_refs?.includes(external_id)),
       ref+" kan vara en dubblett av en annan rad.");
@@ -181,6 +181,7 @@ export function stageInventory(catalog, drafts, entries) {
     num(antal,1000000);
     num(kundpris_ore,10000000,1);
     if(existing){
+      check(existing.price_ore===null||existing.price_ore===kundpris_ore,ref+" har ett annat kundpris i butiken. Jämför priserna före import.");
       next={...next,products:next.products.map(p=>p.sku===ref?{...p,stock:antal,price_ore:kundpris_ore}:p)};
       continue;
     }

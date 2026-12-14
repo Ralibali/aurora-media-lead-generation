@@ -7,8 +7,8 @@ function initial(channel:string){
     edit:false,sku:"PROV",name:names[channel],stock:6,price_ore:24900,threshold:2,vat:25,cost:7100,mode:"print",category:"Personligt",lead:"Exempel",description:"Provartikel",sort_order:0,prompt:"Text",active:true,images:["https://images.tryjuice.ai/assets/"+({hons:"gen_ThKn_5vcK__IIH-FuAhwNPfn/15.jpg",odling:"gen_V0X3YLCy28e0FGrTb1yZVfTP/10.jpg",agility:"gen_4zsBNSFq7Fe2tF-7vvzcuDmi/6.jpg"} as Record<string,string>)[channel]]
   });
   const held=reserve(channel,catalog,{id:"prov-"+channel,lines:[{sku:"PROV",quantity:1,text:"Exempel"}],total:29800},created);
-  if(channel==="hons"&&location.hash==="#catalog-test"){
-    held.catalog.products.push({...held.catalog.products[0],name:"Testartikel för Gårdsskylt",sku:"HG01",draftRef:"ex-1",mode:"stock",images:[],stock:null,price_ore:null,cost:null,vat:null,active:false});
+  if(channel==="hons"&&location.hash.startsWith("#catalog-test")){
+    held.catalog.products.push({...held.catalog.products[0],name:"Testartikel för Gårdsskylt",sku:"HG01",draftRef:"ex-1",mode:"stock",images:[],stock:null,price_ore:location.hash.endsWith("-priced")?19900:null,cost:null,vat:null,active:false});
   }
   const order=pay(held.order,{id:"prov",metadata:{channel,order:held.order.id},currency:"sek",payment_status:"paid",payment_intent:"simulerad",amount_total:29800,customer_details:{email:"test@example.org"},shipping_details:{name:"Testkund",address:{city:"Exempelstad"}}},created);
   return {catalog:held.catalog,order,revision:0,log:[] as object[]};

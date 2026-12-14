@@ -126,6 +126,21 @@ try{
     await p.getByText("Importera lager och kundpriser",{exact:true}).click();
     await picker.setInputFiles(inventoryFile([stock[0]]));
     await p.getByText('1 rad · 0 valbara · 0 tomma · 1 stoppad').waitFor();
+    await p.goto(server.resolvedUrls.local[0]+'#catalog-test-priced');
+    await p.reload();
+    await p.getByText('Saldo saknas',{exact:true}).waitFor();
+    await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
+    await p.getByText("Importera lager och kundpriser",{exact:true}).click();
+    await picker.setInputFiles(inventoryFile([{...stock[0],antal:null}]));
+    await p.getByText('1 rad · 0 valbara · 1 tom · 0 stoppade').waitFor();
+    await picker.setInputFiles(inventoryFile([{...stock[0],kundpris_ore:20900}]));
+    await p.getByText('1 rad · 0 valbara · 0 tomma · 1 stoppad').waitFor();
+    await picker.setInputFiles(inventoryFile([stock[0]]));
+    await p.getByLabel("Jag har kontrollerat valda varor",{exact:false}).check();
+    await trigger.click();
+    await p.getByText(/1 dold artikel sparad/).waitFor();
+    await p.getByRole('button',{name:'Sortiment',exact:true}).click();
+    await p.getByText('7 st',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Admin OK',width);await p.close();
   }
