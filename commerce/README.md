@@ -20,3 +20,5 @@ Jobben för mobil och dator skapar en nedladdningsbar HTML-fil med exempelproduk
 /admin/butiker visar alla tre kanaler med butiksväljare. Skapa produktutkast, lägg in inköpskostnad exkl. moms, moms, pris inkl. moms och disponibla exemplar. Välj kompletterande produkter på huvudartikeln. För egen tillverkning, ange instruktion, eventuell textfråga, ledtid och antal lediga platser. Öppna först efter manuell verifiering. En parallell lagerändring kräver omladdning före en ny lagring.
 
 Kontrollera reservationer med orderknappen om Stripe inte kunnat återrapportera status. En returnerad vara räknas inte automatiskt tillbaka i lagret. Fullt återbetald order kan läggas tillbaka en gång efter kontroll. Vid delretur justeras enbart de mottagna exemplaren i Lager. Kostnad på ordern är en ögonblicksbild. Tillval är en signal från kundvagnen, inte bevis för högre vinst.
+
+I Lager hämtar du en CSV för butikens aktuella sökresultat, inklusive inköpspris, leverantör, tillgängligt antal och varningsgräns. Filen innehåller interna uppgifter. Ordervyn har en utskrivbar följesedel för betalda order med namn, leveransadress, artikelrader och individuella val.
