@@ -157,7 +157,7 @@ try{
     await p.goto(server.resolvedUrls.local[0]+'#catalog-test');
     await p.reload();
     await p.getByText('Kontrollera lagret inför öppning',{exact:true}).waitFor();
-    assert.match(await p.getByRole('link',{name:'Förhandsvisa butiken'}).getAttribute('href'),/honsgarden-git-.+vercel\.app\/butik\?forhandsvisa=1/);
+    assert.equal(await p.getByRole('link',{name:'Öppna butikssidan'}).getAttribute('href'),'https://honsgarden.se/butik');
     await p.getByText('Visa inköpslistan',{exact:true}).click();
     const purchase=p.getByRole('region',{name:'Inköpslista'});
     const supplierName='Beställ hos Faire · HG01';
