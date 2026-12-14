@@ -88,7 +88,7 @@ export function reserve(channel,catalog,body,now) {
   const shipping=s.free>0&&subtotal>=s.free?0:s.shipping;
   const total=num(subtotal+shipping,99999999,300);
   check(body.total===total,"Priset har ändrats. Ladda om sidan innan du fortsätter.");
-  const order={channel,id:body.id,status:"reserved",items,total,shipping,subtotal,cost,refunded:0,created:now,
+  const order={channel,id:body.id,status:"reserved",items,total,shipping,subtotal,cost,refunded:0,created:now,checkoutMode:s.checkoutMode,
     expires:now+2100000,terms:s.terms,seller:s.seller,delivery:s.delivery,notice:s.notice,version:s.version,
     contact:[s.seller,s.reg,s.address,s.email,s.phone,"Returadress · "+(s.returns||s.address)].filter(Boolean).join("\n")};
   return {catalog:updated,order};

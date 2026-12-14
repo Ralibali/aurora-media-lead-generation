@@ -26,7 +26,7 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
     state.log.unshift({at:Date.now(),actor:"Provkonto",entity:b.product?.sku||b.channel,event:b.action,revision:++state.revision});
     return {};
   }
-  const visible=(!b.status||state.order.status===b.status)&&(!b.number||b.number==="1");
+  const visible=b.withOrders&&(!b.email||b.email===state.order.email)&&(!b.status||state.order.status===b.status)&&(!b.number||b.number==="1");
   const drafts=b.drafts?[false,true].map(research=>({
     external_id:research?"ex-2":"ex-1",category:"Exempel",title:research?"Utred provvara":"Testartikel för "+names[b.channel],
     description:"Påhittad vara för provadmin.",metadata:{

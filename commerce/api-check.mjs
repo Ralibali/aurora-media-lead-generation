@@ -15,7 +15,7 @@ for (const [k,v] of Object.entries({
 const product={sku:"H-1",compliance:true,maker:"Exempel",identifier:"T-1",name:"Skylt",description:"Exemplar",category:"Skyltar",
   images:["https://example.org/a.jpg"],edit:false,active:true,mode:"stock",stock:2,
   price_ore:21900,lead:"Två dagar",threshold:1,cost:5300,sort_order:0,vat:25};
-let catalog=saveProduct({products:[],settings:{opened:true,shipping:3900,free:49900,version:"v1",terms:"Frakt 39 kr. Fri frakt 499 kr.",notice:"Data",reviewed:true,dataReviewed:true,
+let catalog=saveProduct({products:[],settings:{opened:true,shipping:3900,free:49900,checkoutMode:"test",version:"v1",terms:"Frakt 39 kr. Fri frakt 499 kr.",notice:"Data",reviewed:true,dataReviewed:true,
   phone:"Test",returns:"Testadress",privacy:"https://example.org/policy",seller:"Test",address:"Testadress",reg:"Test",email:"butik@example.org",delivery:"SE"}},product);
 let revision=0,permitted=true,mailOutage=false;
 const queue=[],notices=[];
@@ -111,6 +111,10 @@ try{
   assert.equal(publicView.products[0].cost,undefined);
   const id=crypto.randomUUID();
   const basket={id,accepted:true,termsVersion:"v1",total:25800,lines:[{sku:"H-1",quantity:1,price:1}]};
+  catalog.settings.checkoutMode="live";
+  assert.deepEqual(await (await call("catalog")).json(),{opened:false});
+  assert.equal((await call("checkout",basket)).status,409);
+  catalog.settings.checkoutMode="test";
   permitted=false;
   assert.equal((await call("checkout",basket)).status,429);
   permitted=true;

@@ -228,6 +228,16 @@ function packingSlip(row:Result["orders"][number],channel:Channel,settings:Setti
   }
   line("p",[settings.seller,settings.address,settings.email].filter(Boolean).join("\n"));
 }
+function orderData({number,body:o}:Result["orders"][number]){
+  if(!confirm("Hämta personuppgifter för order #"+number+"? Kontrollera identiteten, skydda filen och granska materialet innan det lämnas ut."))return;
+  const record={order:number,skapad:new Date(o.created).toISOString(),betald:new Date(o.paidAt).toISOString(),
+    namn:o.name,epost:o.email,leveransadress:o.address,status:labels[o.status],belopp_ore:o.total,frakt_ore:o.shipping,
+    aterbetalt_ore:o.refunded,varor:o.items.map(i=>({produkt:i.name,variant:i.variant,antal:i.quantity,pris_ore:i.price,egen_text:i.text})),
+    anger:o.withdrawals||[o.request].filter(Boolean)};
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:"application/json"}));
+  link.download="Order-"+number+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+}
 function OrderCard({row,submit,products,channel,settings}:{channel:Channel;settings:Settings;row:Result["orders"][number];submit:(v:object)=>void;products:Product[]}){
   const {number,body:o}=row;
   const [show,expand]=useState(false);
@@ -244,6 +254,10 @@ function OrderCard({row,submit,products,channel,settings}:{channel:Channel;setti
     {!o.withdrawals?.length&&o.request&&<p><b>Returbegäran {date(o.request.at)}</b> · {o.request.message}</p>}
     {o.status==="reserved"&&<button onClick={()=>submit({action:"sync",id:o.id})}>Kontrollera reservation hos Stripe</button>}
     {o.paidAt&&<>
+      {channel==="hons"&&<details><summary>Personuppgifter</summary>
+        <p>Utdraget gäller den här ordern. Kontrollera även andra order, eventuell korrespondens, anteckningar och uppgifter hos leverantörer när en kund begär tillgång.</p>
+        <button onClick={()=>orderData(row)}>Hämta orderuppgifter</button>
+      </details>}
       {o.status!=="refunded"&&<button onClick={()=>packingSlip(row,channel,settings)}>Öppna följesedel</button>}
       <form onSubmit={e=>{e.preventDefault();submit({...Object.fromEntries(new FormData(e.currentTarget)),action:"fulfill",id:o.id});}}>
         <Field label="Intern anteckning"><textarea name="note" defaultValue={o.note}/></Field>
@@ -266,7 +280,7 @@ export default function Butiker(){
 }
 function Console(){
   const [channel,select]=useState<Channel>("hons");
-  const [tab,view]=useState(0),[filter,setFilter]=useState(""),[page,paginate]=useState(0),[number,find]=useState("");
+  const [tab,view]=useState(0),[filter,setFilter]=useState(""),[page,paginate]=useState(0),[number,find]=useState(""),[email,setEmail]=useState("");
   const [query,search]=useState(""),[editing,edit]=useState<Product|null>(null);
   const [data,set]=useState<Result|null>(null),[busy,wait]=useState(false),[error,fail]=useState(""),[notice,announce]=useState("");
   const [reload,refresh]=useState(0);
@@ -276,13 +290,13 @@ function Console(){
     const ticket=++serial.current;
     wait(true);fail("");
     try{
-      const res=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"list",channel,page,status,drafts:tab===7,number:tab===2?number:""})}) as Result;
+      const res=await adminFetch("butik",{method:"POST",body:JSON.stringify({action:"list",channel,page,status,drafts:tab===7,withOrders:tab>=2&&tab<=4,email:tab===2?email:"",number:tab===2?number:""})}) as Result;
       if(ticket===serial.current)set(res);
     }catch(e){if(ticket===serial.current){set(null);fail(e instanceof Error?e.message:"Butiken kunde inte hämtas.");}}
     finally{if(ticket===serial.current)wait(false);}
-  },[channel,page,status,tab,number]);
+  },[channel,page,status,tab,number,email]);
   useEffect(()=>{void list();return ()=>{serial.current++;};},[list,reload]);
-  function next(index:number){edit(null);view(index);paginate(0);setFilter("");find("");search("");announce("");set(null);}
+  function next(index:number){edit(null);view(index);paginate(0);setFilter("");find("");setEmail("");search("");announce("");set(null);}
   async function submit(v:object){
     if(busy||!data)return;
     wait(true);fail("");announce("");
@@ -330,14 +344,15 @@ function Console(){
           {tab===1&&<form className="am-row" key={p.stock} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
             <input name="stock" aria-label={"Antal "+p.name} type="number" min="0" required defaultValue={p.stock}/><button>Spara antal</button></form>}
           <button onClick={()=>edit(p)}>Redigera</button>
-          <button onClick={()=>edit({...p,draftRef:undefined,sku:"",active:false,stock:0,variant:""})}>Kopiera</button>
+          <button onClick={()=>edit({...p,draftRef:undefined,sku:"",active:false,stock:0,variant:"",compliance:false,identifier:""})}>Kopiera</button>
         </div>)}
       </>}
       {tab>=2&&tab<=4&&<>
         {tab===2&&<div className="am-row"><select aria-label="Orderstatus" value={filter} onChange={e=>{setFilter(e.target.value);paginate(0);}}>
-          <option value="">Alla statusar</option>{Object.keys(labels).slice(0,10).map(k=><option key={k} value={k}>{labels[k]}</option>)}</select>
-          <form className="am-row" onSubmit={e=>{e.preventDefault();find(String(new FormData(e.currentTarget).get("number")||""));paginate(0);}}>
-          <input type="search" placeholder="Ordernummer" name="number" aria-label="Ordernummer" pattern="[0-9]*"/><button>Sök</button></form></div>}
+          <option value="">Alla statusar</option>{channel==="hons"&&<option value="retention">Gallringskontroll · avslutade order över 38 månader</option>}{Object.keys(labels).slice(0,10).map(k=><option key={k} value={k}>{labels[k]}</option>)}</select>
+          <form className="am-row" onSubmit={e=>{e.preventDefault();const form=new FormData(e.currentTarget);find(String(form.get("number")||""));setEmail(String(form.get("email")||"").trim());paginate(0);}}>
+          <input type="search" placeholder="Ordernummer" name="number" aria-label="Ordernummer" pattern="[0-9]*"/>{channel==="hons"&&<input name="email" aria-label="Exakt e-postadress" type="email" placeholder="Exakt e-postadress" autoComplete="off"/>}<button>Sök</button></form></div>}
+        {tab===2&&filter==="retention"&&<p>Kontrollera avslutsdatum, anspråk, anteckningar och vad som måste sparas för bokföringen innan du gallrar. Åldern mäts från orderdatum, räknat i hela kalendermånader.</p>}
         {tab===3&&<p>Flytta betalda beställningar till Tillverkas under Order. Här visas arbetskön med artikelnummer, antal och kundens text.</p>}
         {data.orders.length===0&&<p>Inga order i den här vyn.</p>}
         {data.orders.map(row=><OrderCard key={row.body.id+"-"+data.revision} row={row} products={products} submit={submit} channel={channel} settings={data.catalog.settings}/>)}

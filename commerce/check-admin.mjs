@@ -34,6 +34,14 @@ try{
     assert.ok(csv.includes('A-1')&&csv.includes("'=2+2")&&!csv.includes('Gårdsskylt'));
     await p.getByRole('button',{name:'Order',exact:true}).click();
     await p.locator('summary').click();
+    await p.getByText('Personuppgifter',{exact:true}).click();
+    const summary=p.waitForEvent('download');
+    p.once('dialog',d=>d.accept());
+    await p.getByText('Hämta orderuppgifter').click();
+    const record=JSON.parse(await readFile(await (await summary).path(),'utf8'));
+    assert.equal(record.epost,"test@example.org");
+    assert.equal(record.order,1);
+    assert.ok(!("cost" in record)&&!("note" in record)&&!("id" in record));
     const opening=p.waitForEvent('popup');
     await p.getByText('Öppna följesedel').click();
     const slip=await opening;

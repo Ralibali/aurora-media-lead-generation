@@ -14,7 +14,7 @@ export function formatNotice(o:NoticeOrder,number:number,kind:MailKind,stamp:num
   const lines=[subject,date,""];
   if(kind==="paid"){
     lines.push("Tack för din beställning! Vi har tagit emot betalningen.","");
-    for(const i of o.items)lines.push(i.quantity+" × "+[i.name,i.variant].filter(Boolean).join(" · ")+" — "+amount(i.price*i.quantity)+" inkl. "+i.vat+" % moms",i.lead);
+    for(const i of o.items)lines.push(i.quantity+" × "+[i.name,i.variant].filter(Boolean).join(" · ")+" — "+amount(i.price*i.quantity)+" inkl. "+i.vat+" % moms",i.lead,...(i.text?["Din märkning · "+i.text]:[]));
     lines.push("Frakt "+amount(o.shipping),"Betalt inklusive moms "+amount(o.total),o.delivery,
       "Följ din beställning via den privata länken. Dela den inte med andra.",root+"#order="+o.id,
       "Ångra köp på "+root+"/angra","","Säljare och returadress",o.contact||o.seller,o.terms,"",o.notice||"");

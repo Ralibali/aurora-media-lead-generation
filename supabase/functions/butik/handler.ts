@@ -9,6 +9,7 @@ const db=createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth
 const key=env("BUTIK_STRIPE_KEY");
 const live=/^(?:sk|rk)_live_/.test(key);
 const ready=!!env("BUTIK_WEBHOOK_SECRET") && (/^(?:sk|rk)_test_/.test(key) || (live&&env("BUTIK_LIVE")==="enabled"));
+const checkoutMode=live?"live":"test";
 const stripe=key?new Stripe(key,{maxNetworkRetries:1}):null;
 const brands:Record<string,string>=sites;
 const admins=["https://auroramedia.se","https://www.auroramedia.se"];
@@ -48,7 +49,7 @@ async function deliver(channel:string,id:string){
     const pending=result(await db.from("am_mail").select("kind,stamp").eq("channel",channel).eq("id",id).is("sent_at",null).order("stamp"));
     if(!pending?.length)return true;
     const row=await lookup(channel,id);
-    if(!row||!mailReady||!row.body.email||live&&!ready)return false;
+    if(!row||row.body.checkoutMode!==checkoutMode||!mailReady||!row.body.email||live&&!ready)return false;
     for(const n of pending){
       const mail=formatNotice(row.body,row.number,n.kind,Number(n.stamp));
       const response=await fetch("https://api.resend.com/emails",{
@@ -72,7 +73,7 @@ async function allow(req:Request,kind:string,limit:number){
 async function settle(channel:string,id:string,session:Stripe.Checkout.Session) {
   const {revision,catalog}=await state(channel);
   const old=(await lookup(channel,id))?.body;
-  check(old&&old.channel===channel&&session.metadata?.order===id&&session.metadata?.channel===channel&&
+  check(old&&(channel!=="hons"||old.checkoutMode===checkoutMode)&&old.channel===channel&&session.metadata?.order===id&&session.metadata?.channel===channel&&
     (!old.session||old.session===session.id)&&session.livemode===live);
   if(session.status==="expired"&&old.status==="reserved") {
     await commit(channel,revision,{catalog:release(catalog,old),order:{...old,items:old.items.map((item:{text:string})=>({...item,text:""})),status:"expired"},event:"expired",actor:"stripe",entity:id});
@@ -163,10 +164,17 @@ export async function handle(req:Request){
       if(b.action==="list"){
         const page=Number.isSafeInteger(b.page)&&b.page>=0?b.page:0;
         let orders=db.from("am_orders").select("number,body",{count:"exact"}).eq("channel",channel);
-        if(b.status)orders=orders.eq("body->>status",b.status);
+        if(b.status==="retention"){
+          const now=new Date(),date=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()-38,1));
+          orders=orders.in("body->>status",["done","refunded"]).lt("created_at",date.toISOString());
+        }else if(b.status)orders=orders.eq("body->>status",b.status);
+        if(b.email){
+          check(typeof b.email==="string"&&b.email.length<=180&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email));
+          orders=orders.eq("body->>email",b.email.trim());
+        }
         if(b.number){check(/^\d{1,15}$/.test(b.number));orders=orders.eq("number",b.number);}
         const [rows,log,totals]=await Promise.all([
-          orders.order("number",{ascending:false}).range(page*50,page*50+49),
+          b.withOrders===true?orders.order("number",{ascending:false}).range(page*50,page*50+49):{data:[],count:0,error:null},
           db.from("am_log").select("*").eq("channel",channel).order("revision",{ascending:false}).limit(75),
           db.rpc("am_totals",{p_channel:channel})]);
         const drafts=b.drafts===true?await wholesaleDrafts(channel):undefined;
@@ -189,7 +197,7 @@ export async function handle(req:Request){
         }
         await commit(channel,revision,{event:"product",actor,entity:b.product.sku,catalog:updated});
       }else if(b.action==="settings"){
-        const s={...settings(b.settings),version:crypto.randomUUID()};
+        const s={...settings(b.settings),version:crypto.randomUUID(),checkoutMode};
         if(channel==="hons"&&s.opened){
           check(mailReady,"Anslut ordermejl före öppning.");
           check(!s.cover||s.cover.startsWith(db.storage.from("am-products").getPublicUrl("hons/").data.publicUrl),"Använd en godkänd omslagsbild i butikens lagring.");
@@ -199,6 +207,7 @@ export async function handle(req:Request){
         await commit(channel,revision,{event:s.opened?"open":"closed",entity:channel,actor,catalog:{...catalog,settings:s}});
       }else{
         const o=(await lookup(channel,b.id))?.body;check(o);
+        if(channel==="hons"&&["sync","refund","retry_notice"].includes(b.action))check(o.checkoutMode===checkoutMode,"Ordern tillhör en annan betalningsmiljö.");
         if(b.action==="retry_notice"&&channel==="hons"){
           check(await deliver(channel,o.id),"Mejlet är fortfarande i kö. Kontrollera avsändare och anslutning.");
         }else if(b.action==="fulfill"){
@@ -229,7 +238,10 @@ export async function handle(req:Request){
       }
       return reply({ok:true});
     }
-    if(b.action==="catalog")return reply({...visible(catalog),test:!live});
+    if(b.action==="catalog"){
+      if(channel==="hons"&&(!ready||!mailReady||catalog.settings.checkoutMode!==checkoutMode))return reply({opened:false});
+      return reply({...visible(catalog),test:!live});
+    }
     if(channel==="hons"&&b.action==="withdraw"){
       check(b.confirmed===true&&typeof b.number==="string"&&/^[1-9][0-9]{0,14}$/.test(b.number),"Kontrollera orderuppgifterna.");
       const row=result(await db.from("am_orders").select("body").eq("channel",channel).eq("number",b.number).maybeSingle());
@@ -254,7 +266,7 @@ export async function handle(req:Request){
     }
     if(b.action==="cancel"){
       const old=(await lookup(channel,b.id))?.body;
-      check(old&&stripe);
+      check(old&&stripe&&(channel!=="hons"||old.checkoutMode===checkoutMode));
       if(old.status==="reserved"&&old.session){
         const snap=await stripe!.checkout.sessions.retrieve(old.session);
         const end=snap.status==="open"?await stripe!.checkout.sessions.expire(old.session):snap;
@@ -266,7 +278,7 @@ export async function handle(req:Request){
     check(b.action==="checkout"&&ready&&stripe&&catalog.settings.opened&&uuid(b.id),"Kassan är stängd.");
     if(channel==="hons"){
       launchCheck(catalog);
-      check(mailReady&&b.accepted===true&&catalog.settings.version===b.termsVersion,"Villkoren eller betalningen har ändrats. Ladda om sidan.");
+      check(catalog.settings.checkoutMode===checkoutMode&&mailReady&&b.accepted===true&&catalog.settings.version===b.termsVersion,"Villkoren eller betalningen har ändrats. Ladda om sidan.");
     }
     const existing=(await lookup(channel,b.id))?.body;
     const now=Date.now();
