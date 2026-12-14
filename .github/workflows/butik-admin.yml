@@ -1,0 +1,59 @@
+name: Butik · server och admin
+on:
+  pull_request:
+    paths: ['supabase/migrations/*_aurora_stores.sql','supabase/migrations/*_hons_checkout.sql','src/pages/admin/Butiker.tsx','src/pages/admin/butiker.css','supabase/functions/butik/**','commerce/**','.github/workflows/butik-admin.yml']
+permissions:
+  contents: read
+jobs:
+  order:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node commerce/rules.test.mjs
+      - name: PostgreSQL · behörigheter, reservationer och ordermejl
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres createdb shop_checks
+          (
+            echo 'create role anon; create role authenticated; create role service_role bypassrls; create schema storage;'
+            echo 'create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);'
+            cat supabase/migrations/20261214190000_aurora_stores.sql
+            echo
+            cat supabase/migrations/20261214200000_hons_checkout.sql
+            echo
+            cat commerce/database-check.sql
+            echo 'begin;'
+            cat commerce/migrations/20261214_channel_notices.sql
+            echo 'commit;'
+            cat commerce/channel-database-check.sql
+          ) | sudo -u postgres psql --no-psqlrc --set ON_ERROR_STOP=1 --dbname shop_checks
+      - name: Administration med simulerad server
+        run: |
+          mkdir -p /tmp/butik-admin
+          cp src/pages/admin/Butiker.tsx src/pages/admin/butiker.css commerce/check-admin.mjs /tmp/butik-admin/
+          cp commerce/review-shell.tsx /tmp/butik-admin/AdminShell.tsx
+          cp supabase/functions/butik/rules.mjs /tmp/butik-admin/
+          cd /tmp/butik-admin
+          npm init -y >/dev/null
+          npm install --ignore-scripts --no-audit --no-fund --save-exact react@18.3.1 react-dom@18.3.1 @types/react@18.3.23 @types/react-dom@18.3.7 typescript@5.9.3 esbuild@0.25.12 vite@6.4.1 lucide-react@0.462.0 playwright@1.56.1
+          node check-admin.mjs
+          ./node_modules/.bin/tsc --noEmit --skipLibCheck --strict --allowJs --target ES2022 --moduleResolution bundler --module ESNext --jsx react-jsx --types vite/client --resolveJsonModule Butiker.tsx
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Aurora-provadmin
+          path: |
+            /tmp/butik-admin/provadmin.html
+            /tmp/butik-admin/admin.png
+          retention-days: 30
+      - name: Deno
+        run: |
+          cd supabase/functions/butik
+          npx --yes deno@2.5.6 check --no-config --node-modules-dir=auto index.ts
+          npx --yes deno@2.5.6 run --no-config --node-modules-dir=auto --allow-env --allow-read --deny-net ../../../commerce/api-check.mjs
+          npx --yes deno@2.5.6 run --no-config --node-modules-dir=auto --allow-env --allow-read --deny-net ../../../commerce/channel-api-check.mjs

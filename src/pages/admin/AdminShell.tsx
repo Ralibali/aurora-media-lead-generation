@@ -144,6 +144,7 @@ const NAV = [
   { to: "/admin/faq-rapport", label: "FAQ-rapport", icon: BarChart3 },
   { to: "/admin/prospektering", label: "Prospektering", icon: Radar },
   { to: "/admin/whatsapp", label: "Aurora Inbox", icon: MessageCircle },
+  { to: "/admin/butiker", label: "Butiker", icon: ShoppingBag },
   { to: "/admin/commerce", label: "Commerce Ops", icon: ShoppingBag },
   { to: "/admin/commerce-agent", label: "Commerce Agent", icon: PackageSearch },
   { to: "/admin/accessibility", label: "Accessibility Care", icon: Accessibility },

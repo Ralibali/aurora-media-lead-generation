@@ -1,5 +1,6 @@
 // All amounts in öre. Functions never trust prices, order states or stock from the browser.
 export const sites = {hons:"honsgarden.se",odling:"odlingsdagboken.com",agility:"agilitymanager.se"};
+export const channelNames = {hons:"Hönsgården",odling:"Odlingsdagboken",agility:"AgilityManager"};
 export class Rule extends Error {}
 export function check(value,message="Kontrollera uppgifterna.") {
   if(!value) throw new Rule(message);
@@ -45,10 +46,13 @@ export function saveProduct(catalog,x) {
     check(!active,"Spara som utkast före publicering.");
     check(!catalog.products.some(y=>y.draftRef===draftRef),"Utkastet är redan kopplat till en artikel.");
   }
+  const incomplete=!!old?.draftRef&&!old.active&&!active&&(old.mode==="stock"||old.mode==="supplier")&&(old.stock===null||old.price_ore===null);
   const p={sku,active,images,related,maker:str(x.maker,600),responsible:str(x.responsible,600),
     safety:str(x.safety,1800),identifier:str(x.identifier,130),compliance:x.compliance===true,...(draftRef?{draftRef}:{}),name:str(x.name,110,true),category:str(x.category,72,true),
     description:str(x.description,3200,active),variant:str(x.variant,72),group:str(x.group,64),
-    price_ore:num(x.price_ore,10000000,1),cost:!active&&draftRef&&x.cost===null?null:num(x.cost),mode:x.mode,stock:num(x.stock,1000000),
+    price_ore:incomplete&&old.price_ore===null&&x.price_ore===null?null:num(x.price_ore,10000000,1),
+    cost:!active&&draftRef&&x.cost===null?null:num(x.cost),mode:x.mode,
+    stock:incomplete&&old.stock===null&&x.stock===null?null:num(x.stock,1000000),
     lead:str(x.lead,130,active),featured:!!x.featured,sort_order:num(x.sort_order,99999),
     prompt:str(x.prompt,90),vat:!active&&draftRef&&x.vat===null?null:num(x.vat,100),threshold:num(x.threshold,1000000),
     supplier:str(x.supplier,160),production:str(x.production,600)};
@@ -143,17 +147,20 @@ export function launchCheck(catalog,sandbox=false){
   check(s.reviewed&&s.dataReviewed&&s.returns&&s.notice&&s.terms&&s.version&&s.privacy&&s.email&&s.seller&&s.address&&s.reg&&s.delivery,"Granska säljaruppgifter, returadress, integritet och villkor.");
   check((s.shipping===0||s.terms.includes((s.shipping/100).toLocaleString("sv-SE")+" kr"))&&(s.free===0||s.terms.includes((s.free/100).toLocaleString("sv-SE")+" kr")),"Frakten måste stämma med de granskade villkoren.");
   for(const p of catalog.products.filter(p=>p.active)){
-    check(p.compliance&&p.maker&&p.identifier&&p.images.length>0&&p.lead&&p.price_ore>0&&Number.isSafeInteger(p.cost)&&Number.isSafeInteger(p.vat),
+    check(p.compliance&&p.maker&&p.identifier&&p.images.length>0&&p.lead&&Number.isSafeInteger(p.stock)&&p.stock>=0&&p.price_ore>0&&Number.isSafeInteger(p.cost)&&Number.isSafeInteger(p.vat),
       "Verifiera bilder, produktidentitet, kontaktuppgifter och säkerhet för "+p.name+".");
   }
 }
 
 // Inventory files contain quantities and retail prices only. Source content is
 // fetched by the server, so a file cannot supply an image, supplier or active flag.
-export function stageInventory(catalog, drafts, entries) {
+export function stageInventory(channel, catalog, drafts, entries) {
+  check(Object.hasOwn(sites,channel));
   check(Array.isArray(entries)&&entries.length>=1&&entries.length<=100,"Välj mellan 1 och 100 rader.");
   const byRef=new Map(drafts.map(d=>[d.external_id,d]));
-  const taken=new Set(catalog.products.map(p=>p.draftRef).filter(Boolean));
+  // A linked inactive stock draft accepts one initial inventory count. Keep any existing retail price.
+  const awaitsCount=p=>p.active===false&&p.mode==="stock"&&!!p.draftRef&&p.stock===null;
+  const taken=new Set(catalog.products.filter(p=>!awaitsCount(p)).map(p=>p.draftRef).filter(Boolean));
   const pending=new Map();
   let next=catalog;
   for(const entry of entries){
@@ -161,16 +168,25 @@ export function stageInventory(catalog, drafts, entries) {
     const {external_id,ref,antal,kundpris_ore,produkt}=entry;
     const d=byRef.get(external_id);
     const m=d?.metadata;
-    check(typeof ref==="string"&&/^HG[0-9]{2,4}$/.test(ref)&&m?.review_ref===ref&&
-      d.title===produkt&&m.channel==="hons"&&m.status==="pending_source_check"&&
+    check(typeof ref==="string"&&/^[A-Z0-9][A-Z0-9_-]{1,47}$/.test(ref)&&m?.review_ref===ref&&
+      d.title===produkt&&m.channel===channel&&m.status==="pending_source_check"&&
       m.publication_status==="draft_only"&&m.internal_source_url,
-      "Underlaget matchar inte ett granskningsbart utkast för Hönsgården.");
+      "Underlaget matchar inte ett granskningsbart utkast för "+channelNames[channel]+".");
     check(!taken.has(external_id)&&!m.possible_cross_listing?.candidate_refs?.some(other=>taken.has(other)),
       ref+" är redan kopplad eller kan vara samma vara som en annan rad.");
-    check(!catalog.products.some(p=>p.sku===ref),"Artikelnummer "+ref+" används redan.");
+    const existing=catalog.products.find(p=>p.sku===ref||p.draftRef===external_id);
+    check(!existing||(existing.sku===ref&&existing.draftRef===external_id&&awaitsCount(existing)),
+      "Artikelnummer "+ref+" används redan.");
     check(![...taken].some(id=>byRef.get(id)?.metadata.possible_cross_listing?.candidate_refs?.includes(external_id)),
       ref+" kan vara en dubblett av en annan rad.");
     taken.add(external_id);
+    num(antal,1000000);
+    num(kundpris_ore,10000000,1);
+    if(existing){
+      check(existing.price_ore===null||existing.price_ore===kundpris_ore,ref+" har ett annat kundpris i butiken. Jämför priserna före import.");
+      next={...next,products:next.products.map(p=>p.sku===ref?{...p,stock:antal,price_ore:kundpris_ore}:p)};
+      continue;
+    }
     pending.set(external_id,ref);
     next=saveProduct(next,{edit:false,active:false,compliance:false,sku:ref,draftRef:external_id,
       name:d.title,category:d.category,description:d.description,variant:m.variant||"",supplier:m.supplier,

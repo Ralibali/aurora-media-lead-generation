@@ -65,6 +65,7 @@ const AdminSeo = lazy(() => import("./pages/admin/Seo"));
 const AdminEmail = lazy(() => import("./pages/admin/Email"));
 const AdminProspektering = lazy(() => import("./pages/admin/Prospektering"));
 const AdminManagedChannels = lazy(() => import("./pages/admin/ManagedChannels"));
+const AdminButiker = lazy(() => import("./pages/admin/Butiker"));
 const AdminCommerceOps = lazy(() => import("./pages/admin/CommerceOps"));
 const AdminCommerceAgent = lazy(() => import("./pages/admin/CommerceAgent"));
 const AdminAccessibilityQueue = lazy(() => import("./pages/admin/AccessibilityQueue"));
@@ -718,6 +719,7 @@ export const RoutedApp = () => (
                 <Route path="/admin/faq-rapport" element={<FaqRapport />} />
                 <Route path="/admin/prospektering" element={<AdminProspektering />} />
                 <Route path="/admin/whatsapp" element={<AdminManagedChannels />} />
+                <Route path="/admin/butiker" element={<AdminButiker />} />
                 <Route path="/admin/commerce" element={<AdminCommerceOps />} />
                 <Route path="/admin/commerce-agent" element={<AdminCommerceAgent />} />
                 <Route path="/admin/accessibility" element={<AdminAccessibilityQueue />} />
