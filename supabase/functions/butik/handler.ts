@@ -18,6 +18,46 @@ const uuid=(x:unknown)=>typeof x==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]
 function result<T>(r:{data:T,error:unknown}){
   if(r.error)throw new Error("storage");return r.data;
 }
+const privateRoot=env("SUPABASE_URL").replace(/\/$/,"")+"/storage/v1/object/authenticated/am-products/";
+function objectPath(channel:string,reference:string){
+  const prefix=privateRoot+channel+"/";
+  if(!reference.startsWith(prefix))return "";
+  const name=reference.slice(prefix.length);
+  const match=/^([0-9a-f-]{36})\.(?:png|webp|jpg)$/.exec(name);
+  return match&&uuid(match[1])?channel+"/"+name:"";
+}
+type ViewPhotos={settings?:{cover?:string};products?:Array<{images:string[]}>};
+async function photoLinks(channel:string,view:ViewPhotos,seconds:number){
+  const references=[view.settings?.cover||"",...(view.products||[]).flatMap(p=>p.images)];
+  const paths=[...new Set(references.map(x=>objectPath(channel,x)).filter(Boolean))];
+  const links:Record<string,string>={};
+  for(let offset=0;offset<paths.length;offset+=80){
+    const chunk=paths.slice(offset,offset+80);
+    const signed=result(await db.storage.from("am-products").createSignedUrls(chunk,seconds));
+    for(const entry of signed||[]){
+      if(entry.path&&chunk.includes(entry.path)&&entry.signedUrl&&!entry.error){
+        links[privateRoot+entry.path]=entry.signedUrl;
+      }
+    }
+  }
+  return links;
+}
+async function publicCatalog(channel:string,catalog:Parameters<typeof visible>[0]){
+  const view=visible(catalog);
+  if(!view.opened||!view.products||!view.settings)return view;
+  // Only public entries are allowed to reach the storage signing endpoint.
+  const links=await photoLinks(channel,view,3600);
+  const display=(url:string)=>{
+    if(!url)return "";
+    if(url.startsWith(privateRoot)||channel==="hons"){
+      if(!links[url])throw Error("photo unavailable");
+      return links[url];
+    }
+    return url;
+  };
+  return {...view,settings:{...view.settings,cover:display(view.settings.cover||"")},
+    products:view.products.map((p:{images:string[]})=>({...p,images:p.images.map(display)}))};
+}
 async function state(channel:string){
   return result(await db.from("am_channels").select("revision,catalog").eq("channel",channel).single())!;
 }
@@ -159,7 +199,8 @@ export async function handle(req:Request){
         const name=channel+"/"+crypto.randomUUID()+"."+extensions[b.mime];
         const bucket=db.storage.from("am-products");
         result(await bucket.upload(name,bytes,{contentType:b.mime,upsert:false}));
-        return reply({url:bucket.getPublicUrl(name).data.publicUrl});
+        const preview=result(await bucket.createSignedUrl(name,600));
+        return reply({url:privateRoot+name,preview:preview?.signedUrl});
       }
       if(b.action==="list"){
         const page=Number.isSafeInteger(b.page)&&b.page>=0?b.page:0;
@@ -179,7 +220,8 @@ export async function handle(req:Request){
           db.rpc("am_totals",{p_channel:channel})]);
         const drafts=b.drafts===true?await wholesaleDrafts(channel):undefined;
         const waiting=channel==="hons"?result(await db.from("am_mail").select("id,kind").eq("channel",channel).is("sent_at",null).limit(100)):[];
-        return reply({revision,catalog,drafts,waiting,mailReady,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
+        const previews=b.previews===true?await photoLinks(channel,catalog,600):{};
+        return reply({revision,catalog,previews,drafts,waiting,mailReady,orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
       }
       check(b.revision===revision,"Uppdatera sidan. Lagret eller ordern har ändrats.");
       if(b.action==="stage_inventory"){
@@ -196,18 +238,23 @@ export async function handle(req:Request){
             "Källan kan inte användas för en artikel i den här butiken.");
         }
         const updated=saveProduct(catalog,b.product);
+        if(channel==="hons"){
+          check(Array.isArray(b.product.images)&&b.product.images.every((url:string)=>!!objectPath(channel,url)),"Använd bildfiler uppladdade i denna butik.");
+        }
         if(channel==="hons"&&b.product.active){
           const p=updated.products.find((x:{sku:string})=>x.sku===b.product.sku.trim().toUpperCase());
           check(p?.compliance&&p.maker&&p.identifier,"Kontrollera produktuppgifter, säkerhet och bildrättigheter före visning.");
-          check(p.images.every((url:string)=>url.startsWith(db.storage.from("am-products").getPublicUrl("hons/").data.publicUrl)),"Ladda upp egna eller godkända bilder till Hönsgården.");
+          const signed=await photoLinks(channel,{products:[p]},600);
+          check(p.images.every((url:string)=>!!signed[url]),"Bilden kunde inte läsas i den privata lagringen.");
         }
         await commit(channel,revision,{event:"product",actor,entity:b.product.sku,catalog:updated});
       }else if(b.action==="settings"){
         const s={...settings(b.settings),version:crypto.randomUUID(),checkoutMode};
         if(channel==="hons"&&s.opened){
           check(mailReady,"Anslut ordermejl före öppning.");
-          check(!s.cover||s.cover.startsWith(db.storage.from("am-products").getPublicUrl("hons/").data.publicUrl),"Använd en godkänd omslagsbild i butikens lagring.");
+          check(!s.cover||!!objectPath(channel,s.cover),"Använd en godkänd omslagsbild i butikens lagring.");
           launchCheck({...catalog,settings:s},!live);
+          await publicCatalog(channel,{...catalog,settings:s});
         }
         if(s.opened)check(ready&&catalog.products.some((p:{active:boolean,stock:number})=>p.active&&p.stock>0),"Verifiera kassan och lägg till minst en tillgänglig vara.");
         await commit(channel,revision,{event:s.opened?"open":"closed",entity:channel,actor,catalog:{...catalog,settings:s}});
@@ -246,7 +293,7 @@ export async function handle(req:Request){
     }
     if(b.action==="catalog"){
       if(channel==="hons"&&(!ready||!mailReady||catalog.settings.checkoutMode!==checkoutMode))return reply({opened:false});
-      return reply({...visible(catalog),test:!live});
+      return reply({...await publicCatalog(channel,catalog),test:!live});
     }
     if(channel==="hons"&&b.action==="withdraw"){
       check(b.confirmed===true&&typeof b.number==="string"&&/^[1-9][0-9]{0,14}$/.test(b.number),"Kontrollera orderuppgifterna.");

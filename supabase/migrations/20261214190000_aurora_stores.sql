@@ -75,4 +75,4 @@ grant execute on function public.am_totals(text) to service_role;
 
 -- Product photography only. Writes go through admin auth in the butik function.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-values('am-products','am-products',true,2097152,array['image/png','image/webp','image/jpeg']);
+values('am-products','am-products',false,2097152,array['image/png','image/webp','image/jpeg']);
