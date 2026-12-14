@@ -1,0 +1,38 @@
+// Standalone QA only. The generated artifact never imports the application's auth or API clients.
+import {saveProduct,settings,manage,release,recordRefund,reserve,pay} from "./rules.mjs";
+const names:Record<string,string>={hons:"Gårdsskylt",odling:"Växtskylt",agility:"Medaljhängare"};
+function initial(channel:string){
+  const created=Date.now();
+  const catalog=saveProduct({products:[],settings:{opened:true,free:49900,shipping:4900}},{
+    edit:false,sku:"PROV",name:names[channel],stock:6,price_ore:24900,threshold:2,vat:25,cost:7100,mode:"print",category:"Personligt",lead:"Exempel",description:"Provartikel",sort_order:0,prompt:"Text",active:true,images:["https://images.tryjuice.ai/assets/"+({hons:"gen_ThKn_5vcK__IIH-FuAhwNPfn/15.jpg",odling:"gen_V0X3YLCy28e0FGrTb1yZVfTP/10.jpg",agility:"gen_4zsBNSFq7Fe2tF-7vvzcuDmi/6.jpg"} as Record<string,string>)[channel]]
+  });
+  const held=reserve(channel,catalog,{id:"prov-"+channel,lines:[{sku:"PROV",quantity:1,text:"Exempel"}],total:29800},created);
+  const order=pay(held.order,{id:"prov",metadata:{channel,order:held.order.id},currency:"sek",payment_status:"paid",payment_intent:"simulerad",amount_total:29800,customer_details:{email:"test@example.org"},shipping_details:{name:"Testkund",address:{city:"Exempelstad"}}},created);
+  return {catalog:held.catalog,order,revision:0,log:[] as object[]};
+}
+const shops=new Map<string,ReturnType<typeof initial>>();
+export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>{
+  const b=JSON.parse(String(init.body));
+  const state=shops.get(b.channel)||initial(b.channel);shops.set(b.channel,state);
+  if(b.action==="upload")throw new Error("Provvy utan filuppladdning");
+  if(b.action==="product")state.catalog=saveProduct(state.catalog,b.product);
+  if(b.action==="settings")state.catalog.settings=settings(b.settings);
+  if(b.action==="fulfill")state.order=manage(state.order,b);
+  if(b.action==="refund")state.order=recordRefund(state.order,state.order.refunded+b.amount);
+  if(b.action==="restock"){
+    state.catalog=release(state.catalog,state.order);state.order.restocked=true;
+  }
+  if(b.action!=="list"){
+    state.log.unshift({at:Date.now(),actor:"Provkonto",entity:b.product?.sku||b.channel,event:b.action,revision:++state.revision});
+    return {};
+  }
+  const visible=(!b.status||state.order.status===b.status)&&(!b.number||b.number==="1");
+  return structuredClone({catalog:state.catalog,revision:state.revision,mode:"off",
+    totals:{orders:1,gross:29800,refunds:state.order.refunded,extras:0,open:["done","refunded","sent"].includes(state.order.status)?0:1},
+    orders:visible?[{body:state.order,number:1}]:[],count:visible?1:0,log:state.log});
+}
+export default function Shell({children}:{title:string;kicker:string;children:import("react").ReactNode}){
+  return <main style={{maxWidth:1310,margin:"auto",padding:"16px",fontFamily:"system-ui"}}>
+    <b>AURORA MEDIA · BUTIKER</b><p>Provadmin med en simulerad order per butik. Inga pengar flyttas. Ändringar försvinner vid omladdning. Produktbilder anges med länk.</p>{children}
+  </main>;
+}

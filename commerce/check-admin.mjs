@@ -1,17 +1,9 @@
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
-import {writeFile} from 'node:fs/promises';
+import {writeFile,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 assert.ok(process.cwd().endsWith('/tmp/butik-admin'));
-await writeFile('AdminShell.tsx',`
-const shops:Record<string,unknown[]>={hons:[],odling:[],agility:[]};
-export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>{
-  const b=JSON.parse(String(init.body));
-  if(b.action==="product")shops[b.channel].push(b.product);
-  return {catalog:{products:shops[b.channel],settings:{opened:false}},revision:1,mode:"off",totals:{orders:0,gross:0,refunds:0,extras:0,open:0},orders:[],log:[]};
-}
-export default function Shell({children}:{title:string;kicker:string;children:import("react").ReactNode}){return <div>{children}</div>;}
-`);
+
 await writeFile('index.html','<meta name="viewport" content="width=device-width, initial-scale=1"><style>*{box-sizing:border-box}</style><div id="root"></div><script type="module" src="/check.tsx"></script>');
 await writeFile('check.tsx','import {createRoot} from "react-dom/client"; import App from "./Butiker";createRoot(document.querySelector("#root")!).render(<App/>);');
 const server=await createServer({esbuild:{jsx:'automatic'},server:{host:'127.0.0.1'}});
@@ -27,12 +19,18 @@ try{
     for(const [name,value] of Object.entries({name:'Skylt',sku:'A-1',price:'290',category:'Test',stock:'4'}))await p.locator('input[name="'+name+'"]').fill(value);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.getByText('Spara artikel').click();
-    await p.getByText('Redigera').waitFor();
+    await p.getByText('Skylt',{exact:true}).waitFor();
     await p.locator('#am-channel').selectOption('odling');
-    await p.getByText(/Sortimentet är tomt/).waitFor();
+    await p.getByText('Växtskylt',{exact:true}).waitFor();
     assert.equal(await p.getByText('Skylt',{exact:true}).count(),0);
     await p.locator('#am-channel').selectOption('hons');
-    await p.getByText('Redigera').waitFor();
+    await p.getByText('Skylt',{exact:true}).waitFor();
+    await p.getByRole('button',{name:'Order',exact:true}).click();
+    await p.locator('summary').click();
+    await p.locator('select[name="status"]').selectOption('making');
+    await p.getByText('Uppdatera order').click();
+    await p.getByRole('button',{name:'Produktion',exact:true}).click();
+    await p.locator('summary').filter({hasText:'Tillverkas'}).waitFor();
     for(const label of ['Lager','Order','Produktion','Returer','Inställningar','Historik']){
       await p.getByRole('button',{name:label,exact:true}).click();
       await p.locator('fieldset:not([disabled])').waitFor({state:'attached'});
@@ -41,4 +39,20 @@ try{
     assert.deepEqual(errors,[]);
     console.log('Admin OK',width);await p.close();
   }
+  const {build:bundle}=await import('esbuild');
+  const compiled=await bundle({entryPoints:['check.tsx'],bundle:true,format:'iife',jsx:'automatic',platform:'browser',write:false,outdir:'out',minify:true,define:{'process.env.NODE_ENV':'"production"'},plugins:[{
+    name:"shop-style",setup(build){
+      build.onLoad({filter:/\.css$/},async args=>args.suffix==='?raw'?{loader:'text',contents:await readFile(args.path,'utf8')}:undefined);
+    }
+  }]});
+  const js=compiled.outputFiles.find(x=>x.path.endsWith('.js')).text;
+  const css=compiled.outputFiles.find(x=>x.path.endsWith('.css')).text;
+  await writeFile('provadmin.html','<!doctype html><html lang="sv"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="connect-src \'none\'"><title>Aurora Media · Provadmin</title><style>*{box-sizing:border-box}body{background:#f4f6f2;color:#163924;margin:0}'+css+'</style><div id="root"></div><script>'+js.replaceAll('</script','<\\/script')+'</script></html>');
+  const standalone=await browser.newPage();
+  standalone.on('pageerror',err=>console.error('Review error',err.message));
+  standalone.on('console',msg=>{if(msg.type()==='error')console.log(msg.text().slice(0,200));});
+  await standalone.goto('file://'+process.cwd()+'/provadmin.html');
+  await standalone.getByText('Gårdsskylt',{exact:true}).waitFor({timeout:5000});
+  await standalone.screenshot({path:'admin.png',fullPage:true});
+  await standalone.close();
 }finally{await browser.close();await server.close();}
