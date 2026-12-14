@@ -65,7 +65,9 @@ jobs:
       - name: Check consolidated Aurora product API
         run: deno check supabase/functions/aurora-product-api/index.ts
       - name: Test Sight analysis evidence without provider calls
-        run: deno test --allow-env=AURORA_SIGHT_OPENROUTER_API_KEY --deny-net supabase/functions/aurora-product-api/sight/lib/audit-runner.test.ts
+        run: deno test --allow-env=AURORA_SIGHT_OPENROUTER_API_KEY --deny-net supabase/functions/aurora-product-api/sight/lib/audit-runner.test.ts supabase/functions/aurora-product-api/sight/lib/report.functions.test.ts
+      - name: Test Sight public reports against the original SQL schema
+        run: node scripts/test-sight-report-db.mjs
       - name: Check private support administration and ingestion
         run: deno check --no-lock supabase/functions/admin-support/index.ts supabase/functions/support-ingest/index.ts
       - name: Check private support mailbox

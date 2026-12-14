@@ -51,9 +51,9 @@ The double `AURORA` prefix for Surface and monitoring follows `sight/env.ts`; sh
 
 ## External reports remain a separate gate
 
-**VERIFIED FACT:** the existing original-database function in `company/imports/sight/aurora-shared-report.sql` includes result classifications but does not expose or filter their error fields. Its public frontend groups `ABSENT` rows as weak results. A failed result can therefore appear as measured absence in a shared partial report. This patch does not change that RPC, its existing data or report sharing.
+**VERIFIED FACT:** this was an active Aurora portal path, not an unused standalone feature. `getSharedReport` in the deployed product API calls `aurora_shared_report` in the original Sight database. Its previous SQL omitted error fields without filtering invalid results, so shared reports could present failed rows as measured absence.
 
-Keep the internal pilot unshared. Before offering customer reports from partial or failed runs, filter failed evidence in the original Sight database's report function and verify the token/organization boundary with its existing SQL regression. Install any future change through that original project's tracked migration flow, never Aurora Media's database. Existing demo reports and historical metrics are not rewritten here.
+The follow-up shared-report correction adds a versioned SQL evidence filter, rejects unfinished/failed/empty runs, and recomputes public metrics through the existing `computeMetrics`. Its deployment and rollback plan is `company/artifacts/experiments/20261214-sight-shared-report-evidence.md`. The product API rejects old RPC responses until that migration is installed in the original Sight project. Historical records and sharing flags are not rewritten. A real paid pilot remains unactivated.
 
 ## Care reuse boundary
 
