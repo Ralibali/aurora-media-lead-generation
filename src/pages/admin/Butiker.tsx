@@ -25,7 +25,9 @@ type Draft = {
     review_ref?:string;complements?:string[];ean?:string;supplier:string; platform:string; internal_source_url:string|null; variant?:string; supplier_sku?:string;
     status:"research"|"pending_source_check"; pack_contents?:string; facts_to_verify:string[];
     assortment_recommendation:string; possible_cross_listing?:{id:string;candidate_refs:string[]};
-    wholesale_snapshot:{displayed_price:number|null;brand_order_minimum:number|null;observed_on:string;
+    internal_image_reference?:string;exact_variant_confirmed?:boolean;image_rights_confirmed?:boolean;proposed_alt_sv?:string;
+    procurement_priority?:number; supplier_status?:string; brand?:string|null;
+    wholesale_snapshot:{currency?:"DKK"|"EUR"|"SEK";price_basis?:string;ceiling_sek?:number;room_sek?:number;reference_sek?:number;displayed_price:number|null;brand_order_minimum:number|null;observed_on:string;
       sales_units_per_case_if_known:number|null;note_sv:string|null};
   };
 };
@@ -33,9 +35,35 @@ type Draft = {
 function buyingUrl(d?:Draft){
   const u=d?.metadata.internal_source_url;
   if(!u)return "";
+  if(d?.metadata.platform==="America A/S"&&/^https:\/\/america-thisted\.dk\/shop\/\d+-[a-z0-9-]+\/\d+-[a-z0-9-]+\/$/.test(u))return u;
+  if(d?.metadata.platform==="HEKA"&&/^https:\/\/www\.heka-brutgeraete\.de\/en\/products\/[a-z0-9-]+\?variant=\d+$/.test(u))return u;
   if(d?.metadata.platform==="Faire"&&/^https:\/\/www\.faire\.com\/sv\/product\/p_[a-zA-Z0-9_-]+$/.test(u))return u;
   if(d?.metadata.platform==="Ankorstore"&&/^https:\/\/www\.ankorstore\.com\/brand\/[a-zA-Z0-9_%-]+\/[a-zA-Z0-9_%-]+-\d+$/.test(u))return u;
   return "";
+}
+type Snapshot=Draft["metadata"]["wholesale_snapshot"];
+function referencePrice(w:Snapshot,amount:number|null){
+  if(amount==null)return "Saknas";
+  if(!w.currency||w.currency==="SEK")return sek(Math.round(amount*100));
+  if(!["DKK","EUR"].includes(w.currency))return "Kontrollera valuta";
+  return new Intl.NumberFormat("sv-SE",{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)+" "+w.currency;
+}
+const isOver=(w?:Snapshot)=>w?.room_sek!=null&&w.room_sek<0;
+function PurchaseInfo({d}:{d:Draft}){
+  const m=d.metadata,w=m.wholesale_snapshot;
+  if(!m.procurement_priority)return null;
+  const u=m.internal_image_reference;
+  const image=u&&((m.platform==="America A/S"&&/^https:\/\/shop85311\.sfstatic\.io\/upload_dir\/shop\/(?:fjerkrae\/)?_thumbs\/[a-z0-9._-]+\.(?:png|webp|jpe?g)$/i.test(u))||
+    (m.platform==="HEKA"&&/^https:\/\/www\.heka-brutgeraete\.de\/cdn\/shop\/(?:products|files)\/[a-z0-9._-]+\.(?:png|webp|jpe?g)\?v=\d+$/i.test(u)))?u:"";
+  return <div className="am-buy-info">
+    <strong>{m.assortment_recommendation}{m.brand?" · "+m.brand:""}</strong>
+    {m.procurement_priority===4&&<small className="am-red">Avvakta · slut hos leverantören vid kontrollen</small>}
+    {m.platform==="America A/S"&&<small>Sverigeorder via mejl. Begär fraktoffert.</small>}
+    {w.ceiling_sek!=null&&<small>Inköpstak inkl. inleverans {sek(Math.round(100*w.ceiling_sek))}</small>}
+    {w.room_sek!=null&&<small className={isOver(w)?"am-red":""}>{isOver(w)?"Över tak före frakt med ":"Kvar till tak före frakt "}{sek(Math.round(100*Math.abs(w.room_sek)))}</small>}
+    {image&&<a href={image} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Granska bildreferens <ArrowUpRight size={14}/></a>}
+    {(!m.image_rights_confirmed||!m.exact_variant_confirmed)&&<small>Bildrätt och exakt variant behöver bekräftas.</small>}
+  </div>;
 }
 const needsStock=(p:Product)=>p.mode==="stock"&&p.active&&p.stock!==null&&p.stock<=p.threshold;
 const waitingForCount=(p:Product)=>p.mode==="stock"&&p.stock===null;
@@ -43,14 +71,15 @@ function Supplier({p,d,full=false}:{p?:Product;d?:Draft;full?:boolean}){
   if(!p||p.mode==="print")return null;
   const m=d?.metadata;
   const url=buyingUrl(d);
-  const attention=m?.status==="research"||m?.possible_cross_listing;
+  const attention=m?.status==="research"||m?.possible_cross_listing||m?.procurement_priority;
   const vendor=m?.supplier||p.supplier;
   const pack=m?.wholesale_snapshot.sales_units_per_case_if_known;
   const minimum=m?.wholesale_snapshot.brand_order_minimum;
   const label=attention?"Granska hos ":"Beställ hos ";
   return <div className="am-source">
     {full&&<small>{[vendor,m?.supplier_sku&&"Art.nr "+m.supplier_sku,m?.ean&&"EAN "+m.ean].filter(Boolean).join(" · ")}</small>}
-    {full&&<small>{[pack&&pack+" per kolli",minimum&&"Minimiorder för märket "+sek(Math.round(minimum*100))].filter(Boolean).join(" · ")}</small>}
+    {full&&<small>{[pack&&pack+" per kolli",minimum&&"Minimiorder för märket "+referencePrice(m!.wholesale_snapshot,minimum)].filter(Boolean).join(" · ")}</small>}
+    {full&&d&&<PurchaseInfo d={d}/>}
     {m?.status==="research"&&<small className="am-red">Begär besked om villkor och frakt före inköp.</small>}
     {m?.possible_cross_listing&&<small className="am-red">Möjlig dubblett. Jämför variant och säljenhet.</small>}
     {url&&m?<a href={url} aria-label={label+m.platform+" · "+p.sku} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
@@ -63,13 +92,18 @@ function Purchasing({products,sources,start}:{products:Product[];sources:Map<str
   const options:[string,string,(p:Product)=>boolean][]=[
     ["all","Alla",()=>true],["low","Fyll på",needsStock],["unknown","Saldo saknas",waitingForCount],
     ["review","Granska först",p=>{const m=sources.get(p.draftRef||"")?.metadata;return m?.status==="research"||!!m?.possible_cross_listing;}],
+    ["sample","Provorder",p=>sources.get(p.draftRef||"")?.metadata.procurement_priority===1],
+    ["quote","Efter offert",p=>sources.get(p.draftRef||"")?.metadata.procurement_priority===2],
+    ["special","Beställningsvaror",p=>p.mode==="supplier"],
+    ["hold","Avvakta",p=>sources.get(p.draftRef||"")?.metadata.procurement_priority===4],
+    ["over","Över inköpstaket",p=>isOver(sources.get(p.draftRef||"")?.metadata.wholesale_snapshot)],
     ["missing","Utan länk",p=>!buyingUrl(sources.get(p.draftRef||""))]
   ];
   const rank=(p:Product)=>needsStock(p)?p.stock===0?0:1:waitingForCount(p)?2:3;
   const selected=options.find(([id])=>id===view)??options[0];
   const rows=pool.filter(selected[2]).filter(p=>{
     const m=sources.get(p.draftRef||"")?.metadata;
-    return [p.sku,p.name,p.variant,p.supplier,m?.supplier,m?.platform,m?.ean,m?.supplier_sku].join(" ").toLowerCase().includes(query.trim().toLowerCase());
+    return [p.sku,p.name,p.variant,p.supplier,m?.supplier,m?.brand,m?.platform,m?.ean,m?.supplier_sku].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   }).sort((a,b)=>rank(a)-rank(b)||a.supplier.localeCompare(b.supplier,"sv")||a.sku.localeCompare(b.sku,"sv"));
   return <section aria-label="Inköpslista">
     <h2>Inköp</h2>
@@ -88,8 +122,8 @@ function Purchasing({products,sources,start}:{products:Product[];sources:Map<str
         <div className="am-grow">
           <small>{p.sku} · {p.active?"Aktiv":"Utkast"}{p.variant?" · "+p.variant:""}</small>
           <strong>{p.name}</strong>
-          <small className={needsStock(p)?"am-red":""}>{p.stock===null?"Saldo saknas":p.mode==="stock"?(needsStock(p)?"Fyll på · ":"")+p.stock+" kvar · varning vid "+p.threshold:"Beställningsvara"}</small>
-          {w&&w.displayed_price!=null&&<small>Visat grossistpris {sek(Math.round(w.displayed_price*100))} · {w.observed_on}</small>}
+          <small className={needsStock(p)?"am-red":""}>{p.stock===null?(p.mode==="supplier"?"Beställningskapacitet saknas":"Saldo saknas"):p.mode==="stock"?(needsStock(p)?"Fyll på · ":"")+p.stock+" kvar · varning vid "+p.threshold:"Beställningsvara"}</small>
+          {w&&w.displayed_price!=null&&<small>Listpris {referencePrice(w,w.displayed_price)} {w.price_basis||""} · {w.observed_on}</small>}
           <button type="button" onClick={()=>start(p)}>Öppna artikel</button>
         </div>
         <Supplier p={p} d={d} full/>
@@ -193,7 +227,7 @@ function Wholesale({rows,products,start}:{rows:Draft[];products:Product[];start:
       (!category||category===d.category)&&
       [d.title,d.external_id,d.category,m.platform,m.supplier,m.supplier_sku,m.ean,m.review_ref,m.variant,m.possible_cross_listing?.id].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   });
-  const price=(kr:number|null)=>kr==null?"Saknas":sek(Math.round(100*kr));
+
   return <>
     <h2>Produktutkast</h2>
     <div className="am-row">
@@ -227,10 +261,12 @@ function Wholesale({rows,products,start}:{rows:Draft[];products:Product[];start:
           {other.map(o=><button key={o.external_id} onClick={()=>{choose("");filter("match");search(m.possible_cross_listing?.id||"");}}>Jämför med {o.metadata.platform}</button>)}
         </div>
         <div className="am-grid">
-          <div><small>Visat pris · {w.observed_on}</small>{price(w.displayed_price)}</div>
-          <div><small>Minimiorder för varumärket</small>{price(w.brand_order_minimum)}</div>
+          <div><small>Visat pris · {w.observed_on}</small>{referencePrice(w,w.displayed_price)} {w.price_basis||""}</div>
+          <div><small>Minimiorder för varumärket</small>{referencePrice(w,w.brand_order_minimum)}</div>
           <div><small>Säljenheter per kolli</small>{w.sales_units_per_case_if_known??"Okänt"}</div>
         </div>
+        <PurchaseInfo d={d}/>
+        {m.proposed_alt_sv&&<p>Föreslagen bildtext · {m.proposed_alt_sv}</p>}
         {w.note_sv&&<p>{w.note_sv}</p>}
         <ul>{m.facts_to_verify.map(f=><li key={f}>{f}</li>)}</ul>
         {used&&<button onClick={()=>start(used)}>Redigera {used.sku}</button>}
@@ -293,6 +329,7 @@ function ProductForm({channel,item,products,edit,submit,cancel,previews,source}:
     <div className="am-row"><h2>{edit?item.name:"Ny artikel"}</h2><button type="button" onClick={cancel}>Stäng</button></div>
     {source&&<aside>
       {research&&<p><b>Att utreda</b> · Granska grossistens villkor innan den här artikeln kan bli synlig.</p>}
+      <PurchaseInfo d={source}/>
       {source.metadata.possible_cross_listing&&<p>Kontrollera eventuell dubblett och säljenhet innan du publicerar.</p>}
       {buyingUrl(source)&&
         <a href={buyingUrl(source)} target="_blank" rel="noopener noreferrer">Öppna hos {source.metadata.platform} <ArrowUpRight size={15}/></a>}
@@ -538,7 +575,7 @@ function Console(){
           {p.images[0]&&<img alt="" src={imageSource(p.images[0],data.previews||{})} referrerPolicy="no-referrer"/>}
           <div className="am-grow"><strong>{p.name} {p.variant}</strong><small>{p.sku} · {methods[p.mode]} · {p.active?"Aktiv":"Utkast"}{sources.get(p.draftRef||"")?.metadata.status==="research"?" · Att utreda":""}{sources.get(p.draftRef||"")?.metadata.possible_cross_listing?" · Möjlig dubblett":""}</small></div>
           <div><span>{p.price_ore===null?"Kundpris saknas":sek(p.price_ore)}</span><small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></div>
-          <b className={p.stock!==null&&p.stock<=p.threshold?"am-red":""}>{p.stock===null?"Saldo saknas":p.stock+(p.mode==="stock"?" st":" platser")}</b>
+          <b className={p.stock!==null&&p.stock<=p.threshold?"am-red":""}>{p.stock===null?(p.mode==="supplier"?"Kapacitet saknas":"Saldo saknas"):p.stock+(p.mode==="stock"?" st":" platser")}</b>
           {tab===1&&<form className="am-row" key={p.stock??"empty"} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
             <input name="stock" aria-label={"Antal "+p.name} type="number" min="0" required defaultValue={p.stock??""}/><button>Spara antal</button></form>}
           {p.draftRef&&<Supplier p={p} d={sources.get(p.draftRef)}/>}

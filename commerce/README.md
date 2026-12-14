@@ -62,3 +62,7 @@ Databasen sparar stabila bildreferenser. Servern skapar tidsbegränsade länkar 
 Under Butiker → Inköp går det att söka på namn, SKU, leverantör och EAN. Sortiment och Lager visar en notis när en aktiv lagervara når sin varningsgräns. Okänt saldo har en separat påminnelse för inventering. Varje länk hämtas från den valda butikens interna produktunderlag. Den öppnar artikeln hos Faire eller Ankorstore. Kontrollera variant, kolli, minimiorder och frakt innan du beställer. Extra granskning markeras för möjliga dubbletter och osäkra villkor.
 
 I en betald order syns länken även på orderraden fram till leverans. Inga beställningar läggs hos grossisten automatiskt. Hönsgårdens förhandslänk visar en fryst kopia av kunduppgifter om varorna som uppdateras separat från admin. Inköpspriser och grossistlänkar ingår bara i admin.
+
+## Listpris och bildgranskning
+
+Administratören ser leverantörens belopp i källvalutan med angiven momsgrund. Inköpstaket avser hela kostnaden i SEK inklusive inleverans. Skillnaden mellan listunderlag och tak är preliminär. Registrera verifierad kostnad separat. Varje leverantörsvariant länkas direkt till sin produktsida. Länken för bildgranskning är bara till för internt bruk. En bildreferens ska aldrig kopieras till butikens bildfält utan bekräftad bildrätt och variant. Utred slutmarkerade varor innan de tas in. Beställningsvaror utan känd kapacitet kan ligga kvar som dolda utkast.
