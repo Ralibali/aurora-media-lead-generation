@@ -95,7 +95,8 @@ async function channelReady(channel:string){
 async function salesTotals(channel:string){
   const scoped=await db.rpc("am_mode_totals",{p_channel:channel,p_mode:checkoutMode});
   if(!scoped.error)return {figures:scoped.data,scope:checkoutMode};
-  if(scoped.error.code!=="PGRST202")throw new Error("storage");
+  // PostgREST answers 404 (PGRST202) for a function it does not know. Any other error stops the list.
+  if(scoped.status!==404&&scoped.error.code!=="PGRST202")throw new Error("storage");
   return {figures:result(await db.rpc("am_totals",{p_channel:channel})),scope:"all"};
 }
 async function deliver(channel:string,id:string){

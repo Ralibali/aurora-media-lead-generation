@@ -76,6 +76,7 @@ globalThis.fetch=async(input,init)=>{
     if(u.pathname==="/rest/v1/rpc/am_mode_totals"){
       totalsCalls.push(await req.json());
       if(modeTotals==="missing")return Response.json({code:"PGRST202",message:"Could not find the function public.am_mode_totals"},{status:404});
+      if(modeTotals==="unknown")return Response.json({message:"Not found"},{status:404});
       if(modeTotals==="broken")return Response.json({code:"XX000",message:"simulated database failure"},{status:500});
       return json({orders:1,gross:21900,cost:5300,refunds:0,extras:0,open:1});
     }
@@ -237,6 +238,8 @@ try{
   modeTotals="missing";
   const mixed=await admin("hons","list",{});
   assert.equal(mixed.totalsScope,"all");assert.equal(mixed.totals.gross,0);
+  modeTotals="unknown";
+  assert.equal((await admin("hons","list",{})).totalsScope,"all");
   modeTotals="broken";
   assert.ok((await admin("hons","list",{})).error);
   modeTotals="ok";
