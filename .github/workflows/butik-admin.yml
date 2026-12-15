@@ -1,7 +1,7 @@
 name: Butik · server och admin
 on:
   pull_request:
-    paths: ['supabase/migrations/*_aurora_stores.sql','supabase/migrations/*_hons_checkout.sql','src/pages/admin/Butiker.tsx','src/pages/admin/butiker.css','supabase/functions/butik/**','commerce/**','.github/workflows/butik-admin.yml']
+    paths: ['supabase/migrations/*_aurora_stores.sql','supabase/migrations/*_hons_checkout.sql','src/pages/admin/Butiker.tsx','src/pages/admin/PurchaseCartPanel.tsx','src/pages/admin/purchasingCart*','src/pages/admin/butiker.css','supabase/functions/butik/**','commerce/**','.github/workflows/butik-admin.yml']
 permissions:
   contents: read
 jobs:
@@ -36,7 +36,7 @@ jobs:
       - name: Administration med simulerad server
         run: |
           mkdir -p /tmp/butik-admin
-          cp src/pages/admin/Butiker.tsx src/pages/admin/butiker.css commerce/check-admin.mjs /tmp/butik-admin/
+          cp src/pages/admin/Butiker.tsx src/pages/admin/PurchaseCartPanel.tsx src/pages/admin/purchasingCart.ts src/pages/admin/butiker.css commerce/check-admin.mjs /tmp/butik-admin/
           cp commerce/review-shell.tsx /tmp/butik-admin/AdminShell.tsx
           cp supabase/functions/butik/rules.mjs /tmp/butik-admin/
           cd /tmp/butik-admin
@@ -45,11 +45,14 @@ jobs:
           node check-admin.mjs
           ./node_modules/.bin/tsc --noEmit --skipLibCheck --strict --allowJs --target ES2022 --moduleResolution bundler --module ESNext --jsx react-jsx --types vite/client --resolveJsonModule Butiker.tsx
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
         with:
           name: Aurora-provadmin
           path: |
             /tmp/butik-admin/provadmin.html
             /tmp/butik-admin/admin.png
+            /tmp/butik-admin/purchase-cart-*.png
+            /tmp/butik-admin/admin-failure.*
           retention-days: 30
       - name: Deno
         run: |

@@ -92,6 +92,18 @@ Under Butiker → Inköp går det att söka på namn, SKU, leverantör och EAN. 
 
 I en betald order syns länken även på orderraden fram till leverans. Inga beställningar läggs hos grossisten automatiskt. Hönsgårdens förhandslänk visar en fryst kopia av kunduppgifter om varorna som uppdateras separat från admin. Inköpspriser och grossistlänkar ingår bara i admin.
 
+### Tillfällig inköpskorg
+
+Välj artiklar under Inköp och ange önskat antal säljenheter. Varje butik har en egen korg som finns kvar när du byter adminflik eller öppnar en artikel. Korgen försvinner när du lämnar sidan eller laddar om. Knappen Visa korgen går direkt till underlaget, även på mobil. Hämta CSV-filen för att behålla urvalet. Korgen ändrar varken lager, produktdata, priser eller butikens öppningsstatus.
+
+Kolliförslag kräver att underlaget har ett helt, positivt kolliantal och att du har kontrollerat rätt variant och säljenhet hos leverantören. Förslaget ändrar inte ditt antal förrän du väljer Använd. Radbelopp kräver känd valuta och att du kontrollerar listpris, prisenhet och momsgrund. Ett pris per kolli räknas bara på kontrollerade hela kollin. Okänt pris, okänd valuta eller okänd momsgrund ger inget beräknat radbelopp. En saknad valuta antas aldrig vara SEK.
+
+Korgen grupperas per leverantör, plattform, varumärke och valuta. Netto och brutto visas var för sig; inget sammanlagt belopp skapas över valutor eller momsgrunder. Minimiorderns momsgrund finns inte som separat uppgift i det äldre grossistunderlaget. Den måste därför kontrolleras för gruppen. Jämförelsen görs först när alla gruppens radbelopp är kända och har samma momsgrund som minimiordern. Olika minimiorder för samma grupp, saknat varumärke eller ett ofullständigt underlag stoppar jämförelsen. Ändrade källuppgifter nollställer berörda kontroller i korgen.
+
+CSV-filen innehåller valda antal, våra och leverantörens artikelnummer, källa, datum, valuta, prisgrund och kvarstående kontrollpunkter. Okända uppgifter anges uttryckligen. Text som annars skulle tolkas som en kalkylbladsformel skyddas i exporten. Filen är ett internt inköpsunderlag; ingen beställning skickas och inga leverantörskonton kontaktas. Frakt, tillgänglighet och leverantörens villkor måste fortfarande bekräftas.
+
+Beräkning och export testas med `npm test -- src/pages/admin/purchasingCart.test.ts`. `commerce/check-admin.mjs` provar den riktiga adminvyn med en isolerad, simulerad server på 375 och 1440 pixlar, inklusive kanalbyte, kollipris, momsgränser, export och oförändrat lager. Alla leverantörsposter i provvyn är fiktiva. Butik-admin-jobbet i CI kopierar de tre adminmodulerna till provmiljön och bygger dem där; inga nya paket behövs.
+
 ## Listpris och bildgranskning
 
 Administratören ser leverantörens belopp i källvalutan med angiven momsgrund. Inköpstaket avser hela kostnaden i SEK inklusive inleverans. Skillnaden mellan listunderlag och tak är preliminär. Registrera verifierad kostnad separat. Varje leverantörsvariant länkas direkt till sin produktsida. Länken för bildgranskning är bara till för internt bruk. En bildreferens ska aldrig kopieras till butikens bildfält utan bekräftad bildrätt och variant. Utred slutmarkerade varor innan de tas in. Beställningsvaror utan känd kapacitet kan ligga kvar som dolda utkast.

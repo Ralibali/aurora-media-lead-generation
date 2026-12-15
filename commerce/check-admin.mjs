@@ -8,10 +8,12 @@ await writeFile('index.html','<meta name="viewport" content="width=device-width,
 await writeFile('check.tsx','import {createRoot} from "react-dom/client"; import App from "./Butiker";createRoot(document.querySelector("#root")!).render(<App/>);');
 const server=await createServer({esbuild:{jsx:'automatic'},server:{host:'127.0.0.1'}});
 await server.listen();const browser=await chromium.launch(process.env.CHROMIUM_EXECUTABLE_PATH?{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH}:{channel:'chrome'});
+let pageUnderTest;
 try{
   for(const width of [375,1440]){
     const p=await browser.newPage({viewport:{width,height:900}});
-    p.setDefaultTimeout(5000);
+    pageUnderTest=p;
+    p.setDefaultTimeout(15000);
     const errors=[];
     p.on('pageerror',e=>errors.push(String(e)));
     await p.goto(server.resolvedUrls.local[0]);
@@ -125,8 +127,11 @@ try{
     await p.getByText('Spara artikel',{exact:true}).click();
     await p.getByText('Saldo saknas',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Produktutkast',exact:true}).click();
+    await p.locator('fieldset:not([disabled]) .am-import').waitFor({state:'attached'});
     await p.getByText("Importera lager och kundpriser",{exact:true}).click();
+    await picker.waitFor({state:'visible'});
     await picker.setInputFiles(inventoryFile([{...stock[0],antal:0}]));
+    await p.getByText('1 rad · 1 valbar · 0 tomma · 0 stoppade',{exact:true}).waitFor();
     await p.getByLabel("Jag har kontrollerat valda varor",{exact:false}).check();
     await trigger.click();
     await p.getByText(/1 dolda artiklar sparade|1 dold artikel sparad/).waitFor();
@@ -196,6 +201,88 @@ try{
     assert.equal(await purchase.getByRole('link',{name:'Granska hos America A/S · HG01'}).getAttribute('href'),'https://america-thisted.dk/shop/123-test/123-exempel/');
     assert.equal(await purchase.getByRole('link',{name:'Granska bildreferens'}).count(),0);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+    await p.goto(server.resolvedUrls.local[0]+'#purchase-cart');await p.reload();
+    await p.getByText('Stängd · Kassan ej ansluten',{exact:true}).waitFor();
+    await p.getByRole('button',{name:'Inköp',exact:true}).click();
+    const basket=p.getByRole('complementary',{name:'Inköpskorg'});
+    const choose=async kind=>p.getByRole('checkbox',{name:'Välj CART-'+kind+' · Provartikel '+kind,exact:true}).check();
+    await choose('EUR');
+    await p.getByLabel('Antal CART-EUR',{exact:true}).fill('7');
+    await basket.getByText('Kontrollera pris och kolli · CART-EUR',{exact:true}).click();
+    assert.equal(await basket.getByRole('button',{name:/Använd .*säljenheter/}).count(),0);
+    await basket.getByLabel('Kolli kontrollerat CART-EUR',{exact:true}).check();
+    assert.equal(await p.getByLabel('Antal CART-EUR',{exact:true}).inputValue(),'7');
+    await basket.getByLabel('Listpriset gäller CART-EUR',{exact:true}).selectOption('unit');
+    await basket.getByLabel('Listpris kontrollerat CART-EUR',{exact:true}).check();
+    await basket.getByRole('button',{name:'Använd 12 säljenheter (2 kollin)',exact:true}).click();
+    assert.equal(await p.getByLabel('Antal CART-EUR',{exact:true}).inputValue(),'12');
+    const euro=basket.getByRole('region',{name:'Inköpsgrupp Provleverantör · Provmärke · EUR',exact:true});
+    await euro.getByText('120,00 EUR',{exact:true}).first().waitFor();
+    await euro.getByText('Kontrollera minimiordern',{exact:true}).click();
+    await euro.getByLabel('Minimiorderns momsgrund Provmärke EUR',{exact:true}).selectOption('net');
+    await euro.getByLabel('Minimiorder kontrollerad Provmärke EUR',{exact:true}).check();
+    await euro.getByText('Det kontrollerade varubeloppet når minimiordern.',{exact:true}).waitFor();
+
+    await choose('GROSS');
+    await basket.getByText('Kontrollera pris och kolli · CART-GROSS',{exact:true}).click();
+    await basket.getByLabel('Listpriset gäller CART-GROSS',{exact:true}).selectOption('unit');
+    await basket.getByLabel('Listpris kontrollerat CART-GROSS',{exact:true}).check();
+    assert.equal(await euro.getByLabel('Minimiorder kontrollerad Provmärke EUR',{exact:true}).isChecked(),false);
+    await euro.getByLabel('Minimiorderns momsgrund Provmärke EUR',{exact:true}).selectOption('net');
+    await euro.getByLabel('Minimiorder kontrollerad Provmärke EUR',{exact:true}).check();
+    await euro.getByText('Listpriser och minimiorder har olika momsgrund. Beloppen kan inte jämföras.',{exact:true}).waitFor();
+    await euro.getByText('Känt belopp · 1 av 2 rader exkl. moms',{exact:true}).waitFor();
+    await euro.getByText('Känt belopp · 1 av 2 rader inkl. moms',{exact:true}).waitFor();
+
+    await choose('DKK');await choose('UNKNOWN');await choose('CASE');
+    await p.getByLabel('Antal CART-UNKNOWN',{exact:true}).fill('3');
+    await basket.getByText('Kontrollera pris och kolli · CART-CASE',{exact:true}).click();
+    await basket.getByLabel('Listpriset gäller CART-CASE',{exact:true}).selectOption('case');
+    await basket.getByLabel('Listpris kontrollerat CART-CASE',{exact:true}).check();
+    await basket.getByLabel('Kolli kontrollerat CART-CASE',{exact:true}).check();
+    await basket.getByLabel('Antal i korgen CART-CASE',{exact:true}).fill('8');
+    await basket.getByText('60,00 EUR',{exact:true}).waitFor();
+    assert.equal(await basket.getByRole('region').count(),3);
+    await p.getByRole('button',{name:'Visa korgen (5)',exact:true}).click();
+    assert.equal(await p.evaluate(()=>document.activeElement?.id),'am-purchase-cart');
+    assert.equal(await p.locator('a[href*="faire.com.invalid"]').count(),0);
+    await p.getByLabel('Antal CART-UNKNOWN',{exact:true}).fill('0');
+    assert.ok(await basket.getByRole('button',{name:'Exportera CSV',exact:true}).isDisabled());
+    await p.getByLabel('Antal CART-UNKNOWN',{exact:true}).fill('3');
+    const purchasingDownload=p.waitForEvent('download');
+    await basket.getByRole('button',{name:'Exportera CSV',exact:true}).click();
+    const download=await purchasingDownload;
+    assert.equal(download.suggestedFilename(),'inkopsunderlag-hons.csv');
+    const purchasingCsv=await readFile(await download.path(),'utf8');
+    assert.ok(purchasingCsv.includes("\"'=SUM(1)\"")&&purchasingCsv.includes('"DKK"')&&purchasingCsv.includes('"Okänd"'));
+    assert.ok(!purchasingCsv.includes('faire.com.invalid')&&!purchasingCsv.includes('"SEK"'));
+    const caseLine=purchasingCsv.split('\r\n').find(line=>line.includes('"CART-CASE"'));
+    assert.ok(caseLine.includes('"8"')&&caseLine.includes('"60,00"')&&caseLine.includes('"Per kolli"'));
+    assert.ok(purchasingCsv.includes('Ingen beställning är lagd'));
+    assert.equal(await p.getByRole('alert').count(),0);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Purchase cart width '+width);
+    await p.screenshot({path:'purchase-cart-'+width+'.png',fullPage:true});
+
+    await p.getByRole('button',{name:'Sortiment',exact:true}).click();
+    const unchanged=p.locator('.am-box').filter({hasText:'CART-EUR · Lagervara · Utkast'});
+    await unchanged.getByText('1 st',{exact:true}).waitFor();
+    assert.match(await unchanged.innerText(),/199/);
+    await p.getByText('Stängd · Kassan ej ansluten',{exact:true}).waitFor();
+    await p.getByRole('button',{name:'Inköp',exact:true}).click();
+    await basket.getByText('5 valda',{exact:true}).waitFor();
+    await p.locator('#am-channel').selectOption('odling');
+    await p.getByRole('button',{name:'Inköp',exact:true}).click();
+    await basket.getByText('0 valda',{exact:true}).waitFor();
+    await p.locator('#am-channel').selectOption('hons');
+    await p.getByRole('button',{name:'Inköp',exact:true}).click();
+    await basket.getByText('5 valda',{exact:true}).waitFor();
+    await p.reload();
+    await p.getByRole('button',{name:'Inköp',exact:true}).click();
+    await basket.getByText('0 valda',{exact:true}).waitFor();
+    await choose('EUR');
+    await basket.getByRole('button',{name:'Rensa korgen',exact:true}).click();
+    await basket.getByText('0 valda',{exact:true}).waitFor();
     assert.deepEqual(errors,[]);
     console.log('Admin OK',width);await p.close();
   }
@@ -215,4 +302,10 @@ try{
   await standalone.getByText('Gårdsskylt',{exact:true}).waitFor({timeout:5000});
   await standalone.screenshot({path:'admin.png',fullPage:true});
   await standalone.close();
+}catch(error){
+  if(pageUnderTest&&!pageUnderTest.isClosed()){
+    await writeFile('admin-failure.html',await pageUnderTest.content());
+    await pageUnderTest.screenshot({path:'admin-failure.png',fullPage:true});
+  }
+  throw error;
 }finally{await browser.close();await server.close();}

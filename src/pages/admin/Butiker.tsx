@@ -1,6 +1,8 @@
 import {useCallback,useEffect,useRef,useState, type ReactNode} from "react";
 import {ArrowUpRight,Bell,Box,Check,Cog,FileClock,ListOrdered,PackagePlus,RefreshCw,Search,ShoppingBag,Truck} from "lucide-react";
 import AdminShell,{adminFetch} from "./AdminShell";
+import PurchaseCartPanel,{PurchaseChoice,PurchaseQuantity} from "./PurchaseCartPanel";
+import {emptyPurchaseCart,purchaseItem,supplierProductUrl,type PurchaseCart} from "./purchasingCart";
 import "./butiker.css";
 
 const shops={hons:["Hönsgården","honsgarden.se"],odling:["Odlingsdagboken","odlingsdagboken.com"],agility:["AgilityManager","agilitymanager.se"]};
@@ -33,18 +35,13 @@ type Draft = {
 };
 
 function buyingUrl(d?:Draft){
-  const u=d?.metadata.internal_source_url;
-  if(!u)return "";
-  if(d?.metadata.platform==="America A/S"&&/^https:\/\/america-thisted\.dk\/shop\/\d+-[a-z0-9-]+\/\d+-[a-z0-9-]+\/$/.test(u))return u;
-  if(d?.metadata.platform==="HEKA"&&/^https:\/\/www\.heka-brutgeraete\.de\/en\/products\/[a-z0-9-]+\?variant=\d+$/.test(u))return u;
-  if(d?.metadata.platform==="Faire"&&/^https:\/\/www\.faire\.com\/sv\/product\/p_[a-zA-Z0-9_-]+$/.test(u))return u;
-  if(d?.metadata.platform==="Ankorstore"&&/^https:\/\/www\.ankorstore\.com\/brand\/[a-zA-Z0-9_%-]+\/[a-zA-Z0-9_%-]+-\d+$/.test(u))return u;
-  return "";
+  return supplierProductUrl(d);
 }
 type Snapshot=Draft["metadata"]["wholesale_snapshot"];
 function referencePrice(w:Snapshot,amount:number|null){
   if(amount==null)return "Saknas";
-  if(!w.currency||w.currency==="SEK")return sek(Math.round(amount*100));
+  if(!w.currency)return new Intl.NumberFormat("sv-SE",{maximumFractionDigits:2}).format(amount)+" · valuta saknas";
+  if(w.currency==="SEK")return sek(Math.round(amount*100));
   if(!["DKK","EUR"].includes(w.currency))return "Kontrollera valuta";
   return new Intl.NumberFormat("sv-SE",{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount)+" "+w.currency;
 }
@@ -86,9 +83,11 @@ function Supplier({p,d,full=false}:{p?:Product;d?:Draft;full?:boolean}){
       {label}{m.platform} <ArrowUpRight size={15}/></a>:<small>{vendor||p.sku} · Inköpslänk saknas</small>}
   </div>;
 }
-function Purchasing({products,sources,start}:{products:Product[];sources:Map<string,Draft>;start:(product:Product)=>void}){
-  const [query,search]=useState(""),[view,choose]=useState("all");
+function Purchasing({products,sources,start,channel,cart,onCart}:{products:Product[];sources:Map<string,Draft>;start:(product:Product)=>void;channel:Channel;cart:PurchaseCart;onCart:(cart:PurchaseCart)=>void}){
+  const [query,search]=useState(""),[view,choose]=useState("all"),[currency,setCurrency]=useState("");
   const pool=products.filter(p=>p.mode!=="print");
+  const purchaseItems=pool.map(p=>purchaseItem(p,sources.get(p.draftRef||""),channel));
+  const purchaseBySku=new Map(purchaseItems.map(item=>[item.sku,item]));
   const options:[string,string,(p:Product)=>boolean][]=[
     ["all","Alla",()=>true],["low","Fyll på",needsStock],["unknown","Saldo saknas",waitingForCount],
     ["review","Granska först",p=>{const m=sources.get(p.draftRef||"")?.metadata;return m?.status==="research"||!!m?.possible_cross_listing;}],
@@ -101,34 +100,53 @@ function Purchasing({products,sources,start}:{products:Product[];sources:Map<str
   ];
   const rank=(p:Product)=>needsStock(p)?p.stock===0?0:1:waitingForCount(p)?2:3;
   const selected=options.find(([id])=>id===view)??options[0];
-  const rows=pool.filter(selected[2]).filter(p=>{
+  const rows=pool.filter(selected[2]).filter(p=>!currency||(purchaseBySku.get(p.sku)?.currency||"unknown")===currency).filter(p=>{
     const m=sources.get(p.draftRef||"")?.metadata;
     return [p.sku,p.name,p.variant,p.supplier,m?.supplier,m?.brand,m?.platform,m?.ean,m?.supplier_sku].join(" ").toLowerCase().includes(query.trim().toLowerCase());
   }).sort((a,b)=>rank(a)-rank(b)||a.supplier.localeCompare(b.supplier,"sv")||a.sku.localeCompare(b.sku,"sv"));
-  return <section aria-label="Inköpslista">
-    <h2>Inköp</h2>
-    <p>Länken öppnar varan hos grossisten. Kontrollera variant, kolli och frakt där innan du beställer.</p>
-    <div className="am-row">
+  return <section aria-label="Inköpslista" className="am-purchasing">
+    <div className="am-purchase-heading"><h2>Inköp</h2>
+      <button type="button" aria-controls="am-purchase-cart" onClick={()=>{
+        const basket=document.getElementById("am-purchase-cart");basket?.focus({preventScroll:true});basket?.scrollIntoView({block:"start"});
+      }}>Visa korgen ({Object.keys(cart.entries).length})</button>
+    </div>
+    <p>Välj artiklar och önskat antal. Kontrollera variant, prisgrund, kolli och frakt hos grossisten innan du beställer.</p>
+    <div className="am-purchase-workspace"><div className="am-purchase-card">
+    <header className="am-purchase-card-head"><h3>Artikelval</h3><span>{rows.length} artiklar</span></header>
+    <div className="am-purchase-toolbar">
       <input className="am-grow" type="search" aria-label="Sök inköp" placeholder="Vara, leverantör eller EAN" value={query} onChange={e=>search(e.target.value)}/>
       <select aria-label="Filtrera inköp" value={view} onChange={e=>choose(e.target.value)}>
         {options.map(([id,label,test])=><option key={id} value={id}>{label} ({pool.filter(test).length})</option>)}
+      </select>
+      <select aria-label="Inköpsvaluta" value={currency} onChange={e=>setCurrency(e.target.value)}>
+        <option value="">Alla valutor</option><option value="SEK">SEK</option><option value="EUR">EUR</option><option value="DKK">DKK</option><option value="unknown">Valuta saknas</option>
       </select>
     </div>
     {!rows.length&&<p>Inga varor i urvalet.</p>}
     {rows.map(p=>{
       const d=sources.get(p.draftRef||"");
       const w=d?.metadata.wholesale_snapshot;
-      return <article className="am-box am-row" key={p.sku}>
-        <div className="am-grow">
+      const item=purchaseBySku.get(p.sku)!;
+      return <article className={"am-purchase-article"+(cart.entries[p.sku]?" am-purchase-selected":"")} key={p.sku}>
+        <PurchaseChoice item={item} cart={cart} onChange={onCart}/>
+        <div className="am-purchase-article-main">
           <small>{p.sku} · {p.active?"Aktiv":"Utkast"}{p.variant?" · "+p.variant:""}</small>
           <strong>{p.name}</strong>
-          <small className={needsStock(p)?"am-red":""}>{p.stock===null?(p.mode==="supplier"?"Beställningskapacitet saknas":"Saldo saknas"):p.mode==="stock"?(needsStock(p)?"Fyll på · ":"")+p.stock+" kvar · varning vid "+p.threshold:"Beställningsvara"}</small>
-          {w&&w.displayed_price!=null&&<small>Listpris {referencePrice(w,w.displayed_price)} {w.price_basis||""} · {w.observed_on}</small>}
-          <button type="button" onClick={()=>start(p)}>Öppna artikel</button>
+          <div className="am-purchase-specs">
+            <div><small>Varumärke · valuta</small><span>{item.brand||"Varumärke saknas"} · {item.currency||"Valuta saknas"}</span></div>
+            <div><small>Lagersaldo</small><span className={needsStock(p)?"am-red":""}>{p.stock===null?(p.mode==="supplier"?"Beställningskapacitet saknas":"Saldo saknas"):p.mode==="stock"?(needsStock(p)?"Fyll på · ":"")+p.stock+" kvar · varning vid "+p.threshold:"Beställningsvara"}</span></div>
+            <div><small>Säljenheter per kolli enligt underlag</small><span>{item.caseUnits??"Behöver kontrolleras"}</span></div>
+            <div><small>Listpris enligt underlag</small><span>{w&&w.displayed_price!=null?<>Listpris {referencePrice(w,w.displayed_price)} {w.price_basis||"· momsgrund saknas"}</>:"Behöver kontrolleras"}</span></div>
+          </div>
+          <small>Källdatum: {item.observedOn||"saknas"}</small>
+          <Supplier p={p} d={d} full/>
+          <div className="am-purchase-article-foot"><button type="button" onClick={()=>start(p)}>Öppna artikel</button>
+            <PurchaseQuantity item={item} cart={cart} onChange={onCart}/>
+          </div>
         </div>
-        <Supplier p={p} d={d} full/>
       </article>;
     })}
+    </div><PurchaseCartPanel channel={channel} items={purchaseItems} cart={cart} onChange={onCart}/></div>
   </section>;
 }
 
@@ -502,6 +520,7 @@ export default function Butiker(){
 }
 function Console(){
   const [channel,select]=useState<Channel>("hons");
+  const [purchaseCarts,setPurchaseCarts]=useState<Record<Channel,PurchaseCart>>(()=>({hons:emptyPurchaseCart(),odling:emptyPurchaseCart(),agility:emptyPurchaseCart()}));
   const [tab,view]=useState(0),[filter,setFilter]=useState(""),[page,paginate]=useState(0),[number,find]=useState(""),[email,setEmail]=useState("");
   const [query,search]=useState(""),[editing,edit]=useState<Product|null>(null);
   const [data,set]=useState<Result|null>(null),[busy,wait]=useState(false),[error,fail]=useState(""),[notice,announce]=useState("");
@@ -562,7 +581,7 @@ function Console(){
         </div>
         <button className="am-save" onClick={()=>next(8)}>Visa inköpslistan</button>
       </div>}
-      {tab===8&&!editing&&<Purchasing products={products} sources={sources} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
+      {tab===8&&!editing&&<Purchasing channel={channel} cart={purchaseCarts[channel]} onCart={cart=>setPurchaseCarts(current=>({...current,[channel]:cart}))} products={products} sources={sources} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
       {tab===7&&!editing&&<StockImport channel={channel} key={channel+data.revision} rows={data.drafts||[]} products={products} submit={submit}/>}
       {tab===7&&!editing&&<Wholesale rows={data.drafts||[]} products={products} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
       {(tab<2||tab===7||tab===8)&&editing&&<ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} source={sources.get(editing.draftRef||"")} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
