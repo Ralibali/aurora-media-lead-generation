@@ -66,7 +66,7 @@ Kundkontrakt:
 
 ### Ordning före aktivering
 
-1. Låt katalogerna vara stängda. Registrera den nya SQL-filen genom **en ny Lovable-migration**, efter redan installerade 0000/0001. Ändra inte deras journal eller historiska SQL-filer. Verifiera att service-role-anropet am_notice_channels ger hons, odling och agility och att publik åtkomst nekas.
+1. Låt katalogerna vara stängda. Registrera den nya SQL-filen genom **en ny Lovable-migration**, efter redan installerade 0000/0001. Ändra inte deras journal eller historiska SQL-filer. Verifiera att service-role-anropet am_notice_channels ger hons, odling och agility och att publik åtkomst nekas. Lovable installerade filen som Drizzle 0002 den 14 december (commit 58a91b2).
 2. Driftsätt handler, rules och notice tillsammans. Utan den nya kapabiliteten eller utan klientlistan returnerar katalogen stängt och checkout stoppas.
 3. Driftsätt och kontrollera respektive klient. Hönsgården #186 har kontraktet vid a66d984. Garden #86 vid d6a67a2 och Agility #85 vid 9f5f597 behöver de separata klientpatcharna: de gamla versionerna saknar villkorsgodkännande och den publika ångerrutten. Verifiera mottagningsbevis och orderlänkar på respektive domän innan den kanalen listas.
 4. Sätt BUTIK_CLIENT_READY_CHANNELS till en kommaavgränsad lista, exempelvis `hons` eller efter verifiering `hons,odling,agility`. Standard är tomt. Flaggan öppnar ingen katalog och tillåter inga skarpa köp på egen hand. Bekräfta testmejl, privata bilder, granskade produktuppgifter och giltiga villkor i testmiljön.
@@ -74,8 +74,14 @@ Kundkontrakt:
 
 ### Reproducerbara kontroller
 
-Kör `node commerce/rules.test.mjs` och `node commerce/database-check.mjs` från reporoten. Den senare använder en tom PGlite-databas. CI kör också SQL-proven mot PostgreSQL. Kör därefter Deno-kontrollen och båda `api-check.mjs` och `channel-api-check.mjs` enligt butik-admin.yml. HTTP-proven använder den riktiga handlern och Stripe-signaturverifieraren med nätverket spärrat; Supabase, Stripe och Resend är simulerade. Kanalmatrisen täcker fel, dubbletter, korskanaler, lagring, villkorsversion, miljöspärrar och misslyckad kvittering efter ett lyckat mejlsvar. Detta verifierar kodkontraktet, inte driftsatta nycklar eller leverantörernas leverans.
+Kör `node commerce/rules.test.mjs` och `node commerce/database-check.mjs` från reporoten. Den senare använder en tom PGlite-databas. CI kör också SQL-proven mot PostgreSQL. Kör därefter Deno-kontrollen och båda `api-check.mjs` och `channel-api-check.mjs` enligt butik-admin.yml. HTTP-proven använder den riktiga handlern och Stripe-signaturverifieraren med nätverket spärrat; Supabase, Stripe och Resend är simulerade. Kanalmatrisen täcker fel, dubbletter, korskanaler, lagring, villkorsversion, miljöspärrar, försäljning per betalningsläge och misslyckad kvittering efter ett lyckat mejlsvar. `commerce/mode-totals-check.sql` provar försäljningssiffrorna i både PGlite och PostgreSQL. Detta verifierar kodkontraktet, inte driftsatta nycklar eller leverantörernas leverans.
 
+
+## Testköp och försäljningssiffror
+
+Admin räknar försäljning, betalda order och order att hantera för det Stripe-läge som servern kör i. När butiken tar skarpa betalningar syns alltså inga testköp i siffrorna. Det kräver funktionen am_mode_totals i `commerce/migrations/20261215_mode_totals.sql`. Registrera filen som **en ny Lovable-migration** efter 0002. Den lägger bara till en läsfunktion och ändrar inga rader. Tills den är installerad räknar admin alla betalda order och säger det med en röd rad under siffrorna.
+
+Ordervyn märker testköp med "Testköp", och följesedeln för ett testköp börjar med "TESTKÖP · skicka inte". Testköp drar från samma lagersaldo som skarpa köp. Återbetala testköpen fullt och lägg tillbaka dem i lagret medan servern fortfarande kör testnyckeln. Servern vägrar nämligen återlägga en order från ett annat betalningsläge. Kontrollera saldot i Lager innan du byter till skarpa nycklar.
 
 ## Drift i Aurora Medias Lovable-projekt
 

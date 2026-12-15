@@ -29,5 +29,21 @@ try{
   await db.exec("begin;\n"+migration+"\ncommit;");
   assert.deepEqual(await db.query("select * from public.am_orders order by channel,id"),orders);
   assert.deepEqual(await db.query("select * from public.am_mail order by channel,id,kind,stamp"),notices);
-  console.log("Store database OK. Three channels, atomic queue, duplicates, permissions and unchanged closed catalogs.");
+  // Sales figures per payment mode. The migration adds a read-only function and changes no rows.
+  const totals=await readFile("commerce/migrations/20261215_mode_totals.sql","utf8");
+  const channelsBefore=await db.query("select * from public.am_channels order by channel");
+  await assert.rejects(()=>db.exec("begin;\n"+totals+"\nselect 1/0;\ncommit;"),/division by zero/);
+  await db.exec("rollback;");
+  assert.equal((await db.query("select to_regprocedure('public.am_mode_totals(text,text)') as fn")).rows[0].fn,null);
+  await db.exec("begin;\n"+totals+"\ncommit;");
+  assert.deepEqual(await db.query("select * from public.am_channels order by channel"),channelsBefore);
+  assert.deepEqual(await db.query("select * from public.am_orders order by channel,id"),orders);
+  await db.exec(await readFile("commerce/mode-totals-check.sql","utf8"));
+  for(const role of ["anon","authenticated"]){
+    await db.exec("set role "+role);
+    await assert.rejects(()=>db.query("select public.am_mode_totals('hons','live')"),/permission denied/);
+    await db.exec("reset role");
+  }
+  await db.exec("begin;\n"+totals+"\ncommit;");
+  console.log("Store database OK. Three channels, atomic queue, duplicates, permissions, unchanged closed catalogs and sales per payment mode.");
 }finally{await db.close();}

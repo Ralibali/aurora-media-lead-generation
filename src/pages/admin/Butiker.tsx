@@ -7,8 +7,8 @@ const shops={hons:["Hönsgården","honsgarden.se"],odling:["Odlingsdagboken","od
 type Channel=keyof typeof shops;
 type Settings={phone?:string;returns?:string;notice?:string;dataReviewed?:boolean;opened:boolean;shipping:number;free:number;email:string;seller:string;reg:string;address:string;delivery:string;terms:string;privacy:string;hero:string;cover:string;intro:string;reviewed:boolean};
 type Product={maker?:string;responsible?:string;identifier?:string;safety?:string;compliance?:boolean;draftRef?:string;sku:string;group:string;variant:string;name:string;category:string;price_ore:number|null;stock:number|null;active:boolean;threshold:number;images:string[];cost:number|null;mode:string;lead:string;featured:boolean;related:string[];vat:number|null;description:string;production:string;prompt:string;supplier:string;sort_order:number};
-type Order={withdrawals?:{at:number;name:string;message:string}[];id:string;customer?:string;name:string;email:string;address?:Record<string,string>;items:{name:string;quantity:number;variant:string;text:string;mode:string;price:number;sku:string;extra:boolean}[];status:string;total:number;refunded:number;note:string;tracking:string;shipping:number;paidAt:number;created:number;restocked:boolean;request?:{at:number;message:string}};
-type Result={previews?:Record<string,string>;mailReady?:boolean;clientReady?:boolean;waiting?:{id:string;kind:string}[];drafts?:Draft[];revision:number;catalog:{products:Product[];settings:Settings};orders:{number:number;body:Order}[];count:number;log:{event:string;revision:number;actor:string;at:string;entity:string}[];totals:{orders:number;gross:number;cost:number;refunds:number;extras:number;open:number};mode:"off"|"test"|"live"};
+type Order={withdrawals?:{at:number;name:string;message:string}[];checkoutMode?:string;id:string;customer?:string;name:string;email:string;address?:Record<string,string>;items:{name:string;quantity:number;variant:string;text:string;mode:string;price:number;sku:string;extra:boolean}[];status:string;total:number;refunded:number;note:string;tracking:string;shipping:number;paidAt:number;created:number;restocked:boolean;request?:{at:number;message:string}};
+type Result={previews?:Record<string,string>;mailReady?:boolean;clientReady?:boolean;waiting?:{id:string;kind:string}[];drafts?:Draft[];revision:number;catalog:{products:Product[];settings:Settings};orders:{number:number;body:Order}[];count:number;log:{event:string;revision:number;actor:string;at:string;entity:string}[];totals:{orders:number;gross:number;cost:number;refunds:number;extras:number;open:number};totalsScope?:"test"|"live"|"all";mode:"off"|"test"|"live"};
 const labels:Record<string,string>={reserved:"Reserverad",expired:"Utgången",paid:"Betald",making:"Tillverkas",packing:"Packas",sent:"Skickad",done:"Slutförd",return:"Retur",review:"Kontroll",refunded:"Återbetald",
   import_catalog:"Sortimentsimport",stage_inventory:"Lagerimport",product:"Produkt",checkout:"Kassa",reserve:"Reservation",note:"Anteckning",open:"Öppen",closed:"Stängd",refund:"Återbetalning",restock:"Återlagt"};
 const stages:Record<string,string[]>={paid:["making","packing","review"],making:["packing","review"],packing:["sent","review"],sent:["done","return","review"],done:["return"],return:["review","done"],review:["packing","making","return","done"]};
@@ -440,7 +440,7 @@ function packingSlip(row:Result["orders"][number],channel:Channel,settings:Setti
   }
   const o=row.body;
   line("button","Skriv ut").onclick=()=>w.print();
-  line("h1",shops[channel][0]+" · Följesedel #"+row.number);
+  line("h1",(o.checkoutMode==="test"?"TESTKÖP · skicka inte · ":"")+shops[channel][0]+" · Följesedel #"+row.number);
   line("p",[o.name,o.address?.line1,o.address?.line2,[o.address?.postal_code,o.address?.city].filter(Boolean).join(" ")].filter(Boolean).join("\n"));
   for(const p of o.items){
     line("article",[p.quantity+" × "+p.name,p.variant,p.sku,p.text].filter(Boolean).join(" · "));
@@ -461,7 +461,7 @@ function OrderCard({row,submit,products,channel,settings,sources}:{sources:Map<s
   const {number,body:o}=row;
   const [show,expand]=useState(false);
   return <details className="am-box" open={show} onToggle={e=>expand(e.currentTarget.open)}>
-    <summary>#{number} · {labels[o.status]} · {date(o.created)} · {sek(o.total)} · {o.name||"Gäst"}</summary>
+    <summary>#{number} · {labels[o.status]}{o.checkoutMode==="test"?" · Testköp":""} · {date(o.created)} · {sek(o.total)} · {o.name||"Gäst"}</summary>
     {show&&<>
     <p>{o.email} · {o.name} · {[o.address?.line1,o.address?.line2,o.address?.postal_code,o.address?.city].filter(Boolean).join(", ")}</p>
     {o.items.map((p,i)=><div className="am-item" key={i}><strong>{p.quantity} × {p.name} {p.variant} · {sek(p.price*p.quantity)}</strong>
@@ -547,12 +547,15 @@ function Console(){
     {t&&<div className="am-stats">
       {[["Försäljning inkl. moms",sek(t.gross-t.refunds)],["Betalda order",t.orders],["Snitt före retur",t.orders?sek(t.gross/t.orders):"–"],["Med tillval",t.extras],["Att hantera",t.open],["Lågt lager",low]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}
     </div>}
+    {t&&data?.totalsScope==="test"&&<small>Siffrorna gäller köp i Stripes testläge.</small>}
+    {t&&data?.totalsScope==="all"&&<small className="am-red">Siffrorna räknar även testköp. Installera databasändringen 20261215_mode_totals i Lovable.</small>}
     <nav aria-label="Butiksadministration">{tabs.map(([name,Icon],i)=><button key={i} disabled={busy} aria-pressed={tab===i} onClick={()=>{if(i!==tab)next(i);}}><Icon size={16}/>{name}{i===8&&low>0&&<b className="am-badge">{low}</b>}</button>)}</nav>
     {error&&<p role="alert">{error}</p>}
     <div role="status">{busy?"Arbetar …":notice&&<span><Check size={16}/> {notice}</span>}</div>
     {data&&<fieldset disabled={busy}>
       <><small>{data.mailReady?"Ordermejl konfigurerade":"Ordermejl behöver anslutas"}</small>
         {data.clientReady===false&&<small>Kundflödet behöver verifieras före öppning.</small>}
+        {data.mode==="test"&&<small>Testläge · Testköp drar från samma lagersaldo som skarpa köp. Återbetala testköpen och lägg tillbaka dem i lagret innan du byter till skarpa nycklar.</small>}
         {!!data.waiting?.length&&<aside className="am-box"><h3>Väntande ordermejl</h3>
           {[...new Set(data.waiting.map(n=>n.id))].map(id=><button key={id} onClick={()=>submit({action:"retry_notice",id})}>Försök igen · {id.slice(0,8)}</button>)}</aside>}</>
       {data&&tab<2&&!editing&&(low>0||noCount>0)&&<div className="am-row am-reminder" role="status">

@@ -11,7 +11,8 @@ const token=btoa(JSON.stringify({alg:"HS256"}))+"."+btoa(JSON.stringify({sub:adm
 const states=new Map(),orders=new Map(),sessions=new Map(),drafts=new Map();
 const queue=[],mailAttempts=[],stripeCalls=[],buckets=[];
 const delivered=new Map();
-let allowed=true,mailOutage=false,markFailure=false,signFailure=false,queueChannels=channels,serial=0,number=100;
+let allowed=true,mailOutage=false,markFailure=false,signFailure=false,queueChannels=channels,serial=0,number=100,modeTotals="ok";
+const totalsCalls=[];
 for(const channel of channels){
   const catalog=saveProduct({products:[],settings:{opened:true,shipping:3900,free:49900,checkoutMode:"test",version:"v1",terms:"Frakt 39 kr. Fri frakt 499 kr.",notice:"Testinformation",reviewed:true,dataReviewed:true,
     phone:"+46700000000",returns:"Testadress",privacy:"https://"+sites[channel]+"/butik/integritet",seller:"Testbolag",address:"Testadress",reg:"Test",email:"test@example.org",delivery:"Testfrakt inom Sverige"}},
@@ -72,6 +73,12 @@ globalThis.fetch=async(input,init)=>{
     }
     if(u.pathname==="/rest/v1/am_log")return json([]);
     if(u.pathname==="/rest/v1/rpc/am_totals")return json({orders:0,gross:0,cost:0,refunds:0,extras:0,open:0});
+    if(u.pathname==="/rest/v1/rpc/am_mode_totals"){
+      totalsCalls.push(await req.json());
+      if(modeTotals==="missing")return Response.json({code:"PGRST202",message:"Could not find the function public.am_mode_totals"},{status:404});
+      if(modeTotals==="broken")return Response.json({code:"XX000",message:"simulated database failure"},{status:500});
+      return json({orders:1,gross:21900,cost:5300,refunds:0,extras:0,open:1});
+    }
     if(u.pathname==="/rest/v1/commerce_ops_stores"){
       const channel=channels.find(c=>u.searchParams.get("shop_domain")==="eq."+sites[c]);
       assert.equal(u.searchParams.get("active"),"eq.true");assert.equal(u.searchParams.get("platform"),"eq.manual");
@@ -223,6 +230,20 @@ try{
     assert.equal(state.catalog.products[0].stock,stock);
     console.log(channel+": checkout, signed payments, four branded notices, delivery retry, closed-catalog withdrawal, refund, cancel and inventory OK.");
   }
+  // Sales figures follow the active Stripe mode, and say so while the database still mixes test and live orders.
+  const scoped=await admin("hons","list",{});
+  assert.equal(scoped.totalsScope,"test");assert.equal(scoped.totals.gross,21900);
+  assert.deepEqual(totalsCalls.at(-1),{p_channel:"hons",p_mode:"test"});
+  modeTotals="missing";
+  const mixed=await admin("hons","list",{});
+  assert.equal(mixed.totalsScope,"all");assert.equal(mixed.totals.gross,0);
+  modeTotals="broken";
+  assert.ok((await admin("hons","list",{})).error);
+  modeTotals="ok";
+  handle=await handler({BUTIK_STRIPE_KEY:"sk_live_fake",BUTIK_LIVE:"enabled"});
+  assert.equal((await admin("hons","list",{})).totalsScope,"live");
+  assert.deepEqual(totalsCalls.at(-1),{p_channel:"hons",p_mode:"live"});
+  handle=await handler();
   // Same visitor/action uses separate opaque rate buckets per channel.
   buckets.length=0;for(const c of channels)await call(c,"receipt",{id:sharedId});assert.equal(new Set(buckets).size,3);
   for(const config of [{BUTIK_CLIENT_READY_CHANNELS:""},{BUTIK_TEST_RECIPIENT:""},{BUTIK_RESEND_KEY:""},{BUTIK_WEBHOOK_SECRET:""},{BUTIK_STRIPE_KEY:"sk_live_fake",BUTIK_LIVE:""}]){

@@ -16,7 +16,7 @@ jobs:
         with:
           node-version: '22'
       - run: node commerce/rules.test.mjs
-      - name: PostgreSQL · behörigheter, reservationer och ordermejl
+      - name: PostgreSQL · behörigheter, reservationer, ordermejl och försäljning per betalningsläge
         run: |
           sudo systemctl start postgresql.service
           sudo -u postgres createdb shop_checks
@@ -32,6 +32,10 @@ jobs:
             cat commerce/migrations/20261214_channel_notices.sql
             echo 'commit;'
             cat commerce/channel-database-check.sql
+            echo 'begin;'
+            cat commerce/migrations/20261215_mode_totals.sql
+            echo 'commit;'
+            cat commerce/mode-totals-check.sql
           ) | sudo -u postgres psql --no-psqlrc --set ON_ERROR_STOP=1 --dbname shop_checks
       - name: Administration med simulerad server
         run: |
