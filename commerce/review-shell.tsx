@@ -11,6 +11,8 @@ function initial(channel:string){
     held.catalog.products.push({...held.catalog.products[0],name:"Testartikel för Gårdsskylt",sku:"HG01",draftRef:"ex-1",mode:"stock",images:[],stock:null,price_ore:location.hash.endsWith("-priced")?19900:null,cost:null,vat:null,active:false});
   }
   const order=pay(held.order,{id:"prov",metadata:{channel,order:held.order.id},currency:"sek",payment_status:"paid",payment_intent:"simulerad",amount_total:29800,customer_details:{email:"test@example.org"},shipping_details:{name:"Testkund",address:{city:"Exempelstad"}}},created);
+  // The sample order was paid with a Stripe test key.
+  Object.assign(order,{checkoutMode:"test"});
   if(channel==="hons"&&location.hash==="#catalog-test-low"){
     const product=held.catalog.products.find((p:{sku:string})=>p.sku==="HG01");
     Object.assign(product,{active:true,stock:1,price_ore:19900,cost:3000,vat:25});
@@ -83,7 +85,7 @@ export async function adminFetch(_path:string,init:RequestInit):Promise<unknown>
     return b.action==="stage_inventory"?{staged:b.entries.length}:{};
   }
   const visible=b.withOrders&&(!b.email||b.email===state.order.email)&&(!b.status||state.order.status===b.status)&&(!b.number||b.number==="1");
-  return structuredClone({catalog:state.catalog,drafts,revision:state.revision,mode:"off",
+  return structuredClone({catalog:state.catalog,drafts,revision:state.revision,mode:"off",totalsScope:"test",
     totals:{orders:1,gross:29800,refunds:state.order.refunded,extras:0,open:["done","refunded","sent"].includes(state.order.status)?0:1},
     orders:visible?[{body:state.order,number:1}]:[],count:visible?1:0,log:state.log});
 }

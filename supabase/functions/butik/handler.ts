@@ -90,6 +90,15 @@ async function queueReady(channel:string){
 async function channelReady(channel:string){
   return mailReady&&clientChannels.has(channel)&&await queueReady(channel);
 }
+// Sales figures count only orders paid in the active Stripe mode. Until the pending
+// am_mode_totals migration is installed, fall back to every paid order and say so.
+async function salesTotals(channel:string){
+  const scoped=await db.rpc("am_mode_totals",{p_channel:channel,p_mode:checkoutMode});
+  if(!scoped.error)return {figures:scoped.data,scope:checkoutMode};
+  // PostgREST answers 404 (PGRST202) for a function it does not know. Any other error stops the list.
+  if(scoped.status!==404&&scoped.error.code!=="PGRST202")throw new Error("storage");
+  return {figures:result(await db.rpc("am_totals",{p_channel:channel})),scope:"all"};
+}
 async function deliver(channel:string,id:string){
   try{
     if(!await channelReady(channel))return false;
@@ -225,11 +234,11 @@ export async function handle(req:Request){
         const [rows,log,totals]=await Promise.all([
           b.withOrders===true?orders.order("number",{ascending:false}).range(page*50,page*50+49):{data:[],count:0,error:null},
           db.from("am_log").select("*").eq("channel",channel).order("revision",{ascending:false}).limit(75),
-          db.rpc("am_totals",{p_channel:channel})]);
+          salesTotals(channel)]);
         const drafts=b.drafts===true?await wholesaleDrafts(channel):undefined;
         const waiting=result(await db.from("am_mail").select("id,kind").eq("channel",channel).is("sent_at",null).limit(100));
         const previews=b.previews===true?await photoLinks(channel,catalog,600):{};
-        return reply({revision,catalog,previews,drafts,waiting,mailReady:await channelReady(channel),clientReady:clientChannels.has(channel),orders:result(rows),count:rows.count,log:result(log),totals:result(totals),mode:!ready?"off":live?"live":"test"});
+        return reply({revision,catalog,previews,drafts,waiting,mailReady:await channelReady(channel),clientReady:clientChannels.has(channel),orders:result(rows),count:rows.count,log:result(log),totals:totals.figures,totalsScope:totals.scope,mode:!ready?"off":live?"live":"test"});
       }
       check(b.revision===revision,"Uppdatera sidan. Lagret eller ordern har ändrats.");
       if(b.action==="stage_inventory"){

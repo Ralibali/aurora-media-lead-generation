@@ -34,7 +34,9 @@ try{
     await p.getByText('Hämta lagerlista (1)').click();
     const csv=await readFile(await (await dl).path(),'utf8');
     assert.ok(csv.includes('A-1')&&csv.includes("'=2+2")&&!csv.includes('Gårdsskylt'));
+    await p.getByText('Siffrorna gäller köp i Stripes testläge.',{exact:true}).waitFor();
     await p.getByRole('button',{name:'Order',exact:true}).click();
+    await p.locator('summary').filter({hasText:'Testköp'}).waitFor();
     await p.locator('summary').click();
     await p.getByText('Personuppgifter',{exact:true}).click();
     const summary=p.waitForEvent('download');
@@ -49,6 +51,7 @@ try{
     const slip=await opening;
     await slip.getByText('Hönsgården · Följesedel #1').waitFor();
     assert.ok((await slip.locator('body').innerText()).includes('Gårdsskylt'));
+    assert.ok((await slip.locator('h1').innerText()).startsWith('TESTKÖP · skicka inte'));
     assert.equal(await slip.locator('form,input,textarea').count(),0);
     await slip.close();
     await p.locator('select[name="status"]').selectOption('making');
