@@ -48,3 +48,61 @@
 .am-shops .am-buy-info{padding:10px 12px;border-radius:8px;background:#f3f5ef;line-height:1.55;margin:6px 0;min-width:0;overflow-wrap:anywhere}
 .am-shops .am-buy-info strong,.am-shops .am-buy-info small{display:block}
 .am-shops .am-source .am-buy-info a{font-size:14px}
+
+/* Scoped purchase workspace: the existing article list and an in-session cart. */
+.am-purchase-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.am-purchase-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.am-purchase-card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.am-purchase-card-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.am-shops .am-purchase-card-head h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.015em}
+.am-purchase-card-head>span{font-size:12px;color:#52685e;font-variant-numeric:tabular-nums}
+.am-shops .am-purchase-card-head button{font-size:13px;padding:6px 10px}
+.am-purchase-toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;background:#f1f4f2;border-bottom:1px solid var(--line)}
+.am-shops .am-purchase-toolbar :is(input,select){min-width:0;max-width:100%;flex:1 1 130px}
+.am-shops .am-purchase-toolbar input[type=search]{flex:1 1 100%;width:100%}
+.am-purchase-article{display:grid;grid-template-columns:20px minmax(0,1fr);gap:12px;padding:16px;border-bottom:1px solid var(--line);min-width:0}
+.am-purchase-article:last-child{border-bottom:0}.am-purchase-selected{background:#f8fbf9}
+.am-purchase-article-main{min-width:0}.am-purchase-article-main>strong{font-size:15px;display:block;margin:4px 0 10px}
+.am-purchase-choice,.am-purchase-check input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;accent-color:#153f31;cursor:pointer}
+.am-purchase-specs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:10px 0}
+.am-purchase-specs>div{min-width:0}.am-purchase-specs span{font-size:13px;font-variant-numeric:tabular-nums}
+.am-shops .am-purchase-specs small{font-size:11px;color:#52685e;margin-bottom:3px}
+.am-purchase-article-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.am-purchase-quantity{display:inline-flex;align-items:center;gap:7px;min-width:0;font-size:12px;color:#52685e}
+.am-shops .am-purchase-quantity input{width:80px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums;padding:7px;min-width:0}
+.am-shops .am-purchase-quantity input[aria-invalid=true]{border-color:#a32626;background:#fdf2f2}
+.am-purchase-basket-body{padding:14px 12px;min-width:0}
+.am-shops .am-purchase-empty{padding:14px 10px;text-align:center;color:#52685e;font-size:14px}
+.am-purchase-group{border:1px solid var(--line);border-radius:9px;margin-bottom:12px;overflow:hidden;min-width:0}
+.am-purchase-group:last-child{margin-bottom:0}
+.am-purchase-group-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 10px;padding:10px 12px;background:#f1f4f2;border-bottom:1px solid var(--line);font-size:14px}
+.am-purchase-group-head small{flex-basis:100%}
+.am-purchase-minimum{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:10px 12px;font-size:12px;border-bottom:1px solid var(--line)}
+.am-purchase-minimum>.am-purchase-flag{flex-basis:100%}
+.am-purchase-flag{display:inline-block;padding:3px 6px;border:1px solid #ecc8c8;background:#fdf2f2;color:#8f2929;border-radius:5px;font-size:12px;font-weight:500;line-height:1.45;overflow-wrap:anywhere}
+.am-purchase-ok{border-color:#bddbc9;background:#eaf5ef;color:#15573c}
+.am-purchase-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.am-purchase-table th{color:#52685e;font-weight:500;text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:12px}
+.am-purchase-table th:first-child{width:42%}.am-purchase-table th:nth-child(2){width:23%}.am-purchase-table th:last-child{width:35%}
+.am-purchase-table td{padding:10px 8px;vertical-align:top;overflow-wrap:anywhere}
+.am-shops .am-purchase-table small{font-size:11px}
+.am-shops .am-purchase-remove{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;font-size:12px;padding:4px 0;min-height:32px;margin-top:4px}
+.am-purchase-table td.am-purchase-detail-cell{padding:0 10px 10px;border-bottom:1px solid var(--line)}
+.am-purchase-review summary{font-size:13px;padding:8px 0;overflow-wrap:anywhere}
+.am-purchase-review-body{padding:6px 2px 10px;min-width:0}
+.am-purchase-review-body>.am-field{font-size:13px}
+.am-purchase-review-body :is(select,button){width:100%;white-space:normal}
+.am-purchase-check{display:flex;align-items:flex-start;gap:9px;font-size:13px;margin:12px 0;cursor:pointer}
+.am-purchase-checks{padding-left:18px;margin:14px 0 0;color:#52685e;font-size:12px}
+.am-purchase-checks li+li{margin-top:5px}
+.am-purchase-group-foot{padding:10px 12px;background:#f1f4f2;border-top:1px solid var(--line);font-size:12px}
+.am-purchase-group-foot>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:6px}
+.am-purchase-group-foot>div>span{flex:1 1 150px}.am-purchase-group-foot>div>strong{font-variant-numeric:tabular-nums}
+.am-purchase-minimum-review{padding:4px 12px;border-top:1px solid var(--line)}
+.am-purchase-basket-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;border-top:1px solid var(--line);background:#f1f4f2}
+.am-purchase-basket-footer>small:last-of-type,.am-purchase-basket-footer>[role=status]{flex-basis:100%;font-size:12px}
+.am-shops .am-purchase-basket-footer button.am-save{color:#fff;background:#153f31}
+.am-shops .am-purchase-basket-footer button.am-save:hover{color:#fff;background:#0f2f24}
+.am-shops .am-purchasing :is(input,select,button,summary):focus-visible{outline:2px solid #153f31;outline-offset:3px}
+@media(min-width:1050px){.am-purchase-workspace{grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:20px}}
+@media(max-width:600px){.am-purchase-article{padding:12px;gap:10px}.am-purchase-basket-body{padding:10px 8px}.am-purchase-table th,.am-purchase-table td{padding-left:6px;padding-right:6px}.am-shops .am-purchase-quantity input{width:70px}.am-purchase-article-foot>button{flex:1 1 auto}}
