@@ -4,7 +4,6 @@ import AdminShell,{adminFetch} from "./AdminShell";
 import PurchaseCartPanel,{PurchaseChoice,PurchaseQuantity} from "./PurchaseCartPanel";
 import {emptyPurchaseCart,purchaseItem,supplierProductUrl,type PurchaseCart} from "./purchasingCart";
 import "./butiker.css";
-import "./shopWorkspace.css";
 
 const shops={hons:["Hönsgården","honsgarden.se"],odling:["Odlingsdagboken","odlingsdagboken.com"],agility:["AgilityManager","agilitymanager.se"]};
 type Channel=keyof typeof shops;
@@ -683,7 +682,7 @@ function Console(){
               <th scope="row">
                 <button className="am-name" onClick={()=>edit(p)}>
                   {p.images[0]&&imageSource(p.images[0],data.previews||{})?<img src={imageSource(p.images[0],data.previews||{})} loading="lazy" alt="" referrerPolicy="no-referrer"/>:<Box size={28}/>}
-                  <span>{p.name}{p.variant?" · "+p.variant:""}<small>{p.sku} · {p.category}</small></span>
+                  <span><span>{p.name}{p.variant?" · "+p.variant:""}</span><small>{p.sku} · {p.category}</small></span>
                 </button>
                 {p.draftRef&&<Supplier p={p} d={sources.get(p.draftRef)}/>}
               </th>
@@ -691,7 +690,7 @@ function Console(){
                 {sources.get(p.draftRef||"")?.metadata.status==="research"&&<small>Att utreda</small>}
                 {sources.get(p.draftRef||"")?.metadata.possible_cross_listing&&<small>Möjlig dubblett</small>}
               </td>
-              <td><b>{p.price_ore===null?"Pris saknas":sek(p.price_ore)}</b><small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></td>
+              <td><b>{p.price_ore===null?"Kundpris saknas":sek(p.price_ore)}</b><small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></td>
               <td>
                 <span className={needsStock(p)?"am-red":""}>{p.stock===null?(p.mode==="stock"?"Saldo saknas":"Kapacitet saknas"):p.stock+(p.mode==="stock"?" st":" platser")}</span>
                 {tab===1?<form key={p.stock??"empty"} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
