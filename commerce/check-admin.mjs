@@ -29,7 +29,7 @@ try{
     await navigate('Sortiment');
     await p.getByText('Ny artikel').click();
     await p.getByRole("dialog",{name:"Artikel"}).waitFor();
-    for(const [name,value] of Object.entries({name:'Skylt',supplier:'=2+2',sku:'A-1',price:'290',category:'Test',stock:'4'}))await p.locator('input[name="'+name+'"]').fill(value);
+    for(const [name,value] of Object.entries({name:'Skylt',supplier:'=2+2',sku:'A-1',price:'290',category:'Test',stock:'4'}))await p.locator('dialog.am-drawer input[name="'+name+'"]').fill(value);
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await p.getByText('Spara artikel').click();
     await p.getByText('Skylt',{exact:true}).waitFor();
@@ -101,9 +101,9 @@ try{
     assert.ok(await prepare.isDisabled());
     await p.getByLabel('Jag har kontrollerat källan',{exact:false}).check();
     await prepare.click();
-    for(const name of ["stock","price","cost"]) assert.equal(await p.locator('input[name="'+name+'"]').inputValue(),"");
-    assert.equal(await p.locator('input[name="active"]').count(),0);
-    for(const [name,value] of Object.entries({sku:"TEST-1",stock:"0",price:"125",cost:"45"}))await p.locator('input[name="'+name+'"]').fill(value);
+    for(const name of ["stock","price","cost"]) assert.equal(await p.locator('dialog.am-drawer input[name="'+name+'"]').inputValue(),"");
+    assert.equal(await p.locator('dialog.am-drawer input[name="active"]').count(),0);
+    for(const [name,value] of Object.entries({sku:"TEST-1",stock:"0",price:"125",cost:"45"}))await p.locator('dialog.am-drawer input[name="'+name+'"]').fill(value);
     await p.getByText('Spara artikel').click();
     await p.getByText('Kopplad till TEST-1',{exact:false}).waitFor();
     await p.getByLabel('Urval av utkast').selectOption('research');
@@ -139,7 +139,8 @@ try{
     const before=await readFile(await (await blankExport).path(),'utf8');
     assert.match(before,/"HG01".*;"Nej";"";"2";"";"";"";""/);
     await p.getByRole('button',{name:'Redigera HG01',exact:true}).click();
-    for(const name of ["stock","price","cost","vat"])assert.equal(await p.locator('input[name="'+name+'"]').inputValue(),"");
+    assert.equal(await p.locator('tbody input[name="stock"]').count(),1);
+    for(const name of ["stock","price","cost","vat"])assert.equal(await p.locator('dialog.am-drawer input[name="'+name+'"]').inputValue(),"");
     await p.getByText('Spara artikel',{exact:true}).click();
     await p.getByText('Saldo saknas',{exact:true}).waitFor();
     await navigate('Produktutkast');
