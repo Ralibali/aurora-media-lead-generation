@@ -1,9 +1,10 @@
 import {useCallback,useEffect,useRef,useState, type ReactNode} from "react";
-import {ArrowUpRight,Bell,Box,Check,Cog,FileClock,ListOrdered,PackagePlus,RefreshCw,Search,ShoppingBag,Truck} from "lucide-react";
+import {Copy,Download,Pencil,Plus,ArrowUpRight,Bell,Box,Check,Cog,FileClock,ListOrdered,PackagePlus,RefreshCw,Search,ShoppingBag,Truck} from "lucide-react";
 import AdminShell,{adminFetch} from "./AdminShell";
 import PurchaseCartPanel,{PurchaseChoice,PurchaseQuantity} from "./PurchaseCartPanel";
 import {emptyPurchaseCart,purchaseItem,supplierProductUrl,type PurchaseCart} from "./purchasingCart";
 import "./butiker.css";
+import "./shopWorkspace.css";
 
 const shops={hons:["Hönsgården","honsgarden.se"],odling:["Odlingsdagboken","odlingsdagboken.com"],agility:["AgilityManager","agilitymanager.se"]};
 type Channel=keyof typeof shops;
@@ -318,6 +319,7 @@ async function stripPhotoMetadata(file:File){
   }finally{bitmap.close();}
 }
 function ProductForm({channel,item,products,edit,submit,cancel,previews,source}:{source?:Draft;previews:Record<string,string>;channel:Channel;item:Product;products:Product[];edit:boolean;submit:(v:object)=>void;cancel:()=>void}){
+  const [relatedQuery,setRelatedQuery]=useState("");
   const [temporary,show]=useState<Record<string,string>>(previews);
   const [images,setImages]=useState(item.images.join("\n"));
   const [mode,setMode]=useState(item.mode);
@@ -344,7 +346,7 @@ function ProductForm({channel,item,products,edit,submit,cancel,previews,source}:
     const value=(key:string,convert:(entry:FormDataEntryValue|null)=>number)=>f.get(key)===""?null:convert(f.get(key));
     submit({action:"product",product:{...Object.fromEntries(f),edit,mode,draftRef:item.draftRef,compliance:f.has("compliance"),active:!fromDraft&&!research&&f.has("active"),featured:f.has("featured"),price_ore:value("price",kr),cost:value("cost",kr),stock:value("stock",Number),threshold:Number(f.get("threshold")),vat:value("vat",Number),sort_order:Number(f.get("sort_order")),related:f.getAll("related"),images:images.split("\n").map(x=>x.trim()).filter(Boolean)}});
   }}>
-    <div className="am-row"><h2>{edit?item.name:"Ny artikel"}</h2><button type="button" onClick={cancel}>Stäng</button></div>
+    <div className="am-row"><h2>{edit?item.name:"Ny artikel"}</h2><button type="button" onClick={e=>{const dialog=e.currentTarget.closest("dialog");if(dialog)dialog.dispatchEvent(new Event("cancel",{cancelable:true}));else cancel();}}>Stäng</button></div>
     {source&&<aside>
       {research&&<p><b>Att utreda</b> · Granska grossistens villkor innan den här artikeln kan bli synlig.</p>}
       <PurchaseInfo d={source}/>
@@ -392,7 +394,8 @@ function ProductForm({channel,item,products,edit,submit,cancel,previews,source}:
     </div>
     <Field label="Intern instruktion för inköp eller tillverkning"><textarea name="production" defaultValue={item.production}/></Field>
     <h3>Föreslå som komplement</h3>
-    <div className="am-row">{products.filter(x=>x.sku!==item.sku).map(p=><label key={p.sku}><input type="checkbox" name="related" value={p.sku} defaultChecked={item.related.includes(p.sku)}/> {p.name} {p.variant}</label>)}{products.length<2&&<small>Fler produkter kan kopplas ihop när de sparats.</small>}</div>
+    <input type="search" aria-label="Sök komplement" placeholder="Sök komplement" value={relatedQuery} onChange={e=>setRelatedQuery(e.target.value)}/>
+    <div className="am-related">{products.filter(x=>x.sku!==item.sku).map(p=><label key={p.sku} hidden={![p.sku,p.name,p.variant].join(" ").toLocaleLowerCase("sv").includes(relatedQuery.toLocaleLowerCase("sv"))}><input type="checkbox" name="related" value={p.sku} defaultChecked={item.related.includes(p.sku)}/> {p.name} {p.variant}</label>)}{products.length<2&&<small>Fler produkter kan kopplas ihop när de sparats.</small>}</div>
     <div className="am-row">
       <label><input type="checkbox" name="featured" defaultChecked={item.featured}/> Visa först</label>
       {fromDraft||research?<b>Sparas som dold artikel</b>:<label><input type="checkbox" name="active" defaultChecked={item.active}/> Synlig när butiken är öppen</label>}
@@ -518,7 +521,23 @@ function OrderCard({row,submit,products,channel,settings,sources}:{sources:Map<s
 export default function Butiker(){
   return <AdminShell title="Butiker" kicker="Aurora Media · Handel"><Console/></AdminShell>;
 }
+function ProductDrawer({children,cancel,busy,error}:{children:ReactNode;cancel:()=>void;busy:boolean;error:string}){
+  const element=useRef<HTMLDialogElement>(null);
+  const dirty=useRef(false);
+  useEffect(()=>{
+    const dialog=element.current!;
+    const previous=document.body.style.overflow;
+    document.body.style.overflow="hidden";
+    dialog.showModal();
+    return ()=>{dialog.close();document.body.style.overflow=previous;};
+  },[]);
+  return <dialog onChangeCapture={e=>{if((e.target as HTMLInputElement).type!=="search")dirty.current=true;}} className="am-drawer" aria-label="Artikel" ref={element} onCancel={e=>{e.preventDefault();if(!busy&&(!dirty.current||confirm("Stäng artikeln utan att spara ändringarna?")))cancel();}}>
+    {error&&<p role="alert">{error}</p>}{children}
+  </dialog>;
+}
 function Console(){
+  const [scope,setScope]=useState(0),[group,setGroup]=useState(""),[order,setOrder]=useState("");
+  const [marked,setMarked]=useState<string[]>([]),[visible,setVisible]=useState(25);
   const [channel,select]=useState<Channel>("hons");
   const [purchaseCarts,setPurchaseCarts]=useState<Record<Channel,PurchaseCart>>(()=>({hons:emptyPurchaseCart(),odling:emptyPurchaseCart(),agility:emptyPurchaseCart()}));
   const [tab,view]=useState(0),[filter,setFilter]=useState(""),[page,paginate]=useState(0),[number,find]=useState(""),[email,setEmail]=useState("");
@@ -549,27 +568,66 @@ function Console(){
   }
   const products=data?.catalog.products||[];
   const sources=new Map((data?.drafts||[]).map(d=>[d.external_id,d]));
-  const items=products.filter(p=>[p.sku,p.name,p.category,p.variant,p.supplier].join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>tab===1?(a.stock??-1)-(b.stock??-1):a.sort_order-b.sort_order);
   const t=data?.totals;
   const low=products.filter(needsStock).length;
   const noCount=products.filter(waitingForCount).length;
   const storefront="https://"+shops[channel][1]+"/butik";
-  return <div className="am-shops">
-    <div className="am-row">
-      <select id="am-channel" aria-label="Butik" value={channel} disabled={busy} onChange={e=>{select(e.target.value as Channel);next(0);}}>
-        {(Object.keys(shops) as Channel[]).map(k=><option key={k} value={k}>{shops[k][0]}</option>)}
+  const categories=[...new Set(products.map(p=>p.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"sv"));
+  const matching=products.filter(p=>(!group||p.category===group)&&
+    [p.sku,p.name,p.category,p.variant,p.supplier,p.identifier].join(" ").toLocaleLowerCase("sv").includes(query.trim().toLocaleLowerCase("sv")));
+  const filters=[
+    ["Alla",matching],
+    ["Aktiva",matching.filter(p=>p.active)],
+    ["Utkast",matching.filter(p=>!p.active)],
+    ["Fyll på",matching.filter(needsStock)],
+    ["Saldo saknas",matching.filter(waitingForCount)]
+  ] as const;
+  const items=[...filters[scope][1]].sort((a,b)=>{
+    if(order==="name")return a.name.localeCompare(b.name,"sv",{numeric:true});
+    if(order==="price")return (a.price_ore??Infinity)-(b.price_ore??Infinity);
+    if(order==="expensive")return (b.price_ore??-1)-(a.price_ore??-1);
+    if(order==="stock"||(!order&&tab===1))return (a.stock??-1)-(b.stock??-1);
+    return a.sort_order-b.sort_order;
+  });
+  const selected=items.filter(p=>marked.includes(p.sku));
+  const checked=items.length>0&&selected.length===items.length;
+  const shown=items.slice(0,visible);
+  function resetTable(){setScope(0);setGroup("");setOrder("");search("");setVisible(25);setMarked([]);}
+  function changeView(index:number){if(index!==tab){resetTable();next(index);window.scrollTo(0,0);}}
+  const opened=data?.catalog.settings.opened;
+  return <div className="am-shops am-studio">
+    <aside className="am-sidebar">
+      <div className="am-store">
+        <select id="am-channel" aria-label="Butik" value={channel} disabled={busy} onChange={e=>{select(e.target.value as Channel);resetTable();next(0);}}>
+          {(Object.keys(shops) as Channel[]).map(k=><option key={k} value={k}>{shops[k][0]}</option>)}
+        </select>
+        {data&&<small className={opened?"is-open":""}>{opened?"Butiken är öppen":"Butiken är stängd"}</small>}
+      </div>
+      <nav aria-label="Butiksadministration">{[0,1,2,3,4,8,7,6,5].map(i=>{
+        const [name,Icon]=tabs[i];
+        return <button key={i} disabled={busy} aria-pressed={tab===i} onClick={()=>changeView(i)}><Icon size={17}/>{name}{i===8&&low>0&&<b className="am-badge">{low}</b>}</button>;
+      })}</nav>
+      <select aria-label="Avdelning" value={tab} disabled={busy} onChange={e=>changeView(Number(e.target.value))}>
+        {tabs.map(([name],i)=><option value={i} key={i}>{name}</option>)}
       </select>
-      <a target="_blank" rel="noreferrer" href={storefront}>Öppna butikssidan <ArrowUpRight size={16}/></a>
-      {data&&<b>{data.catalog.settings.opened?"Öppen":"Stängd"} · {{off:"Kassan ej ansluten",test:"Stripe test",live:"Stripe live"}[data.mode]}</b>}
-      <button disabled={busy} onClick={()=>{edit(null);refresh(n=>n+1);}}><RefreshCw size={15}/> Uppdatera</button>
-    </div>
-    {t&&<div className="am-stats">
+    </aside>
+    <div className="am-workspace">
+      <div className="am-context">
+        <div>{data&&<strong>{opened?"Öppen":"Stängd"} · {{off:"Kassan ej ansluten",test:"Stripe test",live:"Stripe live"}[data.mode]}</strong>}</div>
+        <a target="_blank" rel="noreferrer" href={storefront}>Öppna butikssidan <ArrowUpRight size={15}/></a>
+        <button aria-label="Uppdatera" title="Uppdatera" disabled={busy} onClick={()=>{edit(null);refresh(n=>n+1);}}><RefreshCw size={16}/></button>
+      </div>
+      <div className="am-title">
+        <h1>{tabs[tab][0]}</h1>
+        {data&&tab<2&&<><small role="status">{items.length} av {products.length} artiklar</small>
+          <button className="am-save" disabled={busy} onClick={()=>edit(blank)}><Plus size={17}/>Ny artikel</button></>}
+      </div>
+    {t&&<details className="am-numbers"><summary>Försäljning och order · {t.open} att hantera</summary><div className="am-stats">
       {[["Försäljning inkl. moms",sek(t.gross-t.refunds)],["Betalda order",t.orders],["Snitt före retur",t.orders?sek(t.gross/t.orders):"–"],["Med tillval",t.extras],["Att hantera",t.open],["Lågt lager",low]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}
-    </div>}
+    </div></details>}
     {t&&data?.totalsScope==="test"&&<small>Siffrorna gäller köp i Stripes testläge.</small>}
     {t&&data?.totalsScope==="all"&&<small className="am-red">Siffrorna räknar även testköp. Installera databasändringen 20261215_mode_totals i Lovable.</small>}
-    <nav aria-label="Butiksadministration">{tabs.map(([name,Icon],i)=><button key={i} disabled={busy} aria-pressed={tab===i} onClick={()=>{if(i!==tab)next(i);}}><Icon size={16}/>{name}{i===8&&low>0&&<b className="am-badge">{low}</b>}</button>)}</nav>
-    {error&&<p role="alert">{error}</p>}
+    {error&&!editing&&<p role="alert">{error}</p>}
     <div role="status">{busy?"Arbetar …":notice&&<span><Check size={16}/> {notice}</span>}</div>
     {data&&<fieldset disabled={busy}>
       <><small>{data.mailReady?"Ordermejl konfigurerade":"Ordermejl behöver anslutas"}</small>
@@ -577,34 +635,76 @@ function Console(){
         {data.mode==="test"&&<small>Testläge · Testköp drar från samma lagersaldo som skarpa köp. Återbetala testköpen och lägg tillbaka dem i lagret innan du byter till skarpa nycklar.</small>}
         {!!data.waiting?.length&&<aside className="am-box"><h3>Väntande ordermejl</h3>
           {[...new Set(data.waiting.map(n=>n.id))].map(id=><button key={id} onClick={()=>submit({action:"retry_notice",id})}>Försök igen · {id.slice(0,8)}</button>)}</aside>}</>
-      {data&&tab<2&&!editing&&(low>0||noCount>0)&&<div className="am-row am-reminder" role="status">
+      {data&&tab<2&&(low>0||noCount>0)&&<div className="am-row am-reminder" role="status">
         <Bell size={20} aria-hidden="true"/>
         <div className="am-grow"><strong>{low>0?(low===1?"1 vara behöver fyllas på":low+" varor behöver fyllas på"):"Kontrollera lagret inför öppning"}</strong>
           {noCount>0&&<small>{noCount} {noCount===1?"artikel saknar":"artiklar saknar"} lagersaldo. Kontrollera vad som finns hemma innan du beställer.</small>}
         </div>
-        <button className="am-save" onClick={()=>next(8)}>Visa inköpslistan</button>
+        {products.some(awaitsCount)&&<button onClick={()=>changeView(7)}>Läs in saldon</button>}
+        <button onClick={()=>changeView(8)}>Visa inköpslistan</button>
       </div>}
       {tab===8&&!editing&&<Purchasing channel={channel} cart={purchaseCarts[channel]} onCart={cart=>setPurchaseCarts(current=>({...current,[channel]:cart}))} products={products} sources={sources} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
       {tab===7&&!editing&&<StockImport channel={channel} key={channel+data.revision} rows={data.drafts||[]} products={products} submit={submit}/>}
       {tab===7&&!editing&&<Wholesale rows={data.drafts||[]} products={products} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
-      {(tab<2||tab===7||tab===8)&&editing&&<ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} source={sources.get(editing.draftRef||"")} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
-      {tab<2&&!editing&&<>
-        <div className="am-row"><Search size={16}/><input aria-label="Sök produkt" type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Produkt, artikelnummer, leverantör"/>
-        <button className="am-save" onClick={()=>edit(blank)}><PackagePlus size={16}/> Ny artikel</button>
-        {tab===1&&<button disabled={!items.length} onClick={()=>exportInventory(channel,items)}>Hämta lagerlista ({items.length})</button>}</div>
-        {!items.length&&<p>{query?"Inga träffar.":"Sortimentet är tomt. Nya artiklar sparas som utkast tills du gör dem synliga."}</p>}
-        {products.some(awaitsCount)&&<small>{products.filter(awaitsCount).length} utkast väntar på lagersaldo. Du kan läsa in saldon under Produktutkast.</small>}
-        {items.map(p=><div key={p.sku} className="am-box am-row">
-          {p.images[0]&&<img alt="" src={imageSource(p.images[0],data.previews||{})} referrerPolicy="no-referrer"/>}
-          <div className="am-grow"><strong>{p.name} {p.variant}</strong><small>{p.sku} · {methods[p.mode]} · {p.active?"Aktiv":"Utkast"}{sources.get(p.draftRef||"")?.metadata.status==="research"?" · Att utreda":""}{sources.get(p.draftRef||"")?.metadata.possible_cross_listing?" · Möjlig dubblett":""}</small></div>
-          <div><span>{p.price_ore===null?"Kundpris saknas":sek(p.price_ore)}</span><small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></div>
-          <b className={p.stock!==null&&p.stock<=p.threshold?"am-red":""}>{p.stock===null?(p.mode==="supplier"?"Kapacitet saknas":"Saldo saknas"):p.stock+(p.mode==="stock"?" st":" platser")}</b>
-          {tab===1&&<form className="am-row" key={p.stock??"empty"} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
-            <input name="stock" aria-label={"Antal "+p.name} type="number" min="0" required defaultValue={p.stock??""}/><button>Spara antal</button></form>}
-          {p.draftRef&&<Supplier p={p} d={sources.get(p.draftRef)}/>}
-          <button onClick={()=>edit(p)}>Redigera</button>
-          <button onClick={()=>edit({...p,draftRef:undefined,sku:"",active:false,stock:0,variant:"",compliance:false,identifier:""})}>Kopiera</button>
-        </div>)}
+      {(tab<2||tab===7||tab===8)&&editing&&<ProductDrawer busy={busy} error={error} cancel={()=>edit(null)}><ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} source={sources.get(editing.draftRef||"")} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/></ProductDrawer>}
+      {tab<2&&<>
+        <div className="am-toolbar">
+          <label><Search size={17}/><input aria-label="Sök produkt" type="search" value={query} onChange={e=>{search(e.target.value);setVisible(25);setMarked([]);}} placeholder="Namn, artikelnummer eller leverantör"/></label>
+          <select aria-label="Kategori" value={group} onChange={e=>{setGroup(e.target.value);setVisible(25);setMarked([]);}}>
+            <option value="">Alla kategorier</option>{categories.map(c=><option key={c}>{c}</option>)}
+          </select>
+          <select aria-label="Sortera artiklar" value={order} onChange={e=>setOrder(e.target.value)}>
+            <option value="">{tab===1?"Lägst saldo":"Butikens ordning"}</option>
+            <option value="name">Namn A–Ö</option><option value="price">Lägst pris</option>
+            <option value="expensive">Högst pris</option>{tab!==1&&<option value="stock">Lägst saldo</option>}
+          </select>
+        </div>
+        <div className="am-segments">
+          {filters.map(([label,rows],i)=><button key={label} aria-pressed={scope===i} onClick={()=>{setScope(i);setVisible(25);setMarked([]);}}>{label} ({rows.length})</button>)}
+          <button className="am-export" disabled={!items.length} onClick={()=>exportInventory(channel,selected.length?selected:items)}>
+            <Download size={15}/>{selected.length?"Exportera valda ("+selected.length+")":"Hämta lagerlista ("+items.length+")"}
+          </button>
+          {marked.length>0&&<button onClick={()=>setMarked([])}>Avmarkera alla</button>}
+        </div>
+        {!products.length?<div className="am-box">
+          <h2>Sortimentet är tomt</h2>
+          <button onClick={()=>changeView(7)}>Visa produktutkast ({data.drafts?.length??0})</button>
+        </div>:!items.length?<div className="am-box">Inga träffar. <button onClick={resetTable}>Rensa sökning och filter</button></div>:
+        <div className="am-table">
+          <table aria-label={tabs[tab][0]}>
+            <thead><tr>
+              <th><input type="checkbox" aria-label={"Välj alla "+items.length+" träffar"} checked={checked} ref={el=>{if(el)el.indeterminate=selected.length>0&&!checked;}}
+                onChange={()=>setMarked(checked?[]:items.map(p=>p.sku))}/></th>
+              <th>Namn</th><th>Status</th><th>Pris</th><th>Lager</th><th>Åtgärder</th>
+            </tr></thead>
+            <tbody>{shown.map(p=><tr key={p.sku} className={marked.includes(p.sku)?"is-selected":""}>
+              <td><input type="checkbox" aria-label={"Välj "+p.sku} checked={marked.includes(p.sku)}
+                onChange={()=>setMarked(current=>current.includes(p.sku)?current.filter(id=>id!==p.sku):[...current,p.sku])}/></td>
+              <th scope="row">
+                <button className="am-name" onClick={()=>edit(p)}>
+                  {p.images[0]&&imageSource(p.images[0],data.previews||{})?<img src={imageSource(p.images[0],data.previews||{})} loading="lazy" alt="" referrerPolicy="no-referrer"/>:<Box size={28}/>}
+                  <span>{p.name}{p.variant?" · "+p.variant:""}<small>{p.sku} · {p.category}</small></span>
+                </button>
+                {p.draftRef&&<Supplier p={p} d={sources.get(p.draftRef)}/>}
+              </th>
+              <td><span className={p.active?"am-state live":"am-state"}>{p.active?"Aktiv":"Utkast"}</span>
+                {sources.get(p.draftRef||"")?.metadata.status==="research"&&<small>Att utreda</small>}
+                {sources.get(p.draftRef||"")?.metadata.possible_cross_listing&&<small>Möjlig dubblett</small>}
+              </td>
+              <td><b>{p.price_ore===null?"Pris saknas":sek(p.price_ore)}</b><small>{p.cost===null?"Inköpspris saknas":"Inköp "+sek(p.cost)}</small></td>
+              <td>
+                <span className={needsStock(p)?"am-red":""}>{p.stock===null?(p.mode==="stock"?"Saldo saknas":"Kapacitet saknas"):p.stock+(p.mode==="stock"?" st":" platser")}</span>
+                {tab===1?<form key={p.stock??"empty"} onSubmit={e=>{e.preventDefault();submit({action:"product",product:{...p,edit:true,stock:Number(new FormData(e.currentTarget).get("stock"))}});}}>
+                  <input name="stock" aria-label={"Antal "+p.name} type="number" min="0" required defaultValue={p.stock??""}/><button aria-label={"Spara antal för "+p.name} title="Spara antal"><Check size={16}/></button>
+                </form>:<small>{methods[p.mode]}</small>}
+              </td>
+              <td><button onClick={()=>edit(p)} aria-label={"Redigera "+p.sku} title="Redigera"><Pencil size={16}/></button>
+                <button aria-label={"Kopiera "+p.sku} title="Kopiera" onClick={()=>edit({...p,draftRef:undefined,sku:"",active:false,stock:0,variant:"",compliance:false,identifier:""})}><Copy size={16}/></button>
+              </td>
+            </tr>)}</tbody>
+          </table>
+          {items.length>shown.length&&<button className="am-more" onClick={()=>setVisible(v=>v+25)}>Visa fler · {items.length-shown.length} kvar</button>}
+        </div>}
       </>}
       {tab>=2&&tab<=4&&<>
         {tab===2&&<div className="am-row"><select aria-label="Orderstatus" value={filter} onChange={e=>{setFilter(e.target.value);paginate(0);}}>
@@ -620,5 +720,6 @@ function Console(){
       {tab===5&&<SettingsForm key={data.revision} s={data.catalog.settings} submit={submit}/>}
       {tab===6&&<><h2>Senaste ändringar</h2>{data.log.map(l=><div className="am-item" key={l.revision}><b>{labels[l.event]||l.event} · {l.entity}</b><small>{date(l.at)} · {l.actor}</small></div>)}</>}
     </fieldset>}
+    </div>
   </div>;
 }
