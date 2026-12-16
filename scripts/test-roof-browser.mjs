@@ -29,7 +29,8 @@ import path from "node:path";
   const br = await chromium.launch({
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
   });
-  let errors = [];
+  const errors = [];
+  const denied = new Set();
   async function start() {
     const p = await br.newPage({ viewport: { width: 390, height: 844 } });
     p.setDefaultTimeout(10000);
@@ -66,6 +67,7 @@ import path from "node:path";
       if (s.startsWith("/rest/v1/rpc/roof_")) {
         const user = req.headers().authorization.substring(7);
         assert.ok(Object.values(users).includes(user));
+        if (denied.has(user)) return r.fulfill({ status: 403, headers, json: { message: "Forbidden" } });
         const data = req.postDataJSON() || {};
         try {
           const row = await db.transaction(async (tx) => {
@@ -120,6 +122,10 @@ import path from "node:path";
     await other.getByRole("button", { name: "Avbryt" }).click();
     await other.getByLabel("Uppdatera ärenden").click();
     await other.locator("article").getByText("Anna").waitFor();
+    denied.add(u);
+    await a.getByLabel("Uppdatera ärenden").click();
+    await a.getByText(/Kontot saknar/).waitFor();
+    assert.equal(await a.locator("article").count(), 0);
     await a.getByText("Logga ut").click();
     await login(a, "b@example.com");
     await a.getByText("Tak B", { exact: true }).waitFor();

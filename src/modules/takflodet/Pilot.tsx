@@ -71,10 +71,10 @@ function Workspace() {
     if (saving.current) return;
     const request = ++generation.current;
     try {
-      const { data, error } = await client.rpc("roof_board");
+      const { data, error, status } = await client.rpc("roof_board");
       if (request !== generation.current) return;
       if (error || !data?.company_id || !Array.isArray(data.cases)) {
-        if (error?.message === "no_membership" || error?.code === "PGRST301") {
+        if (status === 401 || status === 403 || error?.message === "no_membership") {
           setBoard(undefined);
           setError(noMembership);
           return;
@@ -95,7 +95,7 @@ function Workspace() {
     }, 60000);
     window.addEventListener("focus", refresh);
     return () => {
-      generation.current++;
+      generation.current += 1;
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
     };
@@ -106,13 +106,13 @@ function Workspace() {
     saving.current = true;
     const request = ++generation.current;
     try {
-      const { data, error } = await client.rpc("roof_save", {
+      const { data, error, status } = await client.rpc("roof_save", {
         p_company: board.company_id,
         p_case: item,
         p_expected: item.version,
       });
       if (request !== generation.current) return;
-      if (error?.message === "no_membership") {
+      if (status === 401 || status === 403 || error?.message === "no_membership") {
         setBoard(undefined);
         setError(noMembership);
         return;
