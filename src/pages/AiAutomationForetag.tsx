@@ -1,6 +1,6 @@
 import AiProjectDetails from "@/components/AiProjectDetails";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import NordicLayout, { Reveal } from "@/components/nordic/NordicLayout";
 import { useContactModal } from "@/components/ContactModal";
 
@@ -22,24 +22,18 @@ const SERVICES = [
   { num: "06", name: "SaaS och digitala produkter", desc: "Har ni en idé till en SaaS, kundportal eller MVP bygger vi lösningen från strategi till lansering." },
 ];
 
-const BEFORE_AFTER: [string, string][] = [
-  ["Leads ligger i inkorgen",     "Leads hamnar direkt i CRM med ansvarig säljare"],
-  ["Excel uppdateras manuellt",   "Dashboarden uppdateras automatiskt"],
-  ["Kundfrågor skrivs från noll", "AI föreslår svar baserat på er kunskap"],
-  ["Offerter tar för lång tid",   "Offertflödet blir snabbare och mer standardiserat"],
-  ["Rapporter byggs för hand",    "Rapporter genereras på minuter"],
-  ["Information är utspridd",     "Allt samlas i ett modernt arbetsflöde"],
-];
-
 const PACKAGES = [
   { name: "AI Start", price: "offert", desc: "AI-genomlysning, 3–5 konkreta automationsmöjligheter, prioriterad färdplan." },
-  { name: "Automation Sprint", price: "offert", desc: "Kartläggning, bygge av 1–2 workflows, integrationer, testning och överlämning." },
+  { name: "Automation Sprint", price: "offert", desc: "Kartläggning, bygge av 1–2 arbetsflöden, integrationer, testning och överlämning." },
   { name: "AI Growth System", price: "offert", desc: "Leadflöde, CRM-koppling, AI-kvalificering och automatiska uppföljningar." },
 ];
 
 const AiAutomationForetag = () => {
   const { open } = useContactModal();
-
+  const discuss = (subject: string) => open({
+    paket: "AI-automation",
+    internalNote: `Sida: /ai-automation-foretag · Upplägg: ${subject}`,
+  });
 
   return (
     <NordicLayout>
@@ -53,12 +47,12 @@ const AiAutomationForetag = () => {
           </Reveal>
           <Reveal delay={0.2}>
             <p className="lead" style={{ marginTop: 24 }}>
-              Vi hjälper företag ersätta manuella rutiner, gamla system och tidskrävande administration med AI-lösningar och automationer som sparar tid och skapar fler affärer.
+              Skriver ni in samma order i Excel och ekonomisystemet? Vi hjälper er avgöra om en koppling mellan systemen räcker, när ni behöver ett internt verktyg och var AI kan hjälpa till.
             </p>
           </Reveal>
           <Reveal delay={0.3}>
             <div style={{ marginTop: 28, display: "flex", gap: 12, flexWrap: "wrap" }}>
-              <button onClick={() => open()} className="btn btn-moss">
+              <button onClick={() => discuss("AI-genomlysning")} className="btn btn-moss">
                 Boka AI-genomlysning <span className="a"><ArrowRight size={14} /></span>
               </button>
               <Link to="/kontakt" className="btn btn-ghost">Berätta vad ni vill effektivisera</Link>
@@ -72,7 +66,7 @@ const AiAutomationForetag = () => {
           <div className="sec-head">
             <Reveal><div className="meta-label">Känner ni igen er?</div></Reveal>
             <Reveal delay={0.1}>
-              <h2 className="h2">Det är inte personalen. <span className="it">Det är arbetsflödena.</span></h2>
+              <h2 className="h2">Var fastnar arbetet?</h2>
             </Reveal>
           </div>
           <div className="feat-list">
@@ -93,7 +87,7 @@ const AiAutomationForetag = () => {
           <div className="sec-head">
             <Reveal><div className="meta-label">Det vi bygger</div></Reveal>
             <Reveal delay={0.1}>
-              <h2 className="h2">AI där det faktiskt <span className="it">gör nytta.</span></h2>
+              <h2 className="h2">Vad kan ni automatisera?</h2>
             </Reveal>
           </div>
           <div className="svc-grid">
@@ -110,26 +104,15 @@ const AiAutomationForetag = () => {
 
       <section className="section">
         <div className="wrap">
-          <div className="sec-head">
-            <Reveal><div className="meta-label">Innan · efter</div></Reveal>
-            <Reveal delay={0.1}>
-              <h2 className="h2">Hur vardagen <span className="it">förändras.</span></h2>
-            </Reveal>
-          </div>
-          <div className="feat-list" style={{ marginTop: 0 }}>
-            {BEFORE_AFTER.map(([before, after], i) => (
-              <Reveal key={i} delay={i * 0.04}>
-                <div className="feat-row" style={{ gridTemplateColumns: "60px 1fr 1fr" }}>
-                  <span className="feat-num">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="feat-body" style={{ display: "flex", gap: 10, alignItems: "flex-start", opacity: 0.55 }}>
-                    <X size={14} style={{ marginTop: 4, flexShrink: 0 }} /> {before}
-                  </span>
-                  <span className="feat-body" style={{ display: "flex", gap: 10, alignItems: "flex-start", color: "var(--bone)" }}>
-                    <Check size={14} style={{ marginTop: 4, color: "var(--moss)", flexShrink: 0 }} /> {after}
-                  </span>
-                </div>
-              </Reveal>
-            ))}
+          <h2 className="h2">När behöver ni ersätta Excel med ett internt system?</h2>
+          <div className="service-prose">
+            <p>Följ en order från första mejlet till fakturan. Var uppstår det första felet? Svaret hjälper er välja vad ni ska ändra.</p>
+            <h3>Behåll Excel om det räcker med en bättre mall</h3>
+            <p>Om en person sköter listan och oftast missar samma uppgift kan ni börja med en mall. Prova till exempel en rullista för leveranssätt och markera rader där kundnummer saknas. Kontrollera efter en vecka hur många order som behöver rättas.</p>
+            <h3>Koppla ihop systemen om ni skriver in samma uppgifter två gånger</h3>
+            <p>Om ordern redan är godkänd kan en koppling skapa ett fakturautkast. Bestäm vem som granskar utkastet och vad som händer om samma order skickas igen. Läs hur vi planerar en <Link to="/fortnox-integration">Fortnox-integration för order och fakturaunderlag</Link>.</p>
+            <h3>Överväg ett internt system när flera personer delar på ansvaret</h3>
+            <p>En säljare ändrar en leveranstid efter att planeraren har fördelat dagens jobb. Hur får föraren veta vad som gäller? Prova att låta planeraren se ändringen och föraren bekräfta den nya tiden innan ordern går vidare. Se hur vi arbetar med <Link to="/arbete/aurora-transport">körorder i Aurora Transport</Link>.</p>
           </div>
         </div>
       </section>
@@ -148,7 +131,7 @@ const AiAutomationForetag = () => {
                 <h3>{p.name}</h3>
                 <span className="meta-label">Pris på {p.price}</span>
                 <p className="body" style={{ marginTop: 18, flex: 1 }}>{p.desc}</p>
-                <button onClick={() => open()} className="btn btn-ghost" style={{ marginTop: 24 }}>
+                <button onClick={() => discuss(p.name)} aria-label={`Välj upplägg för ${p.name}`} className="btn btn-ghost" style={{ marginTop: 24 }}>
                   Välj upplägg <span className="a"><ArrowRight size={14} /></span>
                 </button>
               </div>
@@ -164,8 +147,8 @@ const AiAutomationForetag = () => {
           <h2 className="h2" style={{ marginTop: 18 }}>
             Berätta vad som <span className="it">tar för lång tid.</span>
           </h2>
-          <p className="lead" style={{ marginTop: 22 }}>Offert inom 24 timmar.</p>
-          <button onClick={() => open()} className="btn btn-moss" style={{ marginTop: 28 }}>
+          <p className="lead" style={{ marginTop: 22 }}>Beskriv vad ni gör i dag, vilka system ni använder och var arbetet brukar stanna upp. Utelämna kunduppgifter.</p>
+          <button onClick={() => discuss("AI-genomlysning")} className="btn btn-moss" style={{ marginTop: 28 }}>
             Boka AI-genomlysning <span className="a"><ArrowRight size={14} /></span>
           </button>
         </div>
