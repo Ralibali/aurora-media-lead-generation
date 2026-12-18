@@ -281,6 +281,17 @@ function AdminLayout({
     </button>
   );
 
+  if (pathname.replace(/\/$/, "") === "/admin/butiker") {
+    return <div className="verkstad am-shop-layout">
+      <header className="am-shop-header">
+        <NavLink to="/admin">← Aurora Media</NavLink>
+        <span>{title}</span>
+        <LogoutBtn />
+      </header>
+      <main>{children}</main>
+    </div>;
+  }
+
   if (isMobile) {
     return (
       <div className="verkstad" style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
