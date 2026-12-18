@@ -15,6 +15,7 @@ import {
   examples,
   moveCase,
   newCase,
+  nextStep,
   orderedCases,
   printDay,
   stages,
@@ -24,6 +25,7 @@ import {
   type Board,
   type RoofCase,
 } from "./model";
+import Reception from "./Reception.tsx";
 import CaseEditor from "./CaseEditor";
 import "./takflodet.css";
 
@@ -42,18 +44,10 @@ const nextLabel = {
   sent: "Markera uppföljd",
   followed: "Öppna igen",
 };
-const action = { new: "Ta kontakt", visit: "Besiktning", sent: "Följ upp offert", followed: "Uppföljd" };
 
 function Roof() {
   return (
-    <svg
-      viewBox="0 0 196 132"
-      width="196"
-      height="132"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-    >
+    <svg viewBox="0 0 196 132" width="196" height="132" aria-hidden="true" fill="none" stroke="currentColor">
       <path d="M10 60 118 105 186 78 M13 62v27l105 42 64-26V81 M118 105v26 M15 60l33-52 106 42 32 28 M154 50l-36 55" />
       <path d="M110 101v27m-6-29v26m-6-29v27m-6-29v26m-6-29v27m-6-29v27M19 65v26M24 67v26M31 70v26M36 72v26m10-3V77l24 10v18zM140 123v-21l16-7v21" />
       <g stroke="var(--tf-yellow)" strokeWidth="1.25">
@@ -67,6 +61,7 @@ function Roof() {
 }
 
 function dueText(row: RoofCase, today: string) {
+  if (row.blocked) return "Kontakt spärrad";
   if (row.stage === "followed") return "Uppföljd";
   if (row.due === today) return "I dag";
   const label = row.due.slice(0, 4) === today.slice(0, 4) ? printDay(row.due) : row.due;
@@ -77,7 +72,13 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
   const [today, setToday] = useState(() => stockholmDate());
   const [query, search] = useState("");
   const [owner, filter] = useState("");
-  const [editor, edit] = useState<RoofCase>();
+  const [editor, openEditor] = useState<RoofCase>();
+  const [focusReply, setFocusReply] = useState(false);
+  function edit(row?: RoofCase) {
+    setFocusReply(false);
+    openEditor(row);
+  }
+  const [revision, resetCalls] = useState(0);
   const [notice, notify] = useState("");
   useEffect(() => {
     const clock = window.setInterval(() => setToday(stockholmDate()), 30000);
@@ -104,7 +105,7 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
     await save(row);
     edit(undefined);
     clear();
-    notify("Sparat · " + stages[row.stage]);
+    notify(row.blocked ? "Kontakt spärrad i ärendet" : "Sparat · " + stages[row.stage]);
   }
   return (
     <div className="tf">
@@ -132,6 +133,7 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
             {reset && (
               <button
                 onClick={() => {
+                  resetCalls((n) => n + 1);
                   reset();
                   clear();
                   notify("Exemplen är återställda.");
@@ -157,9 +159,29 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
         </div>
         {reset && (
           <p className="tf-disclaimer">
-            Demo med fiktiva ärenden. Använd påhittade uppgifter. Ändringar försvinner när du laddar om
-            sidan.
+            Demo med fiktiva ärenden. Använd påhittade uppgifter. Ändringar försvinner när du laddar om sidan.
           </p>
+        )}
+        {reset && (
+          <div className="tf-demo-actions">
+            <Reception key={revision} today={today} onReview={edit} />
+            <button
+              type="button"
+              onClick={() => {
+                setFocusReply(true);
+                openEditor(
+                  board.cases.find((c) => c.stage === "sent" && !c.blocked) ?? {
+                    ...newCase(today),
+                    title: "Takbyte i Ljungsbro",
+                    customer: "Elin",
+                    stage: "sent",
+                  },
+                );
+              }}
+            >
+              Prova tre kundsvar
+            </button>
+          </div>
         )}
         {error && <p role="alert">{error}</p>}
         <section className="tf-overview" aria-label="Dagens uppgifter">
@@ -185,7 +207,7 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
                 <span className="tf-title">
                   {row.title}
                   <small>
-                    {action[row.stage]} · {row.owner}
+                    {nextStep(row, today)} · {row.owner}
                   </small>
                 </span>
                 <span className={row.due < today ? "tf-late" : ""}>{dueText(row, today)}</span>
@@ -255,13 +277,15 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
                           {dueText(row, today)}
                         </span>
                       </button>
-                      <button
-                        className="tf-next"
-                        onClick={() => edit(moveCase(row, steps[i + 1] ?? "sent", today))}
-                      >
-                        {nextLabel[stage]}
-                        <ArrowRight size={15} />
-                      </button>
+                      {!row.blocked && (
+                        <button
+                          className="tf-next"
+                          onClick={() => edit(moveCase(row, steps[i + 1] ?? "sent", today))}
+                        >
+                          {nextLabel[stage]}
+                          <ArrowRight size={15} />
+                        </button>
+                      )}
                     </article>
                   ))}
                 </section>
@@ -273,6 +297,8 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
       </main>
       {editor && (
         <CaseEditor
+          focusReply={focusReply}
+          demo={!!reset}
           initial={editor}
           today={today}
           company={board.company}

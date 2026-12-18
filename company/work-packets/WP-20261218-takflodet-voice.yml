@@ -1,0 +1,22 @@
+id: WP-20261218-takflodet-voice
+company: Aurora Media AB
+objective: "Hjälp en takfirma att fatta rätt kontaktbeslut efter offert eller inkommande samtal."
+why_now: "Tre skilda kundsvar gav samma förslag i grundversionen av PR 267."
+evidence:
+  - "VERIFIED FACT: Samma utkast med ändrad intern anteckning i 9dc8e47."
+  - "HYPOTHESIS: Färre felaktiga uppföljningar och mindre manuell handläggning."
+  - "UNKNOWN: Betalningsvilja, tidsbesparing och svensk samtalskvalitet i drift."
+owner: Vega
+skill: site-revenue-experiment
+skill_version: "1.0"
+authority: PREPARE
+usage_level: "Kod, isolerade tester, privat demo och underlag för pilot."
+definition_of_done:
+  - "Fråga, nytt datum, avböjande och spärr ger olika beslut och kräver granskning."
+  - "Repetition av samma samtal ger högst ett ärende i tilldelat företag."
+  - "Verifiera separat i testmiljö före drift och rapportera kvarvarande luckor."
+expected_artifact: docs/takflodet-db.md
+measurement:
+  primary: "Första betalande pilotkunden. Följ verifierade abonnemang och månadsintäkt separat."
+  secondary: "Andel korrekta kontaktbeslut och minuter per ärende i jämförbara tester."
+  next: "Vega följer PR 267, röstpiloten och StayBoost. Ny bransch först efter betalande pilot."

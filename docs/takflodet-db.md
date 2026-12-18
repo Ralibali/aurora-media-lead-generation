@@ -36,3 +36,26 @@ Ta först bort den nya klientversionen och stoppa eventuell formulärkoppling. B
 - På `/portal/takflodet/demo` finns sju fiktiva ärenden i minnet. Omladdning eller Återställ tar bort ändringar i demon. Prova bara påhittade uppgifter.
 - På `/portal/takflodet` krävs ett konto med medlemskap. Kontrollera återläsning efter omladdning och behörigheter i en separat Supabase-testmiljö med två användare innan pilotkunder släpps in.
 - Listan uppdateras vid fönsterfokus och varje minut när sidan visas. Försenade och aktuella ärenden visas först. Vid byte till skickad offert föreslås tre kalenderdagar till uppföljning. Datumet kan ändras före sparning. Handläggaren kan kopiera en svarsmall och sköter själv kundkontakten. Inga mejl skickas av modulen.
+
+## Offertassistent och Aurora Voice
+
+Den här grenen utökar pilotens ännu ej publicerade grundmigration med `reply` och `blocked`. Vid en tidigare testinstallation, använd en separat ren testdatabas eller planera en versionsstyrd uppgradering innan du byter klient. Kör aldrig om grundmigrationen på en befolkad databas. Verifiera båda fälten i svaret från `roof_board`. Stoppa utrullningen om klient och schema inte stämmer.
+
+Kundens senaste svar hålls åtskilt från interna anteckningar. En liten lokal klassificerare jämför svenska ord och ordpar med fiktiva exempel. Datum och kontaktbegränsningar kontrolleras med regler. En fråga ger ett utkast för mänsklig kontroll. Kontrollera alltid den faktiska offerten separat. Medarbetaren granskar och sparar ärendet. Ingen meddelandetjänst är kopplad till utkasten. Kontaktspärren gäller det enskilda ärendet och överlever uppdateringar och äldre klienter. Hantera eventuella bredare kontaktförbud i företagets övriga system. Ingen automatisk återöppning.
+
+### Demonstration på två minuter
+
+1. Öppna /portal/takflodet/demo i testbygget. Välj **Prova tre kundsvar**. Fråga vad som ingår i priset. Kontrollera att utkastet lämnar frågan öppen tills någon granskat offerten.
+2. Välj **Senare kontakt** och läs kanal och datum. Bekräfta datumet och spara. Kontrollera att ärendet flyttats från dagens lista. Öppna igen och välj **Kontaktstopp**, bekräfta och spara. Nu ska det saknas både utkast och knapp för att öppna ärendet igen.
+3. Välj **Prova samtal**. Prova en fiktiv öppningsfras, exempelvis ett läckage, för att testa hänvisning till personal. Prova sedan takbyte, önskad tid och telefon med sms. Kontrollera texten, det preliminära kalenderutkastet och underlaget i ärendet. Spara först efter egen granskning. Återställ demon.
+
+Demon använder endast exempel och en eventuell lokal svensk uppläsningsröst. Den tar inte emot telefonsamtal. Telefonväxel, taligenkänning, faktisk bokning, sms och påståenden om samtalskvalitet kräver separat verifiering. Aktivera aldrig telefoni via det publika formuläret.
+
+### Import från godkänd samtalspilot
+
+1. I isolerad testmiljö krävs migrationerna 20260927154000, 20261216070000 och därefter 20261218193000. Kontrollera att formulärreferenser inte börjar med det reserverade prefixet `voice-call:`. Installera matchande version av `admin-voice-pilots`.
+2. Databasägaren verifierar företaget och sätter en uttrycklig koppling före första testsamtalet med `insert into roof_private.voice_routes(pilot_id, company_id) values ($1,$2)`. Kontrollera att testpiloten är av typen service och har godkänts. Använd inga riktiga kunduppgifter. Vid test av omleverans ska leverantören behålla sitt stabila externa samtals-ID.
+3. I /admin/voice-pilots öppnar administratören ett registrerat samtal, kontrollerar företag och sammanfattning samt att kunden tillåtit återkontakt. För över först efter godkännande. Servicen kontrollerar sammanfattning, koppling, lagringstid och utfall igen. Ett andra försök för samma samtal skapar inget nytt ärende. Uppdatera ärendelistan. Kontrollera företag B och en återkallad användare. Importerade anteckningar tillhör ärendet och måste omfattas av företagets rutiner för åtkomst och gallring.
+4. Avaktivera med `update roof_private.voice_routes set enabled=false where pilot_id=$1`. I en tom miljö körs återställningen av röstkopplingen före grundmigrationens återställning. Båda avbryter om data behöver bevaras.
+
+Kör `npm test -- src/modules/takflodet`, `node scripts/test-roof-db.mjs` (inklusive röstmigrationen) samt `node scripts/test-roof-browser.mjs` efter webbbygget. Testerna använder fiktiva data. Kontrollera separat den faktiska telefonitjänsten, svenskt tal, samtycke, leverans, kalenderkonflikter, dubbla händelser och reservväg till personal före kundstart.

@@ -188,3 +188,6 @@ try {
 } finally {
   await db.close();
 }
+
+// Exercise the companion migration on its own pristine DB on every roof CI run.
+await import("./test-roof-voice.mjs");
