@@ -51,14 +51,14 @@ export const TOOLS: ToolMeta[] = [
   {
     slug: "ai-roi-kalkylator",
     title: "AI ROI-kalkylator",
-    seoTitle: "AI ROI-kalkylator – räkna ut besparing & återbetalning | Aurora Media",
+    seoTitle: "AI ROI-kalkylator – frigjord tid, drift och återbetalning | Aurora Media",
     description:
-      "Räkna ut hur mycket AI och automation kan spara ert företag per år, återbetalningstid och 3-års nettovärde. Live-uppdaterat, gratis, utan inloggning.",
+      "Beräkna värdet av arbetstid som AI kan frigöra. Se hur projektkostnad och månadsdrift påverkar återbetalningstiden och nettovärdet efter tre år.",
     intro:
-      "Justera antaganden och se en transparent uppskattning av besparingar, återbetalningstid och nettovärde när ni automatiserar repetitivt arbete.",
+      "Vad är den frigjorda arbetstiden värd? Ange hur många timmar en automatisering kan frigöra och vad den kostar att bygga och driva.",
     estimatedTime: "≈ 1 min",
     faq: [
-      { q: "Hur räknas besparingen ut?", a: "Antal anställda × timmar/vecka × 46 arbetsveckor × timkostnad × automatiseringsgrad. Scenariot skalar automatiseringsgraden konservativt, realistiskt eller offensivt." },
+      { q: "Hur beräknas tidsvärdet och återbetalningen?", a: "Tidsvärdet per år är antal anställda × timmar per vecka × 46 arbetsveckor × timkostnad × automatiseringsgrad för valt scenario. Det är värdet av tid som kan användas till annat. En faktisk kostnadsbesparing kräver att era utgifter sjunker. Projektkostnaden delas med tidsvärdet per månad efter avdrag för drift. Återbetalning förutsätter ett positivt månadsnetto." },
       { q: "Är resultaten en offert?", a: "Nej. Kalkylatorn är en fingervisning för planering, inte en garanti eller offert." },
       { q: "Sparas något?", a: "Nej. Allt körs lokalt i webbläsaren. Om ni delar länken skickas endast siffrorna via URL:en." },
     ],
