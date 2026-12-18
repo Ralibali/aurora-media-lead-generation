@@ -3,6 +3,7 @@ import {ArrowUpRight,Bell,Box,Check,Cog,FileClock,ListOrdered,PackagePlus,Refres
 import AdminShell,{adminFetch} from "./AdminShell";
 import PurchaseCartPanel,{PurchaseChoice,PurchaseQuantity} from "./PurchaseCartPanel";
 import {emptyPurchaseCart,purchaseItem,supplierProductUrl,type PurchaseCart} from "./purchasingCart";
+import {copyPhotos,fetchPhoto,photoQueue,supplierPhoto} from "./wholesalePhotos";
 import "./butiker.css";
 
 const shops={hons:["Hönsgården","honsgarden.se"],odling:["Odlingsdagboken","odlingsdagboken.com"],agility:["AgilityManager","agilitymanager.se"]};
@@ -50,8 +51,8 @@ function PurchaseInfo({d}:{d:Draft}){
   const m=d.metadata,w=m.wholesale_snapshot;
   if(!m.procurement_priority)return null;
   const u=m.internal_image_reference;
-  const image=u&&((m.platform==="America A/S"&&/^https:\/\/shop85311\.sfstatic\.io\/upload_dir\/shop\/(?:fjerkrae\/)?_thumbs\/[a-z0-9._-]+\.(?:png|webp|jpe?g)$/i.test(u))||
-    (m.platform==="HEKA"&&/^https:\/\/www\.heka-brutgeraete\.de\/cdn\/shop\/(?:products|files)\/[a-z0-9._-]+\.(?:png|webp|jpe?g)\?v=\d+$/i.test(u)))?u:"";
+  const image=supplierPhoto(d)||(u&&((m.platform==="America A/S"&&/^https:\/\/shop85311\.sfstatic\.io\/upload_dir\/shop\/(?:fjerkrae\/)?_thumbs\/[a-z0-9._-]+\.(?:png|webp|jpe?g)$/i.test(u))||
+    (m.platform==="HEKA"&&/^https:\/\/www\.heka-brutgeraete\.de\/cdn\/shop\/(?:products|files)\/[a-z0-9._-]+\.(?:png|webp|jpe?g)\?v=\d+$/i.test(u)))?u:"");
   return <div className="am-buy-info">
     <strong>{m.assortment_recommendation}{m.brand?" · "+m.brand:""}</strong>
     {m.procurement_priority===4&&<small className="am-red">Avvakta · slut hos leverantören vid kontrollen</small>}
@@ -59,7 +60,7 @@ function PurchaseInfo({d}:{d:Draft}){
     {w.ceiling_sek!=null&&<small>Inköpstak inkl. inleverans {sek(Math.round(100*w.ceiling_sek))}</small>}
     {w.room_sek!=null&&<small className={isOver(w)?"am-red":""}>{isOver(w)?"Över tak före frakt med ":"Kvar till tak före frakt "}{sek(Math.round(100*Math.abs(w.room_sek)))}</small>}
     {image&&<a href={image} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">Granska bildreferens <ArrowUpRight size={14}/></a>}
-    {(!m.image_rights_confirmed||!m.exact_variant_confirmed)&&<small>Bildrätt och exakt variant behöver bekräftas.</small>}
+    {(!m.image_rights_confirmed||!m.exact_variant_confirmed)&&<small>{m.image_rights_confirmed?"Kontrollera att bilden visar rätt variant.":"Bildrätt och exakt variant behöver bekräftas."}</small>}
   </div>;
 }
 const needsStock=(p:Product)=>p.mode==="stock"&&p.active&&p.stock!==null&&p.stock<=p.threshold;
@@ -74,6 +75,9 @@ function Supplier({p,d,full=false}:{p?:Product;d?:Draft;full?:boolean}){
   const minimum=m?.wholesale_snapshot.brand_order_minimum;
   const label=attention?"Granska hos ":"Beställ hos ";
   return <div className="am-source">
+    {p.active===false&&!p.images.length&&m?.review_ref===p.sku&&supplierPhoto(d)&&<a href={supplierPhoto(d)} referrerPolicy="no-referrer" target="_blank" rel="noopener noreferrer">
+      <img src={supplierPhoto(d)} referrerPolicy="no-referrer" loading="lazy" alt={m.proposed_alt_sv||p.name} width={52} height={52} style={{objectFit:"contain"}}/> Källbild
+    </a>}
     {full&&<small>{[vendor,m?.supplier_sku&&"Art.nr "+m.supplier_sku,m?.ean&&"EAN "+m.ean].filter(Boolean).join(" · ")}</small>}
     {full&&<small>{[pack&&pack+" per kolli",minimum&&"Minimiorder för märket "+referencePrice(m!.wholesale_snapshot,minimum)].filter(Boolean).join(" · ")}</small>}
     {full&&d&&<PurchaseInfo d={d}/>}
@@ -549,6 +553,20 @@ function Console(){
   }
   const products=data?.catalog.products||[];
   const sources=new Map((data?.drafts||[]).map(d=>[d.external_id,d]));
+  const photos=photoQueue(channel,products,sources);
+  async function importPhotos(){
+    if(!data||busy||channel!=="agility"||data.catalog.settings.opened||!photos.length)return;
+    if(!confirm("Kopiera "+photos.length+" godkända källbilder till AgilityManagers privata bildlager? Befintliga bilder behålls och alla utkast förblir dolda."))return;
+    wait(true);fail("");announce("");
+    try{
+      const r=await copyPhotos(photos,data.revision,
+        async url=>stripPhotoMetadata(await fetchPhoto(url)),
+        async body=>await adminFetch("butik",{method:"POST",body:JSON.stringify(body)}) as {ok?:boolean;url?:string},
+        announce);
+      announce(r.saved+" bilder sparade."+(r.skipped.length?" Hämta manuellt via bildreferensen för "+r.skipped.join(", ")+".":""));
+    }catch(e){announce("Bildimporten avbröts. Kontrollera de återstående utkasten. "+(e instanceof Error?e.message:""));}
+    finally{await list();}
+  }
   const items=products.filter(p=>[p.sku,p.name,p.category,p.variant,p.supplier].join(" ").toLowerCase().includes(query.trim().toLowerCase())).sort((a,b)=>tab===1?(a.stock??-1)-(b.stock??-1):a.sort_order-b.sort_order);
   const t=data?.totals;
   const low=products.filter(needsStock).length;
@@ -585,6 +603,12 @@ function Console(){
         <button className="am-save" onClick={()=>next(8)}>Visa inköpslistan</button>
       </div>}
       {tab===8&&!editing&&<Purchasing channel={channel} cart={purchaseCarts[channel]} onCart={cart=>setPurchaseCarts(current=>({...current,[channel]:cart}))} products={products} sources={sources} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
+      {tab===7&&!editing&&channel==="agility"&&!data.catalog.settings.opened&&photos.length>0&&<div className="am-box">
+        <h3>Produktbilder för AgilityManager</h3>
+        <p>Hämta bilder från Faire och Ankorstore för dolda artiklar som saknar bild. Granska färg och storlek före publicering.</p>
+        <button type="button" className="am-save" onClick={()=>void importPhotos()}>Kopiera {photos.length} bilder till privat lagring</button>
+        {busy&&notice&&<p role="status">{notice}</p>}
+      </div>}
       {tab===7&&!editing&&<StockImport channel={channel} key={channel+data.revision} rows={data.drafts||[]} products={products} submit={submit}/>}
       {tab===7&&!editing&&<Wholesale rows={data.drafts||[]} products={products} start={p=>{edit(p);window.scrollTo(0,0);}}/>}
       {(tab<2||tab===7||tab===8)&&editing&&<ProductForm key={channel+editing.sku} previews={data.previews||{}} channel={channel} source={sources.get(editing.draftRef||"")} item={editing} products={products} edit={!!editing.sku} cancel={()=>edit(null)} submit={submit}/>}
