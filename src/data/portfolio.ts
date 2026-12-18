@@ -124,9 +124,9 @@ export const PORTFOLIO: PortfolioItem[] = [
     tagline: "Marknadsplats där företag jämför offerter från digitala byråer.",
     taglineEn: "Marketplace where companies compare quotes from digital agencies.",
     description:
-      "Tvåsidig marknadsplats. Företag beskriver projekt, byråer skickar jämförbara offerter, Stripe Connect hanterar betalningarna.",
+      "Företag beskriver sitt projekt gratis och kan jämföra offerter från upp till tre byråer.",
     descriptionEn:
-      "Two-sided marketplace. Companies post projects, agencies submit comparable quotes, Stripe Connect handles payouts.",
+      "Companies can post a project for free and compare quotes from up to three agencies. Agencies pay per unlocked request or by subscription. Updro takes no commission on won projects.",
     stack: ["Lovable", "Supabase", "Stripe Connect", "React"],
     url: "https://updro.se",
     buildTime: "2 veckor",
@@ -134,9 +134,9 @@ export const PORTFOLIO: PortfolioItem[] = [
     order: 2,
     shortLabel: "MARKNADSPLATS",
     problem:
-      "Att hitta rätt digital byrå är opaken process. Företag får ojämförbara offerter, byråer slösar tid på dåliga leads.",
+      "När byråer räknar på olika underlag blir det svårt att jämföra vad som ingår i priset.",
     solution:
-      "Standardiserad brief-mall + matchning + Stripe Connect för att ta en provision på avslut. Byråer onboardas löpande.",
+      "Alla byråer får samma projektbeskrivning. De betalar per upplåst uppdrag eller via abonnemang. Updro tar ingen provision när en byrå vinner ett uppdrag.",
     results: [
       { label: "Status", labelEn: "Status", value: "Live 2026" },
       { label: "Onboarding", labelEn: "Onboarding", value: "Löpande" },
@@ -150,12 +150,12 @@ export const PORTFOLIO: PortfolioItem[] = [
     category: "saas",
     type: "Byggd SaaS",
     status: "live",
-    tagline: "Träningsapp för svenska agility-förare. iOS + Android planerade 2026.",
-    taglineEn: "Training app for Swedish agility handlers. iOS + Android planned 2026.",
+    tagline: "Rita agilitybanor och planera träning i webbläsaren.",
+    taglineEn: "Design agility courses and plan training in a web browser.",
     description:
-      "Träningsdagbok, tävlingsresultat och statistik för agility. Scrapar resultat från SBK med Firecrawl och bygger föraprofiler automatiskt.",
+      "Agilityförare kan rita banor i skala, exportera dem som PDF och dela en länk med träningsgruppen gratis utan konto.",
     descriptionEn:
-      "Training journal, competition results and statistics for dog agility. Scrapes results from SBK with Firecrawl and auto-builds handler profiles.",
+      "Handlers can draw courses to scale, export a PDF and share a link with their training group for free without an account.",
     stack: ["Lovable", "Supabase", "Firecrawl", "React"],
     url: "https://agilitymanager.se",
     buildTime: "Under 2 veckor",
@@ -330,12 +330,12 @@ export const PORTFOLIO: PortfolioItem[] = [
     category: "development",
     type: "Utvecklingsuppdrag",
     status: "live",
-    tagline: "V85 travtips-sajt med custom tema.",
-    taglineEn: "V85 horse racing tips site with custom theme.",
+    tagline: "Travresultat och analyser i ett eget WordPress-tema.",
+    taglineEn: "Harness racing results and analysis in a custom WordPress theme.",
     description:
-      "WordPress-sajt med custom tema och API-integration mot ATG. Visar V85-spelsystem, analyser och statistik.",
+      "Minandel samlar resultat, analyser och statistik om trav. Tidigare V85-omgångar finns kvar i arkivet.",
     descriptionEn:
-      "WordPress site with custom theme and ATG API integration. Displays V85 betting systems, analysis and statistics.",
+      "Minandel brings together harness racing results, analysis and statistics, including an archive of past V85 races.",
     stack: ["WordPress", "Custom theme", "V85 API", "PHP", "Schema.org"],
     url: "https://minandel.se",
     featured: false,
