@@ -72,7 +72,11 @@ describe("bergs-slussar-stayboost public case", () => {
   it("cross-links the existing booking-site case", () => {
     const related = getRelatedPortfolio(SLUG);
     expect(related[0]?.slug).toBe("goglamping-sweden");
-    expect(PORTFOLIO.find((p) => p.slug === "goglamping-sweden")?.lessons).toContain(SLUG);
+    const bookingCase = getPortfolioBySlug("goglamping-sweden");
+    expect(bookingCase?.lessonLinks?.map(link => link.path)).toEqual([
+      "/arbete/" + SLUG,
+      "/webbyra-linkoping",
+    ]);
   });
 });
 
