@@ -577,3 +577,73 @@ body:has(.tf-dialog[open]) {
     padding-inline: 10px;
   }
 }
+.tf-demo-actions,
+.tf-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tf-demo-actions {
+  margin: 0 0 16px;
+}
+.tf-reply {
+  min-width: 0;
+  border-top: 1px solid var(--tf-line);
+  padding-top: 14px;
+}
+.tf-reply > small {
+  color: var(--tf-grey);
+  display: block;
+  margin: 6px 0 10px;
+}
+.tf-samples button {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.tf-advice {
+  margin-top: 12px;
+  padding: 14px;
+  background: #e9f4f0;
+  border-left: 4px solid #227567;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.tf-advice[data-stop="true"] {
+  background: #fff0e7;
+  border-color: #ad491e;
+}
+.tf-advice p {
+  margin-top: 5px;
+}
+.tf-advice button {
+  margin-top: 12px;
+}
+.tf label.tf-confirm {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 10px;
+  cursor: pointer;
+}
+.tf .tf-confirm input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  accent-color: var(--tf-ink);
+}
+.tf-reply {
+  scroll-margin-top: 16px;
+}
+.tf-dialog :is(input, textarea, button) {
+  scroll-margin-bottom: 88px;
+}
+
+.tf-manual summary {
+  margin-top: 10px;
+  cursor: pointer;
+  color: var(--tf-grey);
+  font-size: 13px;
+}

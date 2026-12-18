@@ -63,3 +63,28 @@ describe("Takflödet", () => {
     for (const v of ["Internt", "070", "test@example.com"]) expect(draft).not.toContain(v);
   });
 });
+
+describe("Offertassistenten", () => {
+  it("only drafts an acknowledgement to a question and never copies a note", () => {
+    const row = { ...caseA, reply: "Ingår hängrännor i priset?", notes: "Intern marginal 20%" };
+    const draft = followUpText(row, "Tak AB", today);
+    expect(draft).toContain("hängrännorna");
+    expect(draft).not.toMatch(/ingår|marginal|20%|Har du några frågor/);
+    expect(followUpText({ ...row, stage: "new" }, "Tak AB", today)).toBe("");
+  });
+  it.each([
+    "Kontakta mig inte.",
+    "Nej tack.",
+    "Jag funderar.",
+    "Hör av er den 12 januari 2027, helst på mejl.",
+  ])("no generic draft after %s", (reply) => {
+    expect(followUpText({ ...caseA, reply }, "Tak AB", today)).toBe("");
+  });
+  it("protects the prior notes field and enforces a saved stop independent of free text", () => {
+    expect(followUpText({ ...caseA, notes: "Kontakta mig inte." }, "Tak AB", today)).toBe("");
+    const blocked = { ...caseA, blocked: true };
+    expect(toFollow([blocked], today)).toEqual([]);
+    expect(moveCase(blocked, "sent", today).stage).toBe("followed");
+    expect(followUpText(blocked, "Tak AB", today)).toBe("");
+  });
+});

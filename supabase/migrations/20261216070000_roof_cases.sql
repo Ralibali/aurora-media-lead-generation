@@ -26,6 +26,8 @@ create table roof_private.cases (
   due date not null,
   stage text not null check (stage in ('new','visit','sent','followed')),
   notes text not null check (length(notes) <= 3000),
+  reply text not null default '' check (length(reply) <= 1500),
+  blocked boolean not null default false check (not blocked or stage = 'followed'),
   version integer not null default 1 check (version > 0),
   updated_at timestamptz not null default now(),
   primary key (company_id, id),
@@ -67,9 +69,10 @@ begin
   end if;
   if exists (
     select 1 from jsonb_each(p_case) f
-    where f.key in ('title','customer','phone','email','owner','due','stage','notes','id')
+    where f.key in ('title','customer','phone','email','owner','due','stage','notes','id','reply')
       and jsonb_typeof(f.value) <> 'string'
-  ) or coalesce(p_case->>'due','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+  ) or (p_case ? 'blocked' and jsonb_typeof(p_case->'blocked') <> 'boolean')
+    or coalesce(p_case->>'due','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
     raise exception 'invalid_case';
   end if;
 
@@ -83,10 +86,12 @@ begin
   input.stage := p_case->>'stage';
   input.notes := coalesce(p_case->>'notes','');
 
+  input.reply := coalesce(p_case->>'reply','');
+  input.blocked := coalesce((p_case->>'blocked')::boolean,false);
   if p_expected = 0 then
-    insert into roof_private.cases(company_id,id,reference,title,customer,phone,email,owner,due,stage,notes)
+    insert into roof_private.cases(company_id,id,reference,title,customer,phone,email,owner,due,stage,notes,reply,blocked)
     values(p_company,input.id,p_reference,input.title,input.customer,input.phone,input.email,
-           input.owner,input.due,input.stage,input.notes)
+           input.owner,input.due,input.stage,input.notes,input.reply,input.blocked)
     on conflict do nothing returning * into saved;
 
     -- Re-deliveries use the original case even after staff have edited it.
@@ -95,7 +100,12 @@ begin
       where company_id = p_company and reference = p_reference;
     end if;
   else
-    update roof_private.cases set title = input.title, customer = input.customer,
+    -- An older client cannot clear a stop by omitting the new fields.
+    -- A blocked case can receive corrections, but never be reopened.
+    update roof_private.cases set
+      blocked = blocked or input.blocked,
+      reply = case when blocked or not (p_case ? 'reply') then reply else input.reply end,
+      title = input.title, customer = input.customer,
       phone = input.phone, email = input.email, owner = input.owner, due = input.due,
       stage = input.stage, notes = input.notes, version = version + 1, updated_at = clock_timestamp()
     where company_id = p_company and id = input.id and version = p_expected
@@ -130,7 +140,7 @@ begin
   return roof_private.write_case(
     p_company,
     jsonb_build_object('owner','Kontor','due',(now() at time zone 'Europe/Stockholm')::date)
-      || p_case || jsonb_build_object('stage','new','id',gen_random_uuid()),
+      || p_case || jsonb_build_object('stage','new','id',gen_random_uuid(),'reply','','blocked',false),
     0, btrim(p_reference)
   );
 end $$;

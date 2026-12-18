@@ -1,16 +1,28 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Copy, X } from "lucide-react";
-import { followUpText, moveCase, stages, steps, type RoofCase, type Stage } from "./model";
+import {
+  assistant,
+  followUpText,
+  printDay,
+  shiftDay,
+  moveCase,
+  stages,
+  steps,
+  type RoofCase,
+  type Stage,
+} from "./model";
 
 type Props = {
   initial: RoofCase;
+  demo?: boolean;
+  focusReply?: boolean;
   company: string;
   today: string;
   close: () => void;
   save: (item: RoofCase) => Promise<void>;
 };
 
-function Draft({ row, company }: { row: RoofCase; company: string }) {
+function Draft({ text }: { text: string }) {
   const [message, setMessage] = useState("");
   const ref = useRef<HTMLTextAreaElement>(null);
   async function copy() {
@@ -24,14 +36,8 @@ function Draft({ row, company }: { row: RoofCase; company: string }) {
   }
   return (
     <section className="tf-draft">
-      <strong>Förslag på uppföljning</strong>
-      <textarea
-        ref={ref}
-        readOnly
-        aria-label="Meddelandeförslag"
-        rows={6}
-        value={followUpText(row, company)}
-      />
+      <strong>Svarsutkast · granska före användning</strong>
+      <textarea ref={ref} readOnly aria-label="Meddelandeförslag" rows={6} value={text} />
       <div>
         <button type="button" onClick={copy}>
           <Copy size={15} /> Kopiera text
@@ -42,17 +48,31 @@ function Draft({ row, company }: { row: RoofCase; company: string }) {
   );
 }
 
-export default function CaseEditor({ initial, today, company, close, save }: Props) {
+export default function CaseEditor({ initial, today, company, close, save, demo, focusReply }: Props) {
   const [item, setItem] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
+  const advice = assistant(item, today);
+  const draft = followUpText(item, company, today);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const wantsStop = advice.kind === "stop" || confirmBlock;
+  const closing = wantsStop || advice.kind === "decline";
+  const requested = advice.kind === "later" && item.stage !== "visit" ? advice.date : undefined;
+  const needsDate = requested && item.stage !== "followed" && item.due !== requested;
+  const exampleDate = shiftDay(today, 14);
   useEffect(() => {
     const modal = ref.current!;
     modal.showModal();
+    if (focusReply) {
+      const area = modal.querySelector<HTMLElement>(".tf-reply");
+      area?.scrollIntoView({ block: "start" });
+      area?.querySelector("button")?.focus({ preventScroll: true });
+    }
     return () => modal.close();
-  }, []);
+  }, [focusReply]);
   const change = (patch: Partial<RoofCase>) => {
+    if (patch.reply !== undefined || patch.notes !== undefined) setConfirmBlock(false);
     setError("");
     setItem((current) => ({ ...current, ...patch }));
   };
@@ -63,10 +83,21 @@ export default function CaseEditor({ initial, today, company, close, save }: Pro
       setError("Fyll i ärende, ansvarig och datum.");
       return;
     }
+    if (!initial.blocked && wantsStop && !confirmBlock) {
+      setError("Bekräfta kontaktspärren eller rätta svaret innan du sparar.");
+      return;
+    }
+    if (!closing && needsDate) {
+      setError("Bekräfta det föreslagna datumet eller rätta kundens svar.");
+      return;
+    }
     setBusy(true);
     try {
       await save({
         ...item,
+        reply: item.reply?.trim() ?? "",
+        blocked: Boolean(initial.blocked || (wantsStop && confirmBlock)),
+        stage: closing ? "followed" : item.stage,
         title: item.title.trim(),
         customer: item.customer.trim(),
         owner: item.owner.trim(),
@@ -116,7 +147,8 @@ export default function CaseEditor({ initial, today, company, close, save }: Pro
           <label>
             Status
             <select
-              value={item.stage}
+              disabled={closing}
+              value={closing ? "followed" : item.stage}
               onChange={(e) => change(moveCase(item, e.target.value as Stage, today))}
             >
               {steps.map((s) => (
@@ -135,7 +167,7 @@ export default function CaseEditor({ initial, today, company, close, save }: Pro
               onChange={(e) => change({ owner: e.target.value })}
             />
           </label>
-          {item.stage !== "followed" && (
+          {!closing && item.stage !== "followed" && (
             <label className="tf-wide">
               {item.stage === "visit"
                 ? "Besiktningsdatum"
@@ -187,7 +219,98 @@ export default function CaseEditor({ initial, today, company, close, save }: Pro
               onChange={(e) => change({ notes: e.target.value })}
             />
           </label>
-          {item.stage === "sent" && <Draft row={item} company={company} />}
+          <section className="tf-wide tf-reply" aria-label="Offertassistent">
+            <label>
+              Kundens senaste svar
+              <textarea
+                rows={3}
+                value={item.reply ?? ""}
+                maxLength={1500}
+                readOnly={initial.blocked}
+                placeholder="Klistra in kundens egna ord här"
+                onChange={(e) => change({ reply: e.target.value })}
+              />
+            </label>
+            <small>
+              Analysen görs på enheten.{" "}
+              {demo ? "Demon sparar bara i minnet." : "När du sparar lagras svaret i ärendet."}
+            </small>
+            {demo && !initial.blocked && (
+              <div className="tf-samples">
+                <button type="button" onClick={() => change({ reply: "Ingår hängrännor i priset?" })}>
+                  Prisfråga
+                </button>
+                <button
+                  type="button"
+                  onClick={() => change({ reply: "Hör av er den " + exampleDate + ", helst på mejl." })}
+                >
+                  Senare kontakt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => change({ reply: "Vi har valt en annan firma. Kontakta oss inte igen." })}
+                >
+                  Kontaktstopp
+                </button>
+              </div>
+            )}
+            {!initial.blocked && advice.kind !== "stop" && (
+              <details className="tf-manual">
+                <summary>Spärra kontakt manuellt</summary>
+                <label className="tf-confirm">
+                  <input
+                    type="checkbox"
+                    checked={confirmBlock}
+                    onChange={(e) => setConfirmBlock(e.target.checked)}
+                  />
+                  Avsluta och spärra detta ärende när jag sparar. Spärren kan inte hävas i portalen.
+                </label>
+              </details>
+            )}
+            {advice.kind !== "none" && (!confirmBlock || advice.kind === "stop") && (
+              <div className="tf-advice" data-stop={wantsStop} aria-live="polite">
+                <strong>
+                  {
+                    {
+                      stop: "Kontakta inte kunden",
+                      later: "Önskad återkontakt",
+                      question: "Kunden har en fråga",
+                      review: "Granska manuellt",
+                      decline: "Kunden avböjer",
+                    }[advice.kind]
+                  }
+                </strong>
+                <p>{advice.reason}</p>
+                {advice.date && item.stage === "visit" && (
+                  <p>Kunden önskar kontakt {printDay(advice.date, true)}. Besiktningsdatumet ändras inte.</p>
+                )}
+                {advice.channel && <p>Önskad kanal · {advice.channel}</p>}
+                {requested &&
+                  (needsDate ? (
+                    <button type="button" onClick={() => change({ due: requested })}>
+                      Använd {printDay(requested, true)}
+                    </button>
+                  ) : (
+                    item.stage !== "followed" && <p>Valt datum · {printDay(requested, true)}</p>
+                  ))}
+                {wantsStop && !initial.blocked && (
+                  <label className="tf-confirm">
+                    <input
+                      type="checkbox"
+                      checked={confirmBlock}
+                      onChange={(e) => {
+                        setConfirmBlock(e.target.checked);
+                        setError("");
+                      }}
+                    />
+                    Spärra fortsatt kontakt i ärendet när jag sparar. Spärren kan inte hävas i portalen.
+                  </label>
+                )}
+                {advice.kind === "decline" && <p>När du sparar avslutas uppföljningen.</p>}
+              </div>
+            )}
+          </section>
+          {draft && !confirmBlock && <Draft text={draft} key={draft} />}
         </fieldset>
         {error && <p role="alert">{error}</p>}
         <footer>
@@ -196,7 +319,7 @@ export default function CaseEditor({ initial, today, company, close, save }: Pro
           </button>
           <button type="submit" className="tf-primary" disabled={busy}>
             <Check size={18} />
-            {busy ? "Sparar…" : "Spara ärende"}
+            {busy ? "Sparar…" : closing && !initial.blocked ? "Spara och avsluta" : "Spara ärende"}
           </button>
         </footer>
       </form>

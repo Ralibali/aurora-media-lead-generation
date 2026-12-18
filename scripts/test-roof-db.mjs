@@ -60,10 +60,7 @@ try {
     for (const name of ["members", "companies", "cases"]) {
       await assert.rejects(db.exec(`select * from roof_private.${name}`), /permission denied/);
     }
-    await assert.rejects(
-      db.exec("select roof_private.write_case(null,null,null,null)"),
-      /permission denied/,
-    );
+    await assert.rejects(db.exec("select roof_private.write_case(null,null,null,null)"), /permission denied/);
     if (role !== "service_role") await assert.rejects(intake(a, "form1", example), /permission denied/);
     if (role !== "authenticated") {
       await assert.rejects(board(), /permission denied/);
@@ -85,6 +82,10 @@ try {
     { id: "wrong" },
     { customer: [] },
     { notes: null },
+    { reply: null },
+    { reply: "a".repeat(1501) },
+    { blocked: "false" },
+    { blocked: true },
     { due: "2027-02-29" },
     { due: "tomorrow" },
     { due: "2027-1-2" },
@@ -103,6 +104,8 @@ try {
     phone: "",
     email: "",
     notes: "",
+    reply: "",
+    blocked: false,
     version: 1,
     updated_at: created.updated_at,
   });
@@ -130,6 +133,16 @@ try {
   await login(alice);
   const followed = await save({ ...sent, stage: "followed" }, 3);
   assert.equal(followed.version, 4);
+  const stopped = await save({ ...followed, blocked: true, reply: "Kontakta mig inte." }, 4);
+  assert.equal(stopped.blocked, true);
+  await login(colleague);
+  const edited = await save({ ...stopped, blocked: false, reply: "" }, 5);
+  assert.equal(edited.blocked, true);
+  assert.equal(edited.reply, stopped.reply);
+  await assert.rejects(save({ ...edited, blocked: false, stage: "sent" }, 6), /invalid_case/);
+  await assert.rejects(save({ ...example }, 6), /invalid_case/);
+  await login(alice);
+  assert.deepEqual((await board()).cases, [edited]);
 
   await db.exec("reset role; set role service_role;");
   for (const ref of [null, "", "   ", "x".repeat(201)])

@@ -1,3 +1,4 @@
+import { suggestReply, type ReplySuggestion } from "./reply";
 export const stages = {
   new: "Ny förfrågan",
   visit: "Besiktning bokad",
@@ -17,6 +18,8 @@ export type RoofCase = {
   due: string;
   stage: Stage;
   notes: string;
+  reply?: string;
+  blocked?: boolean;
   version: number;
   updated_at: string;
 };
@@ -50,6 +53,8 @@ export function newCase(today: string): RoofCase {
     phone: "",
     email: "",
     notes: "",
+    reply: "",
+    blocked: false,
     owner: "Kontor",
     stage: "new",
     due: today,
@@ -70,27 +75,61 @@ export function orderedCases(rows: RoofCase[], owner: string, search: string) {
 }
 
 export function toFollow(rows: RoofCase[], today: string) {
-  return rows.filter((r) => r.stage !== "followed" && r.due <= today);
+  return rows.filter((r) => !r.blocked && r.stage !== "followed" && r.due <= today);
 }
 
 export function moveCase(row: RoofCase, stage: Stage, today: string): RoofCase {
+  if (row.blocked) return { ...row, stage: "followed" };
   // A new offer gets a suggested follow-up date. It must be confirmed by the user.
   const due = stage === "sent" ? shiftDay(today, 3) : row.due < today ? today : row.due;
   return { ...row, stage, due: stage === "followed" ? row.due : due };
 }
 
-export function followUpText(row: RoofCase, company: string) {
+// Do not treat internal notes as source material for a customer-facing draft.
+// Old cases can still contain an explicit refusal in the notes.
+export function assistant(row: RoofCase, today: string): ReplySuggestion {
+  if (row.blocked) return { kind: "stop", reason: "Kontakt är spärrad för det här ärendet." };
+  const reply = suggestReply(row.reply ?? "", today);
+  const legacy = suggestReply(row.notes, today);
+  if (legacy.kind === "stop") return legacy;
+  if (reply.kind === "none" && ["later", "question", "decline"].includes(legacy.kind)) {
+    return { kind: "review", reason: "Läs anteckningen och fyll i kundens senaste svar separat." };
+  }
+  if (reply.kind === "later" && !reply.date)
+    return { kind: "review", reason: "Kontrollera önskat datum och kanal med kunden." };
+  return reply;
+}
+
+export function followUpText(row: RoofCase, company: string, today = stockholmDate()) {
+  const advice = assistant(row, today);
+  if (row.stage !== "sent" || (advice.kind !== "none" && advice.kind !== "question")) return "";
+  if (advice.kind === "question" && !advice.draft) return "";
+  return messageText(row, company, advice.draft);
+}
+function messageText(row: RoofCase, company: string, body?: string) {
   const greeting = row.customer.trim() ? "Hej " + row.customer.trim() + "!" : "Hej!";
   return [
     greeting,
     "",
-    "Jag följer upp vår offert för " +
-      row.title.trim() +
-      ". Har du några frågor eller vill du att vi går igenom den tillsammans?",
+    body ??
+      "Jag följer upp vår offert för " +
+        row.title.trim() +
+        ". Har du några frågor eller vill du att vi går igenom den tillsammans?",
     "",
     "Vänliga hälsningar",
     company,
   ].join("\n");
+}
+
+export function nextStep(row: RoofCase, today: string) {
+  const advice = assistant(row, today);
+  if (advice.kind === "stop") return "Kontakta inte";
+  if (row.stage === "followed") return "Uppföljd";
+  if (advice.kind === "decline") return "Granska avböjande";
+  if (advice.kind === "question") return "Besvara fråga";
+  if (advice.kind === "review") return advice.channel ? "Granska svar · " + advice.channel : "Granska svar";
+  if (advice.kind === "later") return advice.channel ? "Återkom via " + advice.channel : "Återkom";
+  return { new: "Ta kontakt", visit: "Besiktning", sent: "Följ upp offert" }[row.stage];
 }
 
 export function examples(today: string): Board {
