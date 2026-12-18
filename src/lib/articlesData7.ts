@@ -219,60 +219,46 @@ export const articles31to40: Article[] = [
     title: "AI för transport- och åkeriföretag – 2026",
     metaTitle: "AI för transportföretag – dispatch, körorder & fakturering | 2026",
     metaDesc:
-      "Så använder transport- och åkeriföretag AI 2026: körorder, dispatch, fakturaflöden och kundkommunikation. Case: Aurora Transport.",
+      "Följ en körorder från beställning till granskat fakturaunderlag. Se vilka uppgifter ett åkeri behöver för att prova automation i sitt eget arbetsflöde.",
     publishedDate: "2026-06-18",
-    updatedDate: "2026-06-18",
-    readMinutes: 10,
+    updatedDate: "2026-12-07",
+    readMinutes: 3,
     intro:
-      "Transportbranschen körs på tunna marginaler och stora manuella flöden: körorder som ändras timme för timme, fakturor med hundra rader, kunder som vill ha status i realtid. Vi bygger själva Aurora Transport – en plattform där AI hanterar de här flödena varje dag. Här är vad vi lärt oss.",
+      "När en förare får vänta vid lossningen behöver kontoret veta på vilket uppdrag, hur länge och vilka villkor kunden har. Det är ett bra prov för den som vill automatisera transportadministration. Så här följer vi uppgifterna i vår egen produkt Aurora Transport.",
     sections: [
       {
-        heading: "Verkligheten på ett åkeri 2026",
+        heading: "Börja med en körorder",
         content:
-          "En dispatcher på ett medelstort svenskt åkeri hanterar 60–120 körorder per dag från mejl, telefon, SMS och kundportaler. Fakturorna byggs från körrapporter i mobiler, tidsedlar, tullhandlingar och kundavtal. Marginalpressen är brutal och personalomsättningen hög. Det finns få branscher där administrativ effektivitet direkt påverkar EBITDA lika mycket.",
+          "Välj en avslutad körning som personalen känner igen. Använd ett anonymiserat underlag med kundreferens, upphämtningsplats, leveransplats och avtalat pris. Markera vilka uppgifter som i dag skrivs in på fler än ett ställe. Då har ni en avgränsad uppgift att prova innan ni beställer en integration.",
       },
       {
-        heading: "Flöde 1 – Körorder från mejl och SMS",
+        heading: "Följ förarens tid till kontoret",
         content:
-          "AI läser inkommande körorder oavsett format (mejl, PDF, SMS, EDI), extraherar adress, gods, tid och kontaktperson, matchar mot rätt bil och skickar till chauffören. Dispatchern får en godkännandekö i stället för en inbox. Case: [Aurora Transport](/arbete/aurora-transport) hanterar 300+ körorder/dag med två dispatchers – där konkurrenterna kör fyra.",
+          "I [Aurora Transport](/arbete/aurora-transport) hör starttid och sluttid till körordern. Föraren kan registrera väntetid vid ett stopp. Kontoret kan se registreringen och kontrollera vad kundavtalet tillåter att man debiterar. Ett uppdrag med fast pris kan till exempel ta längre tid än planerat utan att grundpriset ändras.",
       },
       {
-        heading: "Flöde 2 – Fakturering på 20 minuter",
+        heading: "Stäm av fakturaunderlaget",
         content:
-          "AI bygger fakturaunderlag från körrapporter, tullhandlingar och prislista. Reguljära poster går rakt in. Undantag (extra väntetid, omdirigering, skador) hamnar i granskningskö. Från 3 dagar per period till 3 timmar.",
+          "Ta fram kundens referens, grundpris och eventuella tillägg för samma uppdrag. Jämför underlaget med hur ni skulle ha fakturerat manuellt. Prova också en avslutad körning med en felregistrerad tid. Bestäm vem som får rätta den och hur den som fakturerar kan se vad som ändrades.",
       },
       {
-        heading: "Flöde 3 – Kundkommunikation",
+        heading: "När är AI användbart?",
         content:
-          "Kunden vill veta var lasten är. Automatiska statusuppdateringar via SMS eller mejl vid lastning, avvikelse och leverans. Färre samtal in till dispatchern = mer tid till operativt arbete.",
+          "Om en order kommer som fritext kan AI föreslå adress, gods och referens för transportledaren att kontrollera. När pris, tid och avtal redan finns i bestämda fält kan en vanlig beräkning ge ett belopp som ekonomiavdelningen kan följa rad för rad.",
       },
       {
-        heading: "Flöde 4 – ÅkeriBAS / avvikelsehantering",
+        heading: "Så bedömer ni en integration",
         content:
-          "Skador, förseningar, reklamationer – AI kategoriserar, kopplar mot rätt uppdrag och förbereder underlag för försäkringsanmälan. Snabbare skadereglering, mindre risk för missade regresskrav.",
-      },
-      {
-        heading: "Integrationer som spelar roll",
-        content:
-          "Vi jobbar mot de standardsystem åkerierna redan har: Ålö/AlyneTMS, Optifleet, Volvo Connect, Scania OnBoard, Timocom, Fortnox, Visma Business. Ibland behövs en tunn portal eller mobilapp ovanpå – då bygger vi den. Se hur vi jobbar med [apputveckling i Linköping](/apputveckling-linkoping).",
-      },
-      {
-        heading: "Vanliga fällor",
-        content:
-          "1) Ni tror att GPS-datan räcker för fakturering. Det gör den inte – ni behöver strukturerad ordersdata också. 2) Ni jagar en helhetslösning. Bättre att börja med ett flöde (fakturering eller dispatch) och bevisa värdet. 3) Ni väljer generella TMS-system utan att fråga vad ni faktiskt kan anpassa. Standardsystem passar sällan svenska mindre åkerier perfekt.",
-      },
-      {
-        heading: "Kostnad",
-        content:
-          "Enkel automation (fakturering eller körorderintag): 11 900 kr. Full lösning med dispatch, mobilapp för chaufför och kundportal: från 149 000 kr fast pris. Vi kan också licensiera Aurora Transport direkt – kontakta oss för villkor.",
+          "Ta med ett anonymiserat orderunderlag, ett exempel på önskad fakturarad och besked om vilka system som ska utbyta data. Kom överens om vem som godkänner överföringen. Mät tiden från avslutad körning till granskat underlag före och efter ett pilotförsök. Räkna också hur många uppgifter ni behövde rätta.",
       },
     ],
+    sourceLinks: [
+      { name: "Tidrapportering i Aurora Transport", url: "https://auroratransport.se/tidrapportering-transport" },
+      { name: "Auroras åkeridemo med exempeluppdrag", url: "https://auroratransport.se/demo" },
+    ],
     faq: [
-      { q: "Ni har byggt en egen transportplattform – kan vi köpa den?", a: "Ja, Aurora Transport licensieras till åkerier från 6 900 kr/mån beroende på antal fordon. Alternativt bygger vi en skräddarsydd variant på er egen infrastruktur." },
-      { q: "Fungerar det med vår befintliga TMS?", a: "Oftast ja. Vi integrerar via API eller EDI mot de stora systemen. Beskrivning av er nuvarande stack räcker som utgångspunkt." },
-      { q: "Hur snabbt kan vi vara igång?", a: "En första automation kan vara i drift på 2–3 veckor. Full plattform: 6–10 veckor." },
-      { q: "Klarar systemet transport över gränsen?", a: "Ja. Vi hanterar tull, CMR, transportköpsledet och flera valutor. Fungerar för både inrikes och Europatrafik." },
-      { q: "Vad händer om systemet går ner mitt i dagen?", a: "Vi kör med multi-region backup och SLA på 99,9 % för driftkritiska funktioner. Statusuppdateringar via egen status-sida." },
+      { q: "Vad behöver vi för att prova vårt eget flöde?", a: "Ett anonymiserat uppdrag, kundens prisvillkor och ett exempel på godkänt fakturaunderlag räcker för att jämföra det manuella arbetet med ett första test." },
+      { q: "Vad avgör om en koppling till vårt ekonomisystem går att bygga?", a: "Vi kontrollerar vilka uppgifter systemet kan ta emot, vilka behörigheter som krävs och om ert upplägg använder filimport eller API. Därefter kan vi avgränsa arbetet i en offert." },
     ],
     relatedSlugs: ["ai-automation-bygg-ostergotland", "ai-for-foretag-linkoping"],
   },
