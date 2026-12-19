@@ -107,7 +107,11 @@ function requestedDay(text: string, today: string) {
   return { date, inferred: !isoYear && !year };
 }
 
+const noSms =
+  /\b(?:sluta (?:att )?(?:skicka (?:fler |mer )?sms|sms:a)|skicka (?:inte|ej|aldrig) (?:fler |mer |några )?sms)\b/;
 const optOuts = [
+  noSms,
+  /\b(?:hör aldrig mer av er|(?:vill|önskar) (?:inte|ej) att ni hör av er)\b/,
   /\b(?:stopp?|avregistrera|avprenumerera|avsluta utskick|ta bort (?:oss|mig|mina uppgifter))\b/,
   /\b(?:sluta (?:kontakta|höra av|ringa|mejla)|ingen (?:mer |ytterligare |fortsatt )?kontakt)\b/,
   /\b(?:inga (?:fler |mer )?(?:utskick|samtal|mejl|sms)|(?:kontakta|ring|mejla|sms:a)(?: oss| mig)? (?:aldrig|inte|ej))\b/,
@@ -140,8 +144,14 @@ export function suggestReply(text: string, today: string): ReplySuggestion {
     allowed = s.replace(noCalls, "");
   if (!both && noEmail.test(s) && !noCalls.test(s) && /\b(?:ring|sms)/.test(s))
     allowed = s.replace(noEmail, "");
+  // A mention of an earlier email is not permission to change channels.
+  if (noSms.test(s)) {
+    const rest = s.replace(noSms, "");
+    const alternative = /(?:^|[,!.] *)(?:men )?(?:mejla|ring)\b/.test(rest.trim());
+    allowed = alternative && !both && !/\b(?:sms|inte|ej|aldrig)\b/.test(rest) ? rest : s;
+  }
   const timeLimit = /\b(?:förrän|tidigast|innan|senast|efter|mellan|istället för|eller|först den)\b/.test(s);
-  const temporary = /\b(?:inte|ej)(?: av er)? (?:förrän|innan|ännu|just nu|mellan|efter|den|på|i)\b/.test(
+  const temporary = /\b(?:inte|ej)(?: av er| sms)? (?:förrän|innan|ännu|just nu|mellan|efter|den|på|i)\b/.test(
     allowed,
   );
   if (

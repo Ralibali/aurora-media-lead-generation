@@ -33,6 +33,8 @@ describe("Takflödet, svenskt svarsstöd", () => {
     ["Mejla den 12 januari, ring inte.", "2027-01-12", "mejl"],
     ["Mejla den 12/1/2027", "2027-01-12", "mejl"],
     ["Skicka sms den 2 januari 2027", "2027-01-02", "sms"],
+    ["Sluta skicka sms, mejla den 12 januari 2027.", "2027-01-12", "mejl"],
+    ["Skicka inte sms. Ring mig den 12 januari 2027.", "2027-01-12", "telefon"],
     ["Ring oss den 2028-02-29", "2028-02-29", "telefon"],
   ])("suggests one verified calendar day and channel – %s", (text, date, channel) => {
     const result = classify(text);
@@ -59,6 +61,15 @@ describe("Takflödet, svenskt svarsstöd", () => {
     "Kontakta oss inte via mejl eller telefon.",
     "Kontakta mig inte. Jag har ett annat erbjudande efter årsskiftet.",
     "Ta bort mig från listan",
+    "Sluta skicka sms. Vad kostar arbetet?",
+    "Sluta skicka fler SMS till mig. Skicka sms den 12 januari 2027.",
+    "Skicka aldrig sms igen. Ingår ställning?",
+    "Skicka inte fler sms.",
+    "Sluta sms:a mig.",
+    "Sluta skicka sms och ring inte.",
+    "Sluta skicka sms. Jag har fått ert mejl.",
+    "Jag vill inte att ni hör av er mer.",
+    "Hör aldrig mer av er. Vad kostar arbetet?",
   ])("prioritises an objection even when another intent is present – %s", (text) => {
     const result = classify(text);
     expect(result.kind).toBe("stop");
@@ -80,6 +91,7 @@ describe("Takflödet, svenskt svarsstöd", () => {
   });
 
   it.each([
+    "Skicka inte sms förrän 12 januari",
     "Ring 29 februari 2027",
     "Ring 2026-12-17",
     "Mejla 18 december 2026",
