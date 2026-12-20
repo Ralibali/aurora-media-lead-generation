@@ -107,10 +107,13 @@ function requestedDay(text: string, today: string) {
   return { date, inferred: !isoYear && !year };
 }
 
+const endContact = /\b(?:avsluta|avbryt|upphör med) (?:all )?(?:vidare |fortsatt |framtida )?kontakt(?:en)?\b/;
 const noSms =
-  /\b(?:sluta (?:att )?(?:skicka (?:fler |mer )?sms|sms:a)|skicka (?:inte|ej|aldrig) (?:fler |mer |några )?sms)\b/;
+  /\b(?:(?:(?:jag|vi) (?:vill|önskar) )?slippa (?:få )?(?:fler |mer |ytterligare )?sms|sluta (?:att )?(?:skicka (?:fler |mer )?sms|sms:a)|skicka (?:inte|ej|aldrig) (?:fler |mer |några )?sms)\b/;
 const optOuts = [
   noSms,
+  endContact,
+  /\bslippa (?:få )?(?:fler |mer |ytterligare |all )?(?:samtal|mejl|kontakt|utskick)\b/,
   /\b(?:hör aldrig mer av er|(?:vill|önskar) (?:inte|ej) att ni hör av er)\b/,
   /\b(?:stopp?|avregistrera|avprenumerera|avsluta utskick|ta bort (?:oss|mig|mina uppgifter))\b/,
   /\b(?:sluta (?:kontakta|höra av|ringa|mejla)|ingen (?:mer |ytterligare |fortsatt )?kontakt)\b/,
@@ -132,6 +135,9 @@ export function suggestReply(text: string, today: string): ReplySuggestion {
     .replace(/mail/g, "mejl")
     .replace(/e-post/g, "mejl");
   if (!s) return { kind: "none", reason: "" };
+
+  // A negated request needs human review, never a permanent block or a draft.
+  if (/\b(?:inte|ej|aldrig) (?:att |behöva )?(?:slippa|avsluta|avbryt)\b/.test(s)) return review;
 
   // A forbidden channel and an explicit alternative are not a blanket opt-out.
   const noCalls =
@@ -156,7 +162,7 @@ export function suggestReply(text: string, today: string): ReplySuggestion {
   );
   if (
     optOuts.some((pattern) => pattern.test(allowed)) &&
-    (!temporary || /aldrig|inte igen|avregistrera|ingen mer kontakt/.test(allowed))
+    (!temporary || endContact.test(allowed) || /aldrig|inte igen|avregistrera|ingen mer kontakt/.test(allowed))
   ) {
     return {
       kind: "stop",

@@ -33,6 +33,7 @@ describe("Takflödet, svenskt svarsstöd", () => {
     ["Mejla den 12 januari, ring inte.", "2027-01-12", "mejl"],
     ["Mejla den 12/1/2027", "2027-01-12", "mejl"],
     ["Skicka sms den 2 januari 2027", "2027-01-02", "sms"],
+    ["Jag vill slippa fler sms, mejla den 12 januari 2027.", "2027-01-12", "mejl"],
     ["Sluta skicka sms, mejla den 12 januari 2027.", "2027-01-12", "mejl"],
     ["Skicka inte sms. Ring mig den 12 januari 2027.", "2027-01-12", "telefon"],
     ["Ring oss den 2028-02-29", "2028-02-29", "telefon"],
@@ -61,6 +62,14 @@ describe("Takflödet, svenskt svarsstöd", () => {
     "Kontakta oss inte via mejl eller telefon.",
     "Kontakta mig inte. Jag har ett annat erbjudande efter årsskiftet.",
     "Ta bort mig från listan",
+    "Avsluta all kontakt. Vad kostar arbetet?",
+    "Avsluta kontakten med oss. Ring den 12 januari 2027.",
+    "Avbryt all vidare kontakt. Mejla den 12 januari 2027.",
+    "Jag vill slippa fler sms. Vad kostar arbetet?",
+    "Vi önskar slippa få fler mejl. Ingår ställning?",
+    "Vill slippa fler samtal. Vad kostar arbetet?",
+    "Jag vill slippa sms. Jag har fått ert mejl.",
+    "Jag vill slippa fler sms. Skicka sms den 12 januari 2027.",
     "Sluta skicka sms. Vad kostar arbetet?",
     "Sluta skicka fler SMS till mig. Skicka sms den 12 januari 2027.",
     "Skicka aldrig sms igen. Ingår ställning?",
@@ -73,6 +82,7 @@ describe("Takflödet, svenskt svarsstöd", () => {
   ])("prioritises an objection even when another intent is present – %s", (text) => {
     const result = classify(text);
     expect(result.kind).toBe("stop");
+    expect(result.channel).toBeUndefined();
     expect(result.draft).toBeUndefined();
     expect(result.date).toBeUndefined();
   });
@@ -91,6 +101,7 @@ describe("Takflödet, svenskt svarsstöd", () => {
   });
 
   it.each([
+    "Jag vill inte avsluta kontakten. Vad kostar arbetet?",
     "Skicka inte sms förrän 12 januari",
     "Ring 29 februari 2027",
     "Ring 2026-12-17",
