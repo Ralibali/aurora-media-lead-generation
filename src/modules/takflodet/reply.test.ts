@@ -62,6 +62,11 @@ describe("Takflödet, svenskt svarsstöd", () => {
     "Kontakta oss inte via mejl eller telefon.",
     "Kontakta mig inte. Jag har ett annat erbjudande efter årsskiftet.",
     "Ta bort mig från listan",
+    "Vänligen avstå från all kontakt. Vad kostar arbetet?",
+    "AVSTÅ från vidare kontakt. Mejla den 12 januari 2027.",
+    "Avstå från att kontakta oss igen. Ingår ställning?",
+    "Vi ber er att avstå från all framtida kontakt med oss.",
+    "Vi avstår från fortsatt kontakt. Vad kostar arbetet?",
     "Avsluta all kontakt. Vad kostar arbetet?",
     "Avsluta kontakten med oss. Ring den 12 januari 2027.",
     "Avbryt all vidare kontakt. Mejla den 12 januari 2027.",
@@ -101,6 +106,9 @@ describe("Takflödet, svenskt svarsstöd", () => {
   });
 
   it.each([
+    "Jag vill inte avstå från kontakt. Vad kostar arbetet?",
+    "Avstå från kontakt tills vidare. Vad kostar arbetet?",
+    "Avstå från att ringa, mejla istället. Vad kostar arbetet?",
     "Jag vill inte avsluta kontakten. Vad kostar arbetet?",
     "Skicka inte sms förrän 12 januari",
     "Ring 29 februari 2027",

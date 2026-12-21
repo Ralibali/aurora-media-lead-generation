@@ -108,11 +108,15 @@ function requestedDay(text: string, today: string) {
 }
 
 const endContact = /\b(?:avsluta|avbryt|upphör med) (?:all )?(?:vidare |fortsatt |framtida )?kontakt(?:en)?\b/;
+// Match an unrestricted objection. A time or channel qualifier needs a human decision.
+const refrainContact =
+  /\bavstår? från (?:att kontakta (?:oss|mig)|(?:all )?(?:vidare |fortsatt |framtida )?kontakt(?:en)?)(?: (?:med (?:oss|mig)|igen))?(?=$|\s*[,!.?])/;
 const noSms =
   /\b(?:(?:(?:jag|vi) (?:vill|önskar) )?slippa (?:få )?(?:fler |mer |ytterligare )?sms|sluta (?:att )?(?:skicka (?:fler |mer )?sms|sms:a)|skicka (?:inte|ej|aldrig) (?:fler |mer |några )?sms)\b/;
 const optOuts = [
   noSms,
   endContact,
+  refrainContact,
   /\bslippa (?:få )?(?:fler |mer |ytterligare |all )?(?:samtal|mejl|kontakt|utskick)\b/,
   /\b(?:hör aldrig mer av er|(?:vill|önskar) (?:inte|ej) att ni hör av er)\b/,
   /\b(?:stopp?|avregistrera|avprenumerera|avsluta utskick|ta bort (?:oss|mig|mina uppgifter))\b/,
@@ -137,7 +141,7 @@ export function suggestReply(text: string, today: string): ReplySuggestion {
   if (!s) return { kind: "none", reason: "" };
 
   // A negated request needs human review, never a permanent block or a draft.
-  if (/\b(?:inte|ej|aldrig) (?:att |behöva )?(?:slippa|avsluta|avbryt)\b/.test(s)) return review;
+  if (/\b(?:inte|ej|aldrig) (?:att |behöva )?(?:slippa|avsluta|avbryt|avstå från)\b/.test(s)) return review;
 
   // A forbidden channel and an explicit alternative are not a blanket opt-out.
   const noCalls =
@@ -171,6 +175,7 @@ export function suggestReply(text: string, today: string): ReplySuggestion {
   }
   if (/\b(?:inte|aldrig|ej) [^.!?]{0,40}(?:valt|tacka|avböj|gå med|nej)|inte ointresserad/.test(s))
     return review;
+  if (/\bavstår? från [^.!?]*(?:kontakt|ringa|mejl|sms|höra av)/.test(s)) return review;
   if (decline.test(s))
     return { kind: "decline", reason: "Kunden verkar ha tackat nej. Kontrollera innan du avslutar ärendet." };
   if (
