@@ -60,3 +60,13 @@ Use the cheapest sufficient model/tool. Do not run generic audits, status chatte
 ## Safety
 
 Never place secrets, passwords, API keys or production credentials in this repository. Financial, destructive, legal, irreversible and high-risk external actions require explicit owner approval unless a narrower written policy says otherwise.
+
+## Site rules
+
+- Do not show a phone number or street address on auroramedia.se. The contact routes must work without them.
+- Read open pull requests that touch the same page before you start. If the work is already under way, continue there.
+- State what the visitor should be able to do when the change is done. Run that flow before the change and the same check after.
+- If visitors can see the change, check it at 390 pixels wide and attach the picture to the pull request.
+- Run the tests for what you changed once, and `npm run check` once at the end. Check payments, the database and outgoing mail as much as they need.
+- Merging to `main` does not publish the site. `company/company.yml` describes the deployment.
+- Write pull requests and replies in Swedish.
