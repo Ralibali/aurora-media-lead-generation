@@ -12,16 +12,22 @@ import path from "node:path";
   const A = randomUUID(),
     B = randomUUID(),
     u = randomUUID(),
+    colleague = randomUUID(),
     v = randomUUID(),
     outsider = randomUUID();
-  const users = { "a@example.com": u, "b@example.com": v, "no@example.com": outsider };
+  const users = {
+    "a@example.com": u,
+    "colleague@example.com": colleague,
+    "b@example.com": v,
+    "no@example.com": outsider,
+  };
   await db.exec(
     "create role anon;create role authenticated;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;",
   );
   await db.exec(readFileSync("supabase/migrations/20261216070000_roof_cases.sql", "utf8"));
-  await db.query("insert into auth.users values ($1),($2),($3)", [u, v, outsider]);
+  await db.query("insert into auth.users values ($1),($2),($3),($4)", [u, v, outsider, colleague]);
   await db.query("insert into roof_private.companies values ($1,'Tak A'),($2,'Tak B')", [A, B]);
-  await db.query("insert into roof_private.members values ($1,$2),($3,$4)", [u, A, v, B]);
+  await db.query("insert into roof_private.members values ($1,$2),($3,$4),($5,$2)", [u, A, v, B, colleague]);
   await db.query("select public.roof_intake($1,'form-a',$2)", [
     A,
     JSON.stringify({ title: "Formulär från Berg" }),
@@ -110,19 +116,33 @@ import path from "node:path";
     await a.locator("article").getByText("Tak i Linköping").waitFor();
     await a.reload();
     await a.locator("article").getByText("Tak i Linköping").waitFor();
-    await login(other, "a@example.com");
+    await login(other, "colleague@example.com");
     await other.locator("article").getByText("Tak i Linköping").click();
     await a.locator("article").getByText("Tak i Linköping").click();
     await a.getByLabel("Ansvarig", { exact: true }).fill("Anna");
     await a.getByText("Spara ärende").click();
     await a.locator("article").getByText("Anna").waitFor();
+    await other.locator("dialog select").selectOption("sent");
+    await other.getByLabel("Meddelandeförslag").waitFor();
     await other.getByLabel("Ansvarig", { exact: true }).fill("Eva");
     await other.getByText("Spara ärende").click();
     await other.getByText(/En nyare version/).waitFor();
+    assert.equal(await other.locator(".tf-draft, input[type=date]").count(), 0);
+    assert.ok(await other.locator("dialog button[type=submit]").isDisabled());
+    assert.equal(await other.getByLabel("Ansvarig", { exact: true }).inputValue(), "Eva");
     await other.getByRole("button", { name: "Avbryt" }).click();
     await other.getByLabel("Uppdatera ärenden").click();
     await other.locator("article").getByText("Anna").waitFor();
-    // A colleague must not be able to resume contact after refreshing a blocked case.
+    // A background refresh must also protect a draft that is already open.
+    await other.locator("article").getByText("Tak i Linköping").click();
+    await other.locator("dialog select").selectOption("sent");
+    await other.getByLabel("Kundens senaste svar").fill("Ingår hängrännor i priset?");
+    await other.getByLabel("Meddelandeförslag").waitFor();
+    await other.getByLabel("Intern anteckning").fill("Lokal notering");
+    const refreshed = other.waitForResponse((response) => response.url().endsWith("/rpc/roof_board"));
+    await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await refreshed;
+    await other.getByLabel("Meddelandeförslag").waitFor();
     await a.locator("article").getByText("Tak i Linköping").click();
     await a.locator("dialog select").selectOption("sent");
     await a.getByLabel("Kundens senaste svar").fill("Vänligen avstå från all kontakt. Vad kostar arbetet?");
@@ -134,7 +154,14 @@ import path from "node:path";
     await a.getByRole("checkbox").check();
     await a.getByText("Spara och avsluta").click();
     await a.locator("article").getByText("Kontakt spärrad").waitFor();
-    await other.getByLabel("Uppdatera ärenden").click();
+    await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+    const warning = other.getByRole("alert").filter({ hasText: "Kontakt spärrad" });
+    await warning.waitFor();
+    assert.equal(await other.getByLabel("Intern anteckning").inputValue(), "Lokal notering");
+    assert.ok(await warning.evaluate((element) => element === document.activeElement));
+    assert.equal(await other.locator(".tf-draft, .tf-advice, input[type=date]").count(), 0);
+    assert.ok(await other.locator("dialog button[type=submit]").isDisabled());
+    await other.getByRole("button", { name: "Avbryt" }).click();
     const blocked = other.locator("article").filter({ hasText: "Tak i Linköping" });
     await blocked.getByText("Kontakt spärrad").waitFor();
     assert.equal(await blocked.locator(".tf-next").count(), 0);

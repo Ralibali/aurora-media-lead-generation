@@ -73,6 +73,9 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
   const [query, search] = useState("");
   const [owner, filter] = useState("");
   const [editor, openEditor] = useState<RoofCase>();
+  // Keep a rejected version locked even if the user reopens it before a refresh succeeds.
+  const [conflicts, setConflicts] = useState<Record<string, number>>({});
+  const current = editor && board.cases.find((row) => row.id === editor.id);
   const [focusReply, setFocusReply] = useState(false);
   function edit(row?: RoofCase) {
     setFocusReply(false);
@@ -102,7 +105,15 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
     filter("");
   }
   async function commit(row: RoofCase) {
-    await save(row);
+    try {
+      await save(row);
+    } catch (e) {
+      if (e instanceof Error && e.message === "version_conflict") {
+        setConflicts((previous) => ({ ...previous, [row.id]: row.version }));
+        reload?.();
+      }
+      throw e;
+    }
     edit(undefined);
     clear();
     notify(row.blocked ? "Kontakt spärrad i ärendet" : "Sparat · " + stages[row.stage]);
@@ -300,6 +311,11 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
           focusReply={focusReply}
           demo={!!reset}
           initial={editor}
+          stale={
+            conflicts[editor.id] === editor.version ||
+            (editor.version > 0 && current?.version !== editor.version)
+          }
+          blockedSinceOpen={Boolean(current?.blocked && !editor.blocked)}
           today={today}
           company={board.company}
           close={() => edit(undefined)}

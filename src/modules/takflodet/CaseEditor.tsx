@@ -14,6 +14,8 @@ import {
 
 type Props = {
   initial: RoofCase;
+  stale: boolean;
+  blockedSinceOpen: boolean;
   demo?: boolean;
   focusReply?: boolean;
   company: string;
@@ -48,7 +50,17 @@ function Draft({ text }: { text: string }) {
   );
 }
 
-export default function CaseEditor({ initial, today, company, close, save, demo, focusReply }: Props) {
+export default function CaseEditor({
+  initial,
+  today,
+  company,
+  close,
+  save,
+  demo,
+  focusReply,
+  stale,
+  blockedSinceOpen,
+}: Props) {
   const [item, setItem] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -71,6 +83,10 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
     }
     return () => modal.close();
   }, [focusReply]);
+  const warning = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (stale) warning.current?.focus();
+  }, [stale]);
   const change = (patch: Partial<RoofCase>) => {
     if (patch.reply !== undefined || patch.notes !== undefined) setConfirmBlock(false);
     setError("");
@@ -78,7 +94,7 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
   };
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || stale) return;
     if (!item.title.trim() || !item.owner.trim() || !item.due) {
       setError("Fyll i ärende, ansvarig och datum.");
       return;
@@ -106,11 +122,8 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
         notes: item.notes.trim(),
       });
     } catch (e) {
-      setError(
-        e instanceof Error && e.message === "version_conflict"
-          ? "En nyare version finns. Kopiera dina ändringar, stäng och uppdatera listan innan du försöker igen."
-          : "Kunde inte spara. Kontrollera fälten och anslutningen och försök igen.",
-      );
+      if (!(e instanceof Error && e.message === "version_conflict"))
+        setError("Kunde inte spara. Kontrollera fälten och anslutningen och försök igen.");
       setBusy(false);
     }
   }
@@ -132,7 +145,13 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
             <X size={20} />
           </button>
         </div>
-        <fieldset disabled={busy}>
+        {stale && (
+          <p role="alert" ref={warning} tabIndex={-1}>
+            {blockedSinceOpen ? "Kontakt spärrad i ärendet." : "En nyare version finns. Kontakta inte kunden."}{" "}
+            Dina ändringar är inte sparade. Läs igenom dem, stäng och öppna det uppdaterade ärendet.
+          </p>
+        )}
+        <fieldset disabled={busy || stale}>
           <label className="tf-wide">
             Ärende
             <input
@@ -167,7 +186,7 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
               onChange={(e) => change({ owner: e.target.value })}
             />
           </label>
-          {!closing && item.stage !== "followed" && (
+          {!stale && !closing && item.stage !== "followed" && (
             <label className="tf-wide">
               {item.stage === "visit"
                 ? "Besiktningsdatum"
@@ -254,7 +273,7 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
                 </button>
               </div>
             )}
-            {!initial.blocked && advice.kind !== "stop" && (
+            {!stale && !initial.blocked && advice.kind !== "stop" && (
               <details className="tf-manual">
                 <summary>Spärra kontakt manuellt</summary>
                 <label className="tf-confirm">
@@ -267,7 +286,7 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
                 </label>
               </details>
             )}
-            {advice.kind !== "none" && (!confirmBlock || advice.kind === "stop") && (
+            {!stale && advice.kind !== "none" && (!confirmBlock || advice.kind === "stop") && (
               <div className="tf-advice" data-stop={wantsStop} aria-live="polite">
                 <strong>
                   {
@@ -310,14 +329,14 @@ export default function CaseEditor({ initial, today, company, close, save, demo,
               </div>
             )}
           </section>
-          {draft && !confirmBlock && <Draft text={draft} key={draft} />}
+          {!stale && draft && !confirmBlock && <Draft text={draft} key={draft} />}
         </fieldset>
-        {error && <p role="alert">{error}</p>}
+        {!stale && error && <p role="alert">{error}</p>}
         <footer>
           <button type="button" onClick={close} disabled={busy}>
             Avbryt
           </button>
-          <button type="submit" className="tf-primary" disabled={busy}>
+          <button type="submit" className="tf-primary" disabled={busy || stale}>
             <Check size={18} />
             {busy ? "Sparar…" : closing && !initial.blocked ? "Spara och avsluta" : "Spara ärende"}
           </button>
