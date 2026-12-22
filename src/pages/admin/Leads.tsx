@@ -1,3 +1,4 @@
+import { LeadReviewPanel } from "./LeadReviewPanel";
 import { createSerialTaskQueue } from "@/lib/serialTaskQueue";
 import { LEAD_NOTES_MAX } from "../../../supabase/functions/_shared/leadValidation";
 import { useSearchParams } from "react-router-dom";
@@ -1068,6 +1069,8 @@ const DetailDrawer = ({
             />
           )}
         </div>
+
+        {!loading && <LeadReviewPanel lead={lead} processes={processes} />}
 
         {/* Processer */}
         {lead.source === "karta" && (

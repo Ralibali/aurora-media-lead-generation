@@ -35,6 +35,7 @@ export interface PortfolioItem {
   problem?: string;
   solution?: string;
   lessons?: string;
+  lessonLinks?: { path: string; label: string }[];
   results?: PortfolioResult[];
   evidence?: { month: string; fact: string };
   /** Utkast för owner-review. Synligt på /arbete med UTKAST-chip. Default false. */
@@ -95,9 +96,9 @@ export const PORTFOLIO: PortfolioItem[] = [
     tagline: "Dispatching-SaaS för svenska transportbolag.",
     taglineEn: "Dispatching SaaS for Swedish transport companies.",
     description:
-      "Komplett dispatch- och fakturasystem för åkerier. Bygger schemaläggning, körorder, Fortnox-export och Stripe-fakturering på under två veckor.",
+      "Eget system för åkerier där en körorder följer med från transportledaren till förarens tidrapport och kontorets fakturaunderlag.",
     descriptionEn:
-      "Full dispatch and invoicing platform for trucking firms. Built scheduling, work orders, Fortnox export and Stripe invoicing in under 2 weeks.",
+      "Our transport management system connects dispatch, driver time reports and the billing records for each job.",
     stack: ["Lovable", "Supabase", "Stripe", "Fortnox API", "React", "Tailwind"],
     url: "https://auroratransport.se",
     buildTime: "Under 2 veckor",
@@ -105,12 +106,12 @@ export const PORTFOLIO: PortfolioItem[] = [
     order: 1,
     shortLabel: "FEATURED · TRANSPORT · B2B",
     problem:
-      "Svenska transportbolag använder ofta Excel + telefon för dispatching. Det skalar inte när antalet körningar ökar och fakturering tar dagar manuellt.",
+      "När körordern finns i ett kalkylblad och förarens tider kommer separat måste kontoret hitta rätt uppdrag och kontrollera kundens pris innan det går att fakturera.",
     solution:
-      "Byggde en SaaS som hanterar hela kedjan: order in → schemaläggning → körorder till chaufför → automatisk Fortnox-export → Stripe-faktura. Allt i ett gränssnitt, optimerat för mobil ute på vägen.",
+      "Vi kopplade kundreferens, tider och tillägg till samma uppdrag. Föraren registrerar körningen i mobilen. På kontoret går det sedan att granska de utförda uppdragen och ta fram underlag för fakturering.",
+    lessons: "För att prova en liknande integration behövs ett anonymiserat exempel på en order, kundens prisvillkor och den fakturarad ekonomiavdelningen förväntar sig. Då går det att testa överlämningen med samma uppdrag hela vägen.",
     results: [
-      { label: "Lansering", labelEn: "Launched", value: "Under 2 veckor" },
-      { label: "Betalande kund", labelEn: "Paying customer", value: "Dag 1" },
+      { label: "Första versionen", labelEn: "First release", value: "Under 2 veckor" },
     ],
   },
   {
@@ -231,9 +232,9 @@ export const PORTFOLIO: PortfolioItem[] = [
     tagline: "Bokningssajt för glamping vid Göta kanal.",
     taglineEn: "Booking site for glamping by Göta Canal.",
     description:
-      "Bokningssajt med SEO-fokus och Sirvoy-integration. Öppnar maj 2026.",
+      "Så byggde Aurora Media bokningssajten för Bergs Slussar Glamping i Ljungsbro. Den första versionen lanserades i maj 2026 och lät gästen boka via Sirvoy.",
     descriptionEn:
-      "Booking site with SEO focus and Sirvoy integration. Opens May 2026.",
+      "How Aurora Media built the booking website for Bergs Slussar Glamping in Ljungsbro. The first version launched in May 2026 and let guests book through Sirvoy.",
     stack: ["React", "Vite", "Sirvoy API", "Tailwind"],
     url: "https://goglampingsweden.se",
     buildTime: "1 vecka",
@@ -241,11 +242,15 @@ export const PORTFOLIO: PortfolioItem[] = [
     order: 6,
     shortLabel: "BOKNING",
     problem:
-      "Ny glamping-anläggning behövde bokningssajt med direktintegration mot Sirvoy och stark lokal SEO inför säsongsöppning.",
+      "Inför säsongen behövde vår glamping i Ljungsbro en webbplats där gästen kunde se tälten vid Göta kanal och gå vidare till bokning.",
     solution:
-      "Byggde React-sajt med Sirvoy-bokning, SEO-optimerad för 'glamping Göta kanal' och relaterade söktermer. Live i tid till säsongen.",
+      "Vi byggde den första versionen i React och kopplade den till Sirvoy. På ett ställe kunde gästen se vad som ingick i boendet, var anläggningen låg och hur man bokade.",
     lessons:
-      "Bokningssajten är separat från Stayboost-gästflödet. Stayboost-caset: /arbete/bergs-slussar-stayboost.",
+      "När en gäst har valt tält och datum börjar nästa del av besöket. På vår anläggning använder vi StayBoost för bland annat tillval och digital incheckning.",
+    lessonLinks: [
+      { path: "/arbete/bergs-slussar-stayboost", label: "Så fungerar tillval och incheckning på Bergs Slussar Glamping" },
+      { path: "/webbyra-linkoping", label: "Så arbetar vår webbyrå i Linköping med hemsidor och bokning" },
+    ],
     results: [{ label: "Lansering", labelEn: "Launch", value: "Maj 2026" }],
   },
   {

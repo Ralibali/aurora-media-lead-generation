@@ -14,10 +14,12 @@ import {
   PdfButton,
   AreaChartPanel,
   fmtKr,
-  SCENARIO_FACTOR,
-  type Scenario,
+  NumberField,
   type ChartPoint,
 } from "./VerktygShell";
+
+import { SITE_URL } from "@/components/SEO";
+import { calculateRoi, readRoiInputs, roiDefaults, roiParams, type RoiInputs } from "./roiCalculation";
 
 const fmt = fmtKr;
 
@@ -33,61 +35,37 @@ const RoiKalkylator = () => {
   const { open } = useContactModal();
   const [params, setParams] = useSearchParams();
 
-  const q = (k: string, d: number) => {
-    const v = Number(params.get(k));
-    return Number.isFinite(v) && v > 0 ? v : d;
-  };
+  // Public HTML contains the default example. Apply a shared scenario after hydration.
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  const input = hydrated ? readRoiInputs(params) : roiDefaults;
+  const { employees, hoursPerWeek, hourlyCost, automationPct, projectCost, monthlyOperatingCost, scenario } = input;
 
-  const [employees, setEmployees] = useState(q("e", 5));
-  const [hoursPerWeek, setHoursPerWeek] = useState(q("h", 6));
-  const [hourlyCost, setHourlyCost] = useState(q("c", 450));
-  const [automationPct, setAutomationPct] = useState(q("a", 50));
-  const [projectCost, setProjectCost] = useState(q("p", 60000));
-  const [scenario, setScenario] = useState<Scenario>(
-    (params.get("s") as Scenario) || "realistisk"
-  );
+  function update(changes: Partial<RoiInputs>) {
+    const next = new URLSearchParams(params);
+    roiParams({ ...input, ...changes }).forEach((value, key) => next.set(key, value));
+    setParams(next, { replace: true, preventScrollReset: true });
+  }
 
-  // sync URL for share (debounced enough via React batching)
-  useEffect(() => {
-    const next = new URLSearchParams();
-    next.set("e", String(employees));
-    next.set("h", String(hoursPerWeek));
-    next.set("c", String(hourlyCost));
-    next.set("a", String(automationPct));
-    next.set("p", String(projectCost));
-    next.set("s", scenario);
-    setParams(next, { replace: true });
-  }, [employees, hoursPerWeek, hourlyCost, automationPct, projectCost, scenario, setParams]);
-
-  const result = useMemo(() => {
-    const factor = SCENARIO_FACTOR[scenario];
-    const effectiveAuto = Math.min(100, automationPct * factor);
-    const weeks = 46;
-    const yearlyHours = employees * hoursPerWeek * weeks;
-    const savedHours = yearlyHours * (effectiveAuto / 100);
-    const yearlySaving = savedHours * hourlyCost;
-    const monthlySaving = yearlySaving / 12;
-    const paybackMonths = yearlySaving > 0 ? (projectCost / yearlySaving) * 12 : Infinity;
-    const threeYearNet = yearlySaving * 3 - projectCost;
-    return { effectiveAuto, savedHours, yearlyHours, yearlySaving, monthlySaving, paybackMonths, threeYearNet };
-  }, [employees, hoursPerWeek, hourlyCost, automationPct, projectCost, scenario]);
-
-  // Kumulativt kassaflöde, månad 0–36
+  const result = calculateRoi(input);
   const cashflow: ChartPoint[] = useMemo(() => {
     const points: ChartPoint[] = [];
-    for (let m = 0; m <= 36; m += 3) {
+    for (let month = 0; month <= 36; month++) {
       points.push({
-        name: m === 0 ? "Start" : `Mån ${m}`,
-        netto: Math.round(result.monthlySaving * m - projectCost),
-        sparat: Math.round(result.monthlySaving * m),
+        name: month === 0 ? "Start" : `Mån ${month}`,
+        netto: Math.round(result.monthlyNet * month - projectCost),
+        sparat: Math.round(result.annualTimeValue * month / 12),
       });
     }
     return points;
-  }, [result.monthlySaving, projectCost]);
+  }, [result.monthlyNet, result.annualTimeValue, projectCost]);
 
-  const breakEvenLabel = isFinite(result.paybackMonths)
-    ? `Break-even ≈ månad ${Math.max(1, Math.round(result.paybackMonths))}`
-    : undefined;
+  const payback = result.paybackMonths === null ? "Uppnås inte"
+    : result.paybackMonths < 0.1 ? "< 0,1 mån"
+    : `${result.paybackMonths.toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} mån`;
+  const breakEvenLabel = result.firstWholeMonth === null
+    ? "Ingen återbetalning med dessa antaganden"
+    : `Investeringen är täckt vid slutet av månad ${result.firstWholeMonth}`;
 
   useEffect(() => {
     trackEvent("verktyg_roi_live", { scenario, employees, automationPct });
@@ -98,12 +76,14 @@ const RoiKalkylator = () => {
     `Scenario: ${scenario} (auto. ${result.effectiveAuto.toFixed(0)} %)`,
     `Anställda: ${employees} · Timmar/vecka: ${hoursPerWeek} · Timkostnad: ${fmt(hourlyCost)} kr`,
     `Projektkostnad: ${fmt(projectCost)} kr`,
+    `Drift per månad: ${fmt(monthlyOperatingCost)} kr`,
     ``,
-    `Sparade timmar/år: ${fmt(result.savedHours)} h`,
-    `Månadsbesparing: ${fmt(result.monthlySaving)} kr`,
-    `Årsbesparing: ${fmt(result.yearlySaving)} kr`,
-    `Payback: ${isFinite(result.paybackMonths) ? result.paybackMonths.toFixed(1) + " mån" : "–"}`,
-    `3-års nettovärde: ${fmt(result.threeYearNet)} kr`,
+    `Frigjord tid per år: ${fmt(result.savedHours)} h`,
+    `Tidsvärde per år: ${fmt(result.annualTimeValue)} kr`,
+    `Tidsvärde efter drift per månad: ${fmt(result.monthlyNet)} kr`,
+    `Återbetalningstid: ${payback}`,
+    breakEvenLabel,
+    `Nettovärde efter tre år: ${fmt(result.threeYearNet)} kr`,
   ].join("\n");
 
   return (
@@ -112,26 +92,25 @@ const RoiKalkylator = () => {
         <div className="vk-panel-card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
             <span className="vk-mono">Antaganden</span>
-            <ScenarioSwitcher value={scenario} onChange={setScenario} event="verktyg_roi_scenario" />
+            <ScenarioSwitcher value={scenario} onChange={(scenario) => update({ scenario })} event="verktyg_roi_scenario" />
           </div>
 
           <PresetChips
             presets={PRESETS}
             event="verktyg_roi_preset"
-            onPick={(v) => {
-              setEmployees(Number(v.e));
-              setHoursPerWeek(Number(v.h));
-              setHourlyCost(Number(v.c));
-              setAutomationPct(Number(v.a));
-              setProjectCost(Number(v.p));
-            }}
+            onPick={(v) => update({
+              employees: Number(v.e), hoursPerWeek: Number(v.h), hourlyCost: Number(v.c),
+              automationPct: Number(v.a), projectCost: Number(v.p),
+            })}
           />
 
-          <SliderField label="Anställda som berörs" value={employees} onChange={setEmployees} min={1} max={100} />
-          <SliderField label="Timmar / vecka på repetitivt arbete" value={hoursPerWeek} onChange={setHoursPerWeek} min={0} max={40} suffix="h" hint="per person" />
-          <SliderField label="Snitt-timkostnad" value={hourlyCost} onChange={setHourlyCost} min={200} max={1500} step={10} suffix="kr" hint="inkl. sociala avgifter" />
-          <SliderField label="Automatiseringsgrad" value={automationPct} onChange={setAutomationPct} min={0} max={100} suffix="%" hint="justeras av scenariot" />
-          <SliderField label="Uppskattad projektkostnad" value={projectCost} onChange={setProjectCost} min={10000} max={500000} step={5000} suffix="kr" />
+          <SliderField label="Anställda som berörs" value={employees} onChange={(employees) => update({ employees })} min={1} max={100} />
+          <SliderField label="Timmar / vecka på repetitivt arbete" value={hoursPerWeek} onChange={(hoursPerWeek) => update({ hoursPerWeek })} min={0} max={40} suffix="h" hint="per person" />
+          <SliderField label="Snitt-timkostnad" value={hourlyCost} onChange={(hourlyCost) => update({ hourlyCost })} min={200} max={1500} step={10} suffix="kr" hint="inkl. sociala avgifter" />
+          <SliderField label="Automatiseringsgrad" value={automationPct} onChange={(automationPct) => update({ automationPct })} min={0} max={100} suffix="%" hint="justeras av scenariot" />
+          <SliderField label="Uppskattad projektkostnad" value={projectCost} onChange={(projectCost) => update({ projectCost })} min={10000} max={500000} step={1000} suffix="kr" />
+          <NumberField label="Drift per månad" suffix="kr" hint="Till exempel AI-anrop och licenser" value={monthlyOperatingCost}
+            onChange={(value) => update({ monthlyOperatingCost: Math.max(0, Math.round(value)) })} />
         </div>
 
         <div className="vk-panel-card muted" aria-live="polite">
@@ -142,7 +121,7 @@ const RoiKalkylator = () => {
               <PdfButton
                 title="AI ROI-kalkyl"
                 subtitle={`Scenario: ${scenario} · ${employees} anställda · ${hoursPerWeek} h/vecka repetitivt arbete`}
-                lines={summary.split("\n").slice(4)}
+                lines={summary.split("\n").slice(2)}
                 filename="aurora-roi-kalkyl.pdf"
                 event="verktyg_roi_pdf"
               />
@@ -150,14 +129,14 @@ const RoiKalkylator = () => {
           </div>
 
           <div className="vk-metrics">
-            <Metric label="Årsbesparing" value={`${fmt(result.yearlySaving)} kr`} hero span2 />
-            <Metric label="Månadsbesparing" value={`${fmt(result.monthlySaving)} kr`} />
-            <Metric label="Sparade timmar / år" value={`${fmt(result.savedHours)} h`} />
+            <Metric label="Tidsvärde per år" value={`${fmt(result.annualTimeValue)} kr`} hero span2 />
+            <Metric label="Tidsvärde efter drift per månad" value={`${fmt(result.monthlyNet)} kr`} />
+            <Metric label="Frigjord tid per år" value={`${fmt(result.savedHours)} h`} />
             <Metric
-              label="Payback"
-              value={isFinite(result.paybackMonths) ? `${result.paybackMonths.toFixed(1)} mån` : "–"}
+              label="Återbetalningstid"
+              value={payback}
             />
-            <Metric label="3-års nettovärde" value={`${fmt(result.threeYearNet)} kr`} />
+            <Metric label="Nettovärde efter tre år" value={`${fmt(result.threeYearNet)} kr`} />
           </div>
 
           <AreaChartPanel
@@ -165,8 +144,8 @@ const RoiKalkylator = () => {
             data={cashflow}
             breakEvenLabel={breakEvenLabel}
             series={[
-              { key: "sparat", label: "Sparat värde", color: "#0F5132" },
-              { key: "netto", label: "Netto efter investering", color: "#E8500A" },
+              { key: "sparat", label: "Värde av frigjord tid", color: "#0F5132" },
+              { key: "netto", label: "Efter drift och investering", color: "#E8500A" },
             ]}
           />
 
@@ -180,12 +159,12 @@ const RoiKalkylator = () => {
 
           <div style={{ marginTop: 16 }}>
             <div className="vk-mono" style={{ marginBottom: 8, display: "flex", justifyContent: "space-between" }}>
-              <span>Payback vs mål (24 mån)</span>
+              <span>Återbetalningstid mot mål (24 mån)</span>
               <span>
-                {isFinite(result.paybackMonths) ? `${result.paybackMonths.toFixed(1)} mån` : "–"}
+                {payback}
               </span>
             </div>
-            <ProgressBar value={Math.min(24, result.paybackMonths || 24)} max={24} warn={(result.paybackMonths || 0) > 18} />
+            <ProgressBar value={Math.min(24, result.paybackMonths ?? 24)} max={24} warn={(result.paybackMonths ?? Infinity) > 18} />
           </div>
 
           <div style={{ marginTop: 28, display: "flex", flexWrap: "wrap", gap: 10 }}>
@@ -200,7 +179,7 @@ const RoiKalkylator = () => {
               Boka genomgång →
             </button>
             <CopyButton
-              text={typeof window !== "undefined" ? window.location.href : ""}
+              text={`${SITE_URL}/verktyg/ai-roi-kalkylator?${roiParams(input)}`}
               label="Dela länk"
               event="verktyg_roi_share"
             />
