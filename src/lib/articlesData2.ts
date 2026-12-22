@@ -84,7 +84,7 @@ export const articles7to12: Article[] = [
     metaDesc:
       "När Excel blivit en flaskhals i ditt företag. Hur du bygger en intern app billigt och snabbt med AI – och vad ROI:n faktiskt blir.",
     publishedDate: "2026-03-15",
-    updatedDate: "2026-04-15",
+    updatedDate: "2026-12-07",
     readMinutes: 7,
     intro:
       "Det finns ett mönster jag ser hos varje SMB: en kritisk affärsprocess körs i ett enormt Excel-ark som bara en eller två personer förstår. Det fungerar – tills det inte gör det. Här är hur du vet när det är dags att flytta över till en intern app, och hur du gör det utan att lägga 500 000 kr på en dev-byrå.",
@@ -117,7 +117,7 @@ export const articles7to12: Article[] = [
       {
         heading: "Fallstudie: Aurora Transport för transportbolag",
         content:
-          "Aurora Transport är en av mina egna SaaS-produkter, men logiken är samma som för en intern app. Det började som ett Excel-ark där en transportplanerare schemalade 30 förare. När bolaget växte till 80 förare brakade det. Bytet till en webbapp med live-uppdateringar, automatisk fakturering via Fortnox och realtidskommunikation med förarna sparade 15-20 timmar i veckan för planeraren. Det är typexemplet på vad en intern app kan göra för en växande SMB.",
+          "I vår egen produkt [Aurora Transport](/arbete/aurora-transport) följer kundreferensen med från körordern till fakturaunderlaget. Föraren registrerar tid på uppdraget och kontoret kan kontrollera pris och tillägg. För att bedöma en liknande intern app kan ni ta en avslutad order och räkna hur många gånger någon skrev in samma uppgifter.",
       },
     ],
     faq: [
