@@ -67,16 +67,18 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
         <button type="button" className="primary" disabled={busy || offline} onClick={connect}>Koppla Apple Hälsa</button>
       </>}
       {key && <div className="guide">
-        <h3>Förbered telefonen</h3>
-        <p>Öppna <a href="https://apps.apple.com/se/app/id1115567069" target="_blank" rel="noreferrer">Health Auto Export</a> och tillåt bara mätvärden du vill läsa. Använd sedan länkarna här på din iPhone. Gå tillbaka hit efter varje steg.</p>
+        <h3>Koppla telefonen</h3>
+        <p>Öppna <a href="https://apps.apple.com/se/app/id1115567069" target="_blank" rel="noreferrer">Health Auto Export</a> en gång och tillåt de mätvärden du vill läsa. Tryck sedan på båda knapparna här på din iPhone. Varje knapp skapar en färdig export, och nyckeln följer med.</p>
         <div className="export-links">
-          <a className="secondary" href={exportLink(endpoint(), false)}>1. Förbered hälsomått</a>
-          <a className="secondary" href={exportLink(endpoint(), true)}>2. Förbered träningspass</a>
+          <a className="secondary" href={exportLink(endpoint(), false, key)}>1. Koppla hälsomått</a>
+          <a className="secondary" href={exportLink(endpoint(), true, key)}>2. Koppla träningspass</a>
         </div>
-        <p>Kontrollera valda mått. Låt GPS-rutter och extra träningsdata vara av. Lägg till HTTP-huvudet <b>Authorization</b> i båda automatiseringarna och kopiera värdet nedan. Aktivera, spara och välj <b>Kör nu</b>. Uppdatera sedan här.</p>
+        <p>Välj <b>Kör nu</b> i exporten om inget händer. Gå tillbaka hit och hämta senaste värden. Har du kvar exporter med en äldre nyckel tar du bort dem i Health Auto Export.</p>
+        <h3>Eller fyll i själv</h3>
+        <p>Lägg till HTTP-huvudet <b>Authorization</b> med värdet nedan.</p>
         <CopyRow label="URL" value={endpoint()} />
         <CopyRow label="Värde" value={`Bearer ${key}`} />
-        <p className="hint">Nyckeln kan bara lämna värden. Kopiera den innan du lämnar sidan. Dela inte skärmbilder av den.</p>
+        <p className="hint">Nyckeln kan lämna värden men inte läsa dem. Den visas bara nu. Dela inte skärmbilder av den.</p>
       </div>}
       <details className="apple-help"><summary>Så får du värden varje morgon</summary>
         <ol>
@@ -105,7 +107,7 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
         <button type="button" className="quiet" disabled={busy} onClick={() => setConfirm("off")}>Koppla från</button>
       </div>}
       {confirm && <div className="key-actions">
-        <p>{confirm === "new" ? "Den gamla nyckeln slutar fungera direkt. Byt i båda automatiseringarna." : "Nya leveranser stoppas. Dina tidigare värden ligger kvar."}</p>
+        <p>{confirm === "new" ? "Den gamla nyckeln slutar fungera direkt. Ta bort de gamla exporterna i Health Auto Export och tryck sedan på båda knapparna som visas här." : "Nya leveranser stoppas. Dina tidigare värden ligger kvar."}</p>
         <button type="button" className="secondary" disabled={busy} onClick={confirm === "new" ? connect : disconnect}>{confirm === "new" ? "Skapa ny nyckel" : "Stoppa leveranser"}</button>
         <button type="button" className="quiet" disabled={busy} onClick={() => setConfirm(null)}>Avbryt</button>
       </div>}

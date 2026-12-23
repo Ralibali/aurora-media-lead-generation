@@ -55,8 +55,8 @@ Beskriv maten i vanlig svenska eller sök på namn under Vad åt du? Kontrollera
 
 En webbapp får inte läsa Apple Hälsa. [Health Auto Export](https://help.healthyapps.dev/sv/health-auto-export/automations/rest-api/) eller en egen genväg på iPhone kan skicka valda värden till funktionen `halsa`. Tredjepartsappen kan kräva abonnemang.
 
-1. Välj Inställningar och Koppla Apple Hälsa. Spara nyckeln privat. Inställningslänkarna använder [Health Auto Exports format](https://help.healthyapps.dev/en/health-auto-export/automations/deep-link/) och innehåller varken nyckel eller mätvärden.
-2. Förbered en export för hälsomått och en separat för träningspass. Kontrollera tillåtna mått, låt rutter vara av och lägg till det kopierade värdet för `Authorization` i båda. Aktivera, spara och kör med upplåst telefon.
+1. Välj Inställningar och Koppla Apple Hälsa.
+2. Tryck på 1. Koppla hälsomått och 2. Koppla träningspass. Länkarna använder [Health Auto Exports format](https://help.healthyapps.dev/en/health-auto-export/automations/deep-link/) och skapar två färdiga, aktiva exporter utan rutter. Nyckeln följer med i länken. Telefonen öppnar länken själv, så nyckeln skickas inte över nätet förrän exporten lämnar värden.
 3. Använd summerad sömn med sluttid även för dagsömn. Enskilda osummerade sömnstadier kan hamna på nästa dag om de slutar efter kl. 15. Välj Hämta senaste värden och kontrollera varje mätvärde. Senaste kontakt kan avse en tom leverans. iOS styr tidpunkten. Följ guiden i appen för en morgonautomatisering om du vill. Webbsidan hämtar inkomna värden vid öppning, vid återgång till appen och ungefär varannan minut när appen är synlig och kopplad.
 
 - Steg, energi, träningsminuter och sträcka behåller högsta mottagna dagssumma. Vilopulsen uppdateras av nästa giltiga leverans.
