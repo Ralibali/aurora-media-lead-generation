@@ -99,11 +99,19 @@ describe("the AI's answer", () => {
   });
   it("drops rows it cannot use instead of guessing", () => {
     const answer = cleanAnswer({ entries: [{ kind: "weight", title: "Vikt" }, { kind: "spaceship", title: "x" }, { kind: "food", title: "Luft", items: [] },
-      { kind: "sleep", title: "Sömn", minutes: 420, days_ago: 1, time: "25:99" }, { kind: "sleep", title: "Sömn", from: "23:10", to: "6:25", time: "6:30" }], message: "  Klart " });
-    expect(answer).toEqual({ message: "Klart", drafts: [
+      { kind: "sleep", title: "Sömn", minutes: 420, days_ago: 1, time: "25:99" }, { kind: "sleep", title: "Sömn", from: "23:10", to: "6:25", time: "6:30" }], message: "  Klart, allt är loggat! " });
+    expect(answer).toEqual({ message: "", drafts: [
       { kind: "sleep", body: { title: "Sömn", minutes: 420 }, daysAgo: 1 },
       { kind: "sleep", body: { title: "Sömn", minutes: 435, from: "23:10", to: "06:25" }, time: "06:30" }] });
     expect(cleanAnswer("nonsense")).toEqual({ drafts: [], message: "" });
+    expect(cleanAnswer({ entries: [], message: " Vad åt du? " }).message).toBe("Vad åt du?");
+    // Where to get help is never held back.
+    expect(cleanAnswer({ entries: [{ kind: "mood", title: "Mående", level: 1 }], message: "Ring 90101 om du behöver prata." })).toMatchObject({ drafts: [{ kind: "mood" }], message: "Ring 90101 om du behöver prata." });
+  });
+  it("does not pass a drink without a figure off as free of energy", () => {
+    expect(cleanDraft({ kind: "drink", title: "Latte", ml: 300, certainty: "hög" })?.body).toMatchObject({ certainty: "låg", note: expect.stringContaining("Energin saknas") });
+    expect(cleanDraft({ kind: "drink", title: "Vatten", ml: 300, certainty: "hög" })?.body).toMatchObject({ kcal: 0, certainty: "hög" });
+    expect(cleanDraft({ kind: "drink", title: "Latte", ml: 300, kcal: 150, protein: 8, carbs: 12, fat: 8, certainty: "medel" })?.body).toMatchObject({ kcal: 150, certainty: "medel" });
   });
 
   const input = { text: "två ägg", image: "data:image/jpeg;base64,AAAA", day: "2026-12-23", time: "08:00", weight: 89 };
