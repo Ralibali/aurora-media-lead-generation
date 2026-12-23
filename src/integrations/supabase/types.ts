@@ -1352,6 +1352,159 @@ export type Database = {
         }
         Relationships: []
       }
+      halsa_ai: {
+        Row: {
+          calls: number
+          day: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls: number
+          day: string
+        }
+        Update: {
+          calls?: number
+          day?: string
+        }
+        Relationships: []
+      }
+      halsa_days: {
+        Row: {
+          active_kcal: number | null
+          day: string
+          exercise_min: number | null
+          km: number | null
+          resting_hr: number | null
+          steps: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active_kcal?: number | null
+          day: string
+          exercise_min?: number | null
+          km?: number | null
+          resting_hr?: number | null
+          steps?: number | null
+          updated_at?: string
+        }
+        Update: {
+          active_kcal?: number | null
+          day?: string
+          exercise_min?: number | null
+          km?: number | null
+          resting_hr?: number | null
+          steps?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      halsa_entries: {
+        Row: {
+          at: string
+          body: NonNullable<Json>
+          day: string
+          id: string
+          kind: string
+          ref: string | null
+          removed_at: string | null
+          source: string
+          thumb: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          at: string
+          body: NonNullable<Json>
+          day: string
+          id?: string
+          kind: string
+          ref?: string | null
+          removed_at?: string | null
+          source?: string
+          thumb?: string | null
+          updated_at?: string
+        }
+        Update: {
+          at?: string
+          body?: NonNullable<Json>
+          day?: string
+          id?: string
+          kind?: string
+          ref?: string | null
+          removed_at?: string | null
+          source?: string
+          thumb?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      halsa_keys: {
+        Row: {
+          created_at: string
+          hash: string
+          label: string
+          scope: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          hash: string
+          label?: string
+          scope: string
+          used_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          hash?: string
+          label?: string
+          scope?: string
+          used_at?: string | null
+        }
+        Relationships: []
+      }
+      halsa_login: {
+        Row: {
+          only_row: boolean
+          password: string
+          since: string
+          tries: number
+        }
+        ComputedFields: never
+        Insert: {
+          only_row?: boolean
+          password: string
+          since?: string
+          tries?: number
+        }
+        Update: {
+          only_row?: boolean
+          password?: string
+          since?: string
+          tries?: number
+        }
+        Relationships: []
+      }
+      halsa_profile: {
+        Row: {
+          body: NonNullable<Json>
+          only_row: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: NonNullable<Json>
+          only_row?: boolean
+          updated_at?: string
+        }
+        Update: {
+          body?: NonNullable<Json>
+          only_row?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
       integration_connections: {
         Row: {
           account_label: string | null
@@ -2283,6 +2436,37 @@ export type Database = {
         Args: { p_changes: Json; p_id: string }
         Returns: undefined
       }
+      halsa_add_key: {
+        Args: { p_hash: string; p_label: string; p_scope: string }
+        Returns: undefined
+      }
+      halsa_auth: { Args: { p_hash: string }; Returns: string }
+      halsa_claim_ai: {
+        Args: { p_day: string; p_limit: number }
+        Returns: boolean
+      }
+      halsa_drop_keys: {
+        Args: { p_hash: string; p_which: string }
+        Returns: undefined
+      }
+      halsa_export: { Args: Record<PropertyKey, never>; Returns: Json }
+      halsa_import: { Args: { p_days: Json; p_entries: Json }; Returns: Json }
+      halsa_load: {
+        Args: { p_day: string; p_from: string; p_to: string }
+        Returns: Json
+      }
+      halsa_remove: {
+        Args: { p_id: string; p_removed: boolean }
+        Returns: undefined
+      }
+      halsa_save: { Args: { p_entries: Json }; Returns: undefined }
+      halsa_set_password: { Args: { p_hash: string }; Returns: undefined }
+      halsa_set_profile: { Args: { p_body: Json }; Returns: undefined }
+      halsa_set_steps: {
+        Args: { p_day: string; p_steps: number }
+        Returns: undefined
+      }
+      halsa_try_password: { Args: { p_limit: number }; Returns: string }
       portfolio_claim_refresh: {
         Args: {
           p_attempted_at: string
