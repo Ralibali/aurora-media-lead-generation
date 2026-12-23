@@ -200,10 +200,11 @@ try {
   await button("Koppla Apple Hälsa").click();
   const header = await page.locator(".copy code").nth(1).innerText();
   assert.match(header, /^Bearer hk_[0-9a-f]{64}$/);
-  for (const name of ["1. Förbered hälsomått", "2. Förbered träningspass"]) {
+  for (const name of ["1. Koppla hälsomått", "2. Koppla träningspass"]) {
     const url = new URL(await page.getByRole("link", { name }).getAttribute("href"));
-    assert.ok(!decodeURIComponent(url.href).includes("hk_") && !url.searchParams.has("headers"));
-    assert.equal(url.searchParams.get("enabled"), "false");
+    assert.equal(url.protocol.toLowerCase(), "com.healthexport:", "The key may only go to the export app on the phone");
+    assert.equal(url.searchParams.get("headers"), `Authorization,${header}`);
+    assert.equal(url.searchParams.get("enabled"), "true");
   }
   await noOverflow("Settings");
   // Never save an image of the write key, including test keys.
