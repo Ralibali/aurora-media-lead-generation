@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build --manifest && node scripts/prerender.mjs && node scripts/generate-sitemap.mjs && node scripts/check-static-seo.mjs",
+    "build": "vite build --manifest && vite build --config halsa/vite.config.mjs && node scripts/prerender.mjs && node scripts/generate-sitemap.mjs && node scripts/check-static-seo.mjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",

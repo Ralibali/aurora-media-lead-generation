@@ -58,6 +58,8 @@ jobs:
         run: deno check supabase/functions/admin-accessibility-care/index.ts
       - name: Check Voice pilot edge function
         run: deno check supabase/functions/admin-voice-pilots/index.ts
+      - name: Check Hälsa edge function
+        run: deno check supabase/functions/halsa/index.ts
       - name: Check portfolio dashboard edge function
         run: deno check supabase/functions/admin-portfolio/index.ts
       - name: Check Aurora Watch backend

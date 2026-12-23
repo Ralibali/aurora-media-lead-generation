@@ -10,7 +10,8 @@ initGa4({
   "excluded": [
     "/admin",
     "/portal",
-    "/dashboard"
+    "/dashboard",
+    "/halsa"
   ],
   "consentKey": "auroramedia_cookie_consent_v2",
   "consentFormat": "updro"

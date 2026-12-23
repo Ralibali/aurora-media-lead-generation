@@ -107,3 +107,7 @@ verify_jwt = false
 
 [functions.butik]
 verify_jwt = false
+
+# Private health log. Its own keys are checked in code on every request.
+[functions.halsa]
+verify_jwt = false

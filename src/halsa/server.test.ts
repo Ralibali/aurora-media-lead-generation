@@ -1,0 +1,231 @@
+// @vitest-environment node
+// Runs the real request handler against the real SQL in an in-memory Postgres.
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { AskInput } from "../../supabase/functions/halsa/ai.ts";
+import { createHandler, hashKey } from "../../supabase/functions/halsa/handler.ts";
+import type { State } from "../../supabase/functions/halsa/model.ts";
+
+const db = new PGlite();
+const migration = await readFile("halsa/migrations/20261223_halsa.sql", "utf8");
+const NOW = new Date("2026-12-23T09:15:00Z");
+const password = "test-admin-password";
+const asked: AskInput[] = [];
+
+const handle = createHandler({
+  async rpc(name, args = {}) {
+    const names = Object.keys(args);
+    const values = names.map(key => args[key] !== null && typeof args[key] === "object" ? JSON.stringify(args[key]) : args[key]);
+    await db.exec("set role service_role");
+    try {
+      const { rows } = await db.query<{ r: unknown }>(`select public.${name}(${names.map((key, i) => `${key} => $${i + 1}`).join(", ")}) as r`, values);
+      return rows[0]?.r ?? null;
+    } finally { await db.exec("reset role"); }
+  },
+  isAdmin: async token => token === password,
+  ask: async input => { asked.push(input); return { drafts: [{ kind: "food", body: { title: "Gröt", kcal: 300, protein: 10, carbs: 50, fat: 6, fiber: 5 } }], message: "" }; },
+  now: () => NOW,
+});
+
+async function call(key: string, body: unknown) {
+  const response = await handle(new Request("https://example.test/halsa", {
+    method: "POST", headers: key ? { Authorization: `Bearer ${key}` } : {}, body: typeof body === "string" ? body : JSON.stringify(body),
+  }));
+  return { status: response.status, data: await response.json() };
+}
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const row = (n: number, kind: string, body: object, day = "2026-12-23", time = "08:00") =>
+  ({ id: id(n), day, at: `${day}T${time}:00+01:00`, kind, source: "manual", body });
+const profile = { startWeight: 90, goalWeight: 84, goalDate: "2027-06-01", height: 180, birthYear: 1985, sex: "man", activity: 2 };
+let app = "", apple = "";
+
+beforeAll(async () => {
+  await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
+  // Lovable owns the transaction: a failure after the script must leave nothing behind.
+  await expect(db.exec(`begin;\n${migration}\nselect 1/0;\ncommit;`)).rejects.toThrow(/division by zero/);
+  await db.exec("rollback;");
+  expect((await db.query<{ t: string | null }>("select to_regclass('public.halsa_entries') as t")).rows[0].t).toBeNull();
+  await db.exec(`begin;\n${migration}\ncommit;`);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterAll(() => db.close());
+
+describe("who gets in", () => {
+  it("keeps the public roles away from every table and function", async () => {
+    for (const role of ["anon", "authenticated"]) {
+      await db.exec(`set role ${role}`);
+      for (const table of ["keys", "login", "profile", "entries", "days", "ai"]) {
+        await expect(db.query(`select * from public.halsa_${table}`)).rejects.toThrow(/permission denied/);
+      }
+      await expect(db.query("select public.halsa_export()")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.halsa_try_password(1000)")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.halsa_add_key(repeat('a',64),'app','')")).rejects.toThrow(/permission denied/);
+      await db.exec("reset role");
+    }
+  });
+
+  it("needs the admin password once and stores only a hash of the phone's key", async () => {
+    expect((await call("", { action: "load" })).status).toBe(401);
+    expect((await call("wrong", { action: "login" })).status).toBe(401);
+    expect((await call(password, { action: "load" })).status).toBe(401);
+    expect((await call("hk_" + "0".repeat(64), { action: "load" })).status).toBe(401);
+    const { status, data } = await call(password, { action: "login", label: "iPhone" });
+    expect(status).toBe(200);
+    app = data.key;
+    expect(app).toMatch(/^hk_[0-9a-f]{64}$/);
+    expect(data.state.profile).toBeNull();
+    const stored = (await db.query<{ hash: string }>("select hash from public.halsa_keys")).rows;
+    expect(stored).toEqual([{ hash: await hashKey(app) }]);
+  });
+
+  it("lets the owner choose a password and slows down guesses against it", async () => {
+    const own = "blåbär & te 100%", login = (word: string) => call(encodeURIComponent(word), { action: "login" });
+    expect((await login(own)).status).toBe(401);
+    expect((await call(app, { action: "load" })).data.hasPassword).toBe(false);
+    expect((await call(app, { action: "password", password: "kort" })).status).toBe(400);
+    expect((await call(app, { action: "password", password: own })).data.hasPassword).toBe(true);
+    const stored = (await db.query<{ password: string }>("select password from public.halsa_login")).rows[0].password;
+    expect(stored).toMatch(/^210000\.[0-9a-f]{32}\.[0-9a-f]{64}$/);
+
+    // Neither password opens anything but a key of its own.
+    const { data } = await login(own);
+    expect((await call(data.key, { action: "load" })).status).toBe(200);
+    expect((await call(encodeURIComponent(own), { action: "load" })).status).toBe(401);
+    expect((await call("%", { action: "login" })).status).toBe(401);
+
+    // Five tries, also when they come all at once. After that the right one has to wait as well.
+    await login(own);
+    const answers = await Promise.all(Array.from({ length: 12 }, () => login("gissning")));
+    expect(answers.filter(answer => answer.status === 401)).toHaveLength(5);
+    expect(answers.filter(answer => answer.status === 429)).toHaveLength(7);
+    expect((await login(own)).status).toBe(429);
+    await db.query("update public.halsa_login set since = now() - interval '16 minutes'");
+    expect((await login(own)).status).toBe(200);
+
+    // The admin password works all the same and opens the gate again.
+    await Promise.all(Array.from({ length: 6 }, () => login("gissning")));
+    expect((await login(password)).status).toBe(200);
+    expect((await login(own)).status).toBe(200);
+    await call(app, { action: "logout", others: true });
+  });
+});
+
+describe("logging a day", () => {
+  it("saves the goal and refuses one that is unsafe", async () => {
+    expect((await call(app, { action: "profile", profile: { ...profile, goalWeight: 55 } })).data.error).toMatch(/undervikt/);
+    expect((await call(app, { action: "profile", profile: { ...profile, goalDate: "2026-12-01" } })).status).toBe(400);
+    const { data } = await call(app, { action: "profile", profile });
+    expect(data.profile).toMatchObject({ goalWeight: 84, startDate: "2026-12-23" });
+  });
+
+  it("adds up food, drink, sleep, training, weight and mood", async () => {
+    const { status, data } = await call(app, {
+      action: "save", view: { day: "2026-12-23", from: "2026-12-20", to: "2026-12-23" },
+      entries: [
+        row(1, "food", { title: "Kyckling med ris", items: [
+          { name: "Kyckling", grams: 150, kcal: 248, protein: 46.5, carbs: 0, fat: 5.4, fiber: 0 },
+          { name: "Ris", grams: 200, kcal: 260, protein: 5.4, carbs: 56, fat: 0.6, fiber: 0.8 }] }),
+        row(2, "drink", { title: "Vatten", ml: 500 }), row(3, "drink", { title: "Öl", ml: 330, kcal: 142, alcohol: true }),
+        row(4, "sleep", { minutes: 430, from: "23:10", to: "06:40" }), row(5, "workout", { title: "Styrketräning", minutes: 45, kcal: 280 }),
+        row(6, "weight", { kg: 89.4 }), row(7, "mood", { level: 4 }),
+      ],
+    });
+    expect(status).toBe(200);
+    const today = (data as State).totals.at(-1)!;
+    expect(data.totals).toHaveLength(4);
+    expect(today).toMatchObject({ kcal: 650, protein: 51.9, fluid: 500, sleep: 430, workout: 45, weight: 89.4, mood: 4, logged: true });
+    expect(data.repeats.map((item: { body: { title: string } }) => item.body.title).sort()).toEqual(["Kyckling med ris", "Öl"]);
+  });
+
+  it("changes, removes and brings back a row", async () => {
+    expect((await call(app, { action: "save", entries: [row(2, "drink", { title: "Vatten", ml: 750 })] })).data.totals.at(-1).fluid).toBe(750);
+    expect((await call(app, { action: "remove", id: id(2) })).data.totals.at(-1).fluid).toBe(0);
+    expect((await call(app, { action: "remove", id: id(2), restore: true })).data.totals.at(-1).fluid).toBe(750);
+  });
+
+  it("rejects bad rows without saving any of them", async () => {
+    const before = (await call(app, { action: "export" })).data.entries.length;
+    expect((await call(app, { action: "save", entries: [row(20, "weight", { kg: 93 }), row(21, "weight", {})] })).status).toBe(400);
+    expect((await call(app, { action: "save", entries: [{ ...row(22, "food", {}), day: "2026-02-30" }] })).status).toBe(400);
+    expect((await call(app, "not json")).status).toBe(400);
+    expect((await call(app, { action: "drop everything" })).status).toBe(400);
+    expect((await call(app, { action: "export" })).data.entries).toHaveLength(before);
+  });
+
+  it("asks the AI with the owner's words and stops at the daily ceiling", async () => {
+    const { data } = await call(app, { action: "ask", text: "  gröt med mjölk ", image: "javascript:alert(1)", weight: 89 });
+    expect(data.drafts[0].body.title).toBe("Gröt");
+    expect(asked.at(-1)).toEqual({ text: "gröt med mjölk", image: undefined, day: "2026-12-23", time: "10:15", weight: 89 });
+    expect((await call(app, { action: "ask", text: " " })).status).toBe(400);
+    await db.exec("update public.halsa_ai set calls = 80");
+    expect((await call(app, { action: "ask", text: "gröt" })).status).toBe(429);
+  });
+});
+
+describe("Apple Health", () => {
+  const metric = (name: string, units: string, data: object[]) => ({ name, units, data });
+  const night = { date: "2026-12-22 00:00:00 +0100", totalSleep: 7.1, core: 4, deep: 1.2, rem: 1.9, awake: 0.3, sleepStart: "2026-12-21 23:05:00 +0100", sleepEnd: "2026-12-22 06:30:00 +0100" };
+  const delivery = (steps: number) => ({ data: {
+    metrics: [
+      metric("step_count", "count", [{ date: "2026-12-22 00:00:00 +0100", qty: steps, source: "Apple Watch" }]),
+      metric("active_energy", "kJ", [{ date: "2026-12-22 00:00:00 +0100", qty: 2092 }]),
+      metric("weight_body_mass", "lb", [{ date: "2026-12-22 07:00:00 +0100", qty: 197.09 }]),
+      metric("sleep_analysis", "hr", [night]),
+    ],
+    workouts: [{ id: "W-1", name: "Outdoor Run", start: "2026-12-22 17:00:00 +0100", end: "2026-12-22 17:32:00 +0100", duration: 1920, activeEnergyBurned: { qty: 350, units: "kcal" }, distance: { qty: 5.2, units: "km" } }],
+  } });
+  const day = async () => (await call(app, { action: "load", view: { day: "2026-12-22" } })).data as State;
+
+  it("gives Apple Health a key that can deliver but not read", async () => {
+    apple = (await call(app, { action: "apple-key" })).data.key;
+    const { data } = await call(apple, { action: "export" });
+    expect(data).toEqual({ ok: true, days: 0, entries: 0, note: "Inga värden att spara i leveransen." });
+  });
+
+  it("reads steps, energy, weight, sleep and workouts, and can be sent twice", async () => {
+    expect((await call(apple, delivery(6200))).data).toEqual({ ok: true, days: 1, entries: 3 });
+    await call(apple, delivery(9150));
+    await call(apple, delivery(400));
+    const state = await day();
+    expect(state.entries).toHaveLength(3);
+    expect(state.totals.find(total => total.day === "2026-12-22")).toMatchObject({ steps: 9150, active: 500, sleep: 426, workout: 32, weight: 89.4 });
+    expect(state.entries.find(entry => entry.kind === "workout")!.body).toEqual({ title: "Löpning", minutes: 32, kcal: 350, km: 5.2 });
+    expect(state.entries.find(entry => entry.kind === "sleep")!.body).toMatchObject({ from: "23:05", to: "06:30", deep: 72 });
+    expect(state.apple.connected).toBe(true);
+  });
+
+  it("leaves rows alone that the owner has edited or removed", async () => {
+    const [run, sleep] = ["workout", "sleep"].map(kind => (day().then(state => state.entries.find(entry => entry.kind === kind)!)));
+    await call(app, { action: "save", entries: [{ ...await run, body: { title: "Löpning", minutes: 40 } }] });
+    await call(app, { action: "remove", id: (await sleep).id });
+    await call(apple, delivery(9150));
+    const state = await day();
+    expect(state.entries.find(entry => entry.kind === "workout")!.body.minutes).toBe(40);
+    expect(state.entries.some(entry => entry.kind === "sleep")).toBe(false);
+  });
+
+  it("takes a plain list from Shortcuts", async () => {
+    await call(apple, { steps: "3 100\n1 250", weight: "93,4 kg", sleep_hours: "7,5", resting_hr: 54 });
+    const state = (await call(app, { action: "load", view: { day: "2026-12-23" } })).data as State;
+    expect(state.dayRow).toMatchObject({ steps: 4350, resting_hr: 54 });
+    // The typed night of 430 minutes and the watch's 450 are the same night.
+    expect(state.totals.at(-1)).toMatchObject({ sleep: 450, weight: 93.4 });
+  });
+
+  it("replaces the old key when a new one is made, and can be switched off", async () => {
+    const next = (await call(app, { action: "apple-key" })).data.key;
+    expect((await call(apple, { steps: 1 })).status).toBe(401);
+    expect((await call(app, { action: "apple-off" })).data.apple.connected).toBe(false);
+    expect((await call(next, { steps: 1 })).status).toBe(401);
+  });
+});
+
+it("signs out other phones, then this one", async () => {
+  const other = (await call(password, { action: "login" })).data.key;
+  await call(app, { action: "logout", others: true });
+  expect((await call(other, { action: "load" })).status).toBe(401);
+  expect((await call(app, { action: "load" })).status).toBe(200);
+  await call(app, { action: "logout" });
+  expect((await call(app, { action: "load" })).status).toBe(401);
+});
