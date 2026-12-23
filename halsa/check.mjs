@@ -256,7 +256,122 @@ try {
   await sheet.getByText(/liter loggat/).waitFor();
   await noOverflow("Reading");
   await button("Stäng", sheet).click();
+
+  // Verify a local calendar file cannot leak event text to the diary or the network.
+  const markers = ["LOCAL_LABEL_12345", "PRIVATE_ROOM_8642", "PRIVATE_DESCRIPTION_9765"];
+  const leaked = [];
+  const inspect = request => {
+    const payload = request.url() + " " + (request.postData() ?? "");
+    if (markers.some(marker => payload.includes(marker)) || /"(?:from|to)":"(?:23:49|11:37)"/.test(payload)) leaked.push("local marker");
+  };
+  page.on("request", inspect);
+  await button("Veckan efter").click();
+  await sheet.getByRole("heading", { name: "Mitt schema" }).waitFor();
+  await button("Läs in flera pass", sheet).click();
+  const tempDay = addDays(today, 7);
+  const a = tempDay.split("-").join(""), b = addDays(tempDay, 1).split("-").join("");
+  const event = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "SUMMARY:" + markers[0], "LOCATION:" + markers[1], "DESCRIPTION:" + markers[2],
+    "DTSTART:" + a + "T234900", "DTEND:" + b + "T113700", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  await sheet.locator('input[type=file]').setInputFiles({ name: "own.ics", mimeType: "text/calendar", buffer: Buffer.from(event) });
+  await button("Spara en ny rad", sheet).click();
+  await sheet.getByText("Dina tider är sparade.").waitFor();
+  const localData = await page.evaluate(() => JSON.stringify(localStorage));
+  assert.ok(markers.every(m => !localData.includes(m)));
+  const dates = await page.evaluate(() => JSON.parse(localStorage.getItem("halsa.roster")));
+  assert.deepEqual(dates, [{ day: tempDay, from: "23:49", to: "11:37" }]);
+  await sheet.locator(".shift-defined").first().click();
+  await button("Ta bort raden", sheet).click();
+  await button("Ja, ta bort raden", sheet).click();
+  await sheet.getByText("Raden är borttagen.").waitFor();
+  await button("Stäng", sheet).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("halsa.roster")).length), 0);
+  page.off("request", inspect);
+  assert.deepEqual(leaked, []);
+
+  // Work times are entered and previewed locally. A shift may cross midnight.
+  const fits = async name => assert.equal(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 0, name);
+  await button(/Mitt schema/).click();
+  for (const width of [320, 430, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await noOverflow(`Day at ${width} px`);
+    await fits(`Schedule at ${width} px`);
+  }
+  await button("Lägg in en dag", sheet).click();
+  await button("Natt", sheet).click();
+  await sheet.getByText(/nästa dag/).waitFor();
+  await fits("Edit shift");
+  await button("Spara i schemat", sheet).click();
+  await button("Läs in flera pass", sheet).click();
+  await sheet.getByLabel("Datum och tider").fill(`${today} 21-07\n${addDays(today, 1)} ledig\n${addDays(today, 2)} 14-22\n${addDays(today, 3)} 07-16`);
+  await button("Granska tider", sheet).click();
+  await sheet.getByText(/Dubletter 1/).waitFor();
+  await fits("Preview times");
+  await button("Spara 3 nya rader", sheet).click();
+  await sheet.getByText("Dina tider är sparade.").waitFor();
+  await portrait("schema");
+  await fits("Schedule");
+  const [backup] = await Promise.all([page.waitForEvent("download"), button("Spara en kopia av mina tider", sheet).click()]);
+  assert.equal(backup.suggestedFilename(), "mina-tider.txt");
+  const content = await readFile(await backup.path(), "utf8");
+  assert.equal(content.trim().split("\n").length, 4);
+  await button("Läs in flera pass", sheet).click();
+  await sheet.locator('input[type=file]').setInputFiles({ name: "mina-tider.txt", mimeType: "text/plain", buffer: Buffer.from(content) });
+  await sheet.getByText(/Dubletter 4/).waitFor();
+  assert.ok(await button("Spara 0 nya rader", sheet).isDisabled());
+  await button("Stäng", sheet).click();
+  await button("Nästa schemavecka", sheet).click();
+  await button("Föregående schemavecka", sheet).click();
+  await sheet.locator(".selected .shift-defined").click();
+  await sheet.getByLabel("Börjar").fill("20:30");
+  await button("Spara i schemat", sheet).click();
+  await button("Stäng", sheet).click();
+  await page.locator(".my-shift").getByText(/20:30/).waitFor();
+  await page.clock.setFixedTime(new Date(`${today}T22:15:00`));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByRole("heading", { name: "Hej i natten" }).waitFor();
+  await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
+  await portrait("nattpass");
+
+  // A low check-in is immediately reflected in the greeting. Statistics can be put away.
+  await button("Tungt").click();
+  await page.locator(".daily-tip").getByText("Gör det lite lättare i dag").waitFor();
+  await button("Lugn vy").click();
+  assert.equal(await page.locator(".ring, .reading-strip, .cards").count(), 0);
+  await button("En stund för mig").click();
+  await button("Landa", sheet).click();
+  await button("Nästa när jag vill", sheet).click();
+  await button("Nästa när jag vill", sheet).click();
+  await button("Hjälp mig hitta orden", sheet).click();
+  await sheet.getByText("Inget skickas från appen.").waitFor();
+  await button("Annan formulering", sheet).click();
+  await button("Lite pepp", sheet).click();
+  await button("Stress", sheet).click();
+  await sheet.getByText(/släppa en enda sak/).waitFor();
+  await button("Saknad", sheet).click();
+  await sheet.getByText(/att sakna någon/).waitFor();
+  await button("Saknad", sheet).click();
+  await button("Annat förslag", sheet).click();
+  for (const width of [320, 430, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await fits(`Support at ${width} px`);
+  }
+  await portrait("pepp");
+  await button("Det vill jag göra", sheet).click();
+  assert.ok(await page.evaluate(() => !/Stress|Saknad/.test(JSON.stringify(localStorage))), "Temporary feelings are not saved");
+  await button("Det gjorde jag").click();
+  await page.getByText("Fint att du gav dig den stunden.").waitFor();
+  await button("Idag").click();
+  await portrait("lugn");
+  await noOverflow("Quiet day");
+  await page.reload();
+  await page.getByText("Fint att du gav dig den stunden.").waitFor();
+  await button("Visa mål").click();
+  await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
+  await button("Toppen").click();
+  await until(() => saved("mood", "body->>'level'='5'").then(n => n === 1), "Mood after support");
+  assert.equal(asked.length, localCalls, "Private work times and support must not call AI");
   await page.clock.setFixedTime(new Date());
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
   await button("Vad åt du?").click();
   await sheet.getByLabel("Använd AI vid behov").uncheck();
@@ -332,7 +447,7 @@ try {
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
   await until(async () => Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count) === 0, "Sign-out did not invalidate the device key");
-  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state"].every(k => !localStorage.getItem("halsa." + k))));
+  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day"].every(k => !localStorage.getItem("halsa." + k))));
 
   // Another device: the link and the password are enough.
   const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -374,7 +489,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, morning, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, morning, shifts, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;
