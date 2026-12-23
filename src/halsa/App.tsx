@@ -5,7 +5,7 @@ import { AddSheet } from "./Editor";
 import { Journey } from "./Journey";
 import { LogSheet, PhotoButton } from "./Log";
 import { Settings, type Theme } from "./Settings";
-import { Login, Welcome } from "./Setup";
+import { ChoosePassword, Login, Welcome } from "./Setup";
 import { recall, remember } from "./storage";
 import { useStore, type Store } from "./store";
 import { dayName, longDate } from "./time";
@@ -40,6 +40,7 @@ export function App({ store, extra }: { store: Store; extra?: ReactNode }) {
       {offline && <button type="button" className="secondary" onClick={() => void store.refresh()}>Försök igen</button>}
     </main>
   );
+  if (store.backend.features.account && !state.hasPassword) return <><ChoosePassword store={store} /><MessageBar store={store} /></>;
   if (!state.profile) return <><Welcome store={store} /><MessageBar store={store} /></>;
 
   const weight = weightTrend(state.weights).at(-1)?.trend ?? state.profile.startWeight;

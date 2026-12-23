@@ -7,30 +7,49 @@ import { useStore, type Store } from "./store";
 import { litres } from "./time";
 import { Choices } from "./ui";
 
-export function Login({ store }: { store: Store }) {
+/** One password field and its button, for signing in and for choosing a new password. */
+export function PasswordForm({ label, action, busyText, fresh, onSend }: { label: string; action: string; busyText: string; fresh?: boolean; onSend: (password: string) => Promise<void> }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true); setError("");
-    try { await store.login(password.trim()); }
-    catch (cause) { setError((cause as Error).message); setBusy(false); }
+    try { await onSend(password.trim()); setPassword(""); }
+    catch (cause) { setError((cause as Error).message); }
+    setBusy(false);
   };
   return (
-    <main className="gate">
-      <div className="gate-ring" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 15}deg) translateY(-62px) rotate(${i * -15}deg)` }} className={i < 17 ? "on" : ""} />)}</div>
-      <h1>Hälsa</h1>
-      <p>Logga in med administratörslösenordet för Aurora Media. Sedan håller telefonen dig inloggad.</p>
-      <form onSubmit={submit}>
-        <input type="text" name="username" autoComplete="username" defaultValue="halsa" hidden readOnly />
-        <label className="field">Lösenord<input type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
-        {error && <p className="notice" role="alert">{error}</p>}
-        <button className="primary" disabled={busy}>{busy ? "Loggar in…" : "Logga in"}</button>
-      </form>
-    </main>
+    <form onSubmit={submit}>
+      <input type="text" name="username" autoComplete="username" defaultValue="halsa" hidden readOnly />
+      <label className="field">{label}<input type="password" autoComplete={fresh ? "new-password" : "current-password"} value={password} onChange={event => setPassword(event.target.value)} required /></label>
+      {error && <p className="notice" role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>{busy ? busyText : action}</button>
+    </form>
   );
 }
+const GateRing = () => (
+  <div className="gate-ring" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ transform: `rotate(${i * 15}deg) translateY(-62px) rotate(${i * -15}deg)` }} className={i < 17 ? "on" : ""} />)}</div>
+);
+
+export const Login = ({ store }: { store: Store }) => (
+  <main className="gate">
+    <GateRing />
+    <h1>Hälsa</h1>
+    <p>Logga in med ditt lösenord. Första gången är det administratörslösenordet för Aurora Media.</p>
+    <PasswordForm label="Lösenord" action="Logga in" busyText="Loggar in…" onSend={password => store.login(password)} />
+  </main>
+);
+
+/** Shown once, after the first sign-in with the admin password. */
+export const ChoosePassword = ({ store }: { store: Store }) => (
+  <main className="gate">
+    <GateRing />
+    <h1>Välj ett lösenord</h1>
+    <p>Med det loggar du in här på alla dina enheter. Ta ett som ingen kan gissa.</p>
+    <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={password => store.setPassword(password)} />
+  </main>
+);
 
 type Form = Record<"startWeight" | "goalWeight" | "goalDate" | "height" | "birthYear", string> & { sex: Profile["sex"]; activity: Profile["activity"] };
 const text = (value: number | undefined) => value === undefined ? "" : String(value).replace(".", ",");

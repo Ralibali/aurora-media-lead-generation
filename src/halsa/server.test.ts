@@ -55,10 +55,11 @@ describe("who gets in", () => {
   it("keeps the public roles away from every table and function", async () => {
     for (const role of ["anon", "authenticated"]) {
       await db.exec(`set role ${role}`);
-      for (const table of ["keys", "profile", "entries", "days", "ai"]) {
+      for (const table of ["keys", "login", "profile", "entries", "days", "ai"]) {
         await expect(db.query(`select * from public.halsa_${table}`)).rejects.toThrow(/permission denied/);
       }
       await expect(db.query("select public.halsa_export()")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.halsa_try_password(1000)")).rejects.toThrow(/permission denied/);
       await expect(db.query("select public.halsa_add_key(repeat('a',64),'app','')")).rejects.toThrow(/permission denied/);
       await db.exec("reset role");
     }
@@ -76,6 +77,37 @@ describe("who gets in", () => {
     expect(data.state.profile).toBeNull();
     const stored = (await db.query<{ hash: string }>("select hash from public.halsa_keys")).rows;
     expect(stored).toEqual([{ hash: await hashKey(app) }]);
+  });
+
+  it("lets the owner choose a password and slows down guesses against it", async () => {
+    const own = "blåbär & te 100%", login = (word: string) => call(encodeURIComponent(word), { action: "login" });
+    expect((await login(own)).status).toBe(401);
+    expect((await call(app, { action: "load" })).data.hasPassword).toBe(false);
+    expect((await call(app, { action: "password", password: "kort" })).status).toBe(400);
+    expect((await call(app, { action: "password", password: own })).data.hasPassword).toBe(true);
+    const stored = (await db.query<{ password: string }>("select password from public.halsa_login")).rows[0].password;
+    expect(stored).toMatch(/^210000\.[0-9a-f]{32}\.[0-9a-f]{64}$/);
+
+    // Neither password opens anything but a key of its own.
+    const { data } = await login(own);
+    expect((await call(data.key, { action: "load" })).status).toBe(200);
+    expect((await call(encodeURIComponent(own), { action: "load" })).status).toBe(401);
+    expect((await call("%", { action: "login" })).status).toBe(401);
+
+    // Five tries, also when they come all at once. After that the right one has to wait as well.
+    await login(own);
+    const answers = await Promise.all(Array.from({ length: 12 }, () => login("gissning")));
+    expect(answers.filter(answer => answer.status === 401)).toHaveLength(5);
+    expect(answers.filter(answer => answer.status === 429)).toHaveLength(7);
+    expect((await login(own)).status).toBe(429);
+    await db.query("update public.halsa_login set since = now() - interval '16 minutes'");
+    expect((await login(own)).status).toBe(200);
+
+    // The admin password works all the same and opens the gate again.
+    await Promise.all(Array.from({ length: 6 }, () => login("gissning")));
+    expect((await login(password)).status).toBe(200);
+    expect((await login(own)).status).toBe(200);
+    await call(app, { action: "logout", others: true });
   });
 });
 

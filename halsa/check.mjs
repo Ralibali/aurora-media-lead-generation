@@ -11,7 +11,7 @@ import { addDays } from "../supabase/functions/halsa/model.ts";
 
 const shots = process.argv[2] && resolve(process.argv[2]);
 if (shots) await mkdir(shots, { recursive: true });
-const PASSWORD = "provlosen", dist = resolve("dist");
+const PASSWORD = "provlosen", OWN = "blåbär & te", dist = resolve("dist");
 const pad = value => String(value).padStart(2, "0");
 const local = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 const today = local(new Date());
@@ -84,6 +84,11 @@ try {
   await shot("01-logga-in");
   await page.getByLabel("Lösenord").fill(PASSWORD);
   await button("Logga in").click();
+  await page.getByRole("heading", { name: "Välj ett lösenord" }).waitFor();
+  await page.getByLabel("Nytt lösenord").fill(OWN);
+  await noOverflow("Password");
+  await shot("01b-valj-losenord");
+  await button("Spara lösenordet").click();
   await page.getByRole("heading", { name: /Var är du nu/ }).waitFor();
   for (const [label, value] of [["Vikt nu", "92"], ["Målvikt", "86"], ["Längd", "183"], ["Födelseår", "1984"]]) await page.getByLabel(label).fill(value);
   await page.getByText(/kcal om dagen/).waitFor();
@@ -244,9 +249,22 @@ try {
   await page.getByRole("heading", { name: "Idag" }).waitFor();
   await shot("12-skog");
   await button("Inställningar").click();
+  await page.getByText("Byt lösenord").click();
+  await page.getByLabel("Nytt lösenord").waitFor();
+  await shot("13-uppgifter");
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
   assert.equal(Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count), 0);
+
+  // Another device: the link and the password are enough.
+  const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
+  await other.goto(`${site}/halsa`);
+  await other.getByLabel("Lösenord").fill(OWN);
+  await other.getByRole("button", { name: "Logga in" }).click();
+  await other.getByRole("heading", { name: "Idag" }).waitFor();
+  await other.getByText("Två ostsmörgåsar").first().waitFor();
+  if (shots) { await other.waitForTimeout(1100); await other.screenshot({ path: `${shots}/14-dator.png` }); }
+  await other.context().close();
 
   // Installed app: opens without coverage from the phone's own copy, also when the host answers
   // /halsa with the start page.
@@ -260,7 +278,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;

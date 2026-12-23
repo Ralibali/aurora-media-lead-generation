@@ -15,7 +15,7 @@ function fakeServer() {
     server.calls++;
     await Promise.resolve();
     if (server.fail) throw server.fail;
-    return buildState({ profile: null, entries: [...rows.values()], days: [], weights: [], apple: { connected: false, last: null } }, view.day, view.from, view.to);
+    return buildState({ profile: null, entries: [...rows.values()], days: [], weights: [], apple: { connected: false, last: null }, hasPassword: true }, view.day, view.from, view.to);
   };
   const backend = {
     features: { account: true, apple: true }, signedIn: () => true, load: answer,
@@ -96,7 +96,7 @@ it("moves to another day while a change is on its way", async () => {
 });
 
 it("lays a new weight and a removed one on top of the server's answer", () => {
-  const base = buildState({ profile: null, entries: [], days: [], weights: [{ day: "2026-01-01", kg: 90 }], apple: { connected: false, last: null } }, day, day, day);
+  const base = buildState({ profile: null, entries: [], days: [], weights: [{ day: "2026-01-01", kg: 90 }], apple: { connected: false, last: null }, hasPassword: true }, day, day, day);
   const weight: Entry = { id: "w", day, at: `${day}T07:00:00.000Z`, kind: "weight", source: "manual", body: { kg: 89 } };
   const added = applyChanges(base, [{ type: "save", entries: [weight] }]);
   expect(added.weights).toEqual([{ day: "2026-01-01", kg: 90 }, { day, kg: 89 }]);

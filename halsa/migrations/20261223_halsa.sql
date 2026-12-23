@@ -12,6 +12,13 @@ create table public.halsa_keys (
   created_at timestamptz not null default now(),
   used_at timestamptz
 );
+-- The owner's own password as a salted hash, and the wrong tries against it.
+create table public.halsa_login (
+  only_row boolean primary key default true check (only_row),
+  password text not null check (length(password) <= 300),
+  tries integer not null default 0,
+  since timestamptz not null default now()
+);
 create table public.halsa_profile (
   only_row boolean primary key default true check (only_row),
   body jsonb not null check (jsonb_typeof(body) = 'object' and pg_column_size(body) < 4000),
@@ -44,14 +51,15 @@ create table public.halsa_days (
 create table public.halsa_ai (day date primary key, calls integer not null);
 
 alter table public.halsa_keys enable row level security;
+alter table public.halsa_login enable row level security;
 alter table public.halsa_profile enable row level security;
 alter table public.halsa_entries enable row level security;
 alter table public.halsa_days enable row level security;
 alter table public.halsa_ai enable row level security;
 -- No policies: only the edge function's service role reaches the health data.
-revoke all on public.halsa_keys, public.halsa_profile, public.halsa_entries, public.halsa_days, public.halsa_ai
+revoke all on public.halsa_keys, public.halsa_login, public.halsa_profile, public.halsa_entries, public.halsa_days, public.halsa_ai
   from public, anon, authenticated;
-grant select, insert, update, delete on public.halsa_keys, public.halsa_profile, public.halsa_entries, public.halsa_days, public.halsa_ai
+grant select, insert, update, delete on public.halsa_keys, public.halsa_login, public.halsa_profile, public.halsa_entries, public.halsa_days, public.halsa_ai
   to service_role;
 
 create function public.halsa_auth(p_hash text) returns text
@@ -62,9 +70,27 @@ $$;
 create function public.halsa_add_key(p_hash text, p_scope text, p_label text) returns void
 language plpgsql security invoker set search_path = '' as $$
 begin
-  if p_scope = 'apple' then delete from public.halsa_keys where scope = 'apple'; end if;
+  if p_scope = 'apple' then delete from public.halsa_keys where scope = 'apple';
+  else update public.halsa_login set tries = 0; end if;
   insert into public.halsa_keys(hash, scope, label) values (p_hash, p_scope, left(coalesce(p_label, ''), 80));
 end; $$;
+
+create function public.halsa_set_password(p_hash text) returns void
+language sql volatile security invoker set search_path = '' as $$
+  insert into public.halsa_login(password) values (p_hash)
+  on conflict (only_row) do update set password = excluded.password, tries = 0, since = now();
+$$;
+
+-- Counts the try before the password is checked, so a thousand guesses at once get no further than
+-- p_limit. Returns the stored hash, '' when the quarter of an hour is used up, or null when no
+-- password has been chosen.
+create function public.halsa_try_password(p_limit integer) returns text
+language sql volatile security invoker set search_path = '' as $$
+  update public.halsa_login set
+    tries = case when since < now() - interval '15 minutes' then 1 else tries + 1 end,
+    since = case when since < now() - interval '15 minutes' then now() else since end
+  returning case when tries <= p_limit then password else '' end;
+$$;
 
 -- p_which: 'this' phone, all 'others', or the 'apple' sender.
 create function public.halsa_drop_keys(p_hash text, p_which text) returns void
@@ -78,6 +104,7 @@ $$;
 create function public.halsa_load(p_day date, p_from date, p_to date) returns jsonb
 language sql stable security invoker set search_path = '' as $$
   select jsonb_build_object(
+    'hasPassword', exists (select 1 from public.halsa_login),
     'profile', (select body from public.halsa_profile),
     'entries', coalesce((
       select jsonb_agg(jsonb_build_object(
@@ -172,12 +199,14 @@ $$;
 
 revoke all on function
   public.halsa_auth(text), public.halsa_add_key(text, text, text), public.halsa_drop_keys(text, text),
+  public.halsa_set_password(text), public.halsa_try_password(integer),
   public.halsa_load(date, date, date), public.halsa_save(jsonb), public.halsa_remove(uuid, boolean),
   public.halsa_set_profile(jsonb), public.halsa_set_steps(date, integer), public.halsa_import(jsonb, jsonb),
   public.halsa_claim_ai(date, integer), public.halsa_export()
   from public, anon, authenticated;
 grant execute on function
   public.halsa_auth(text), public.halsa_add_key(text, text, text), public.halsa_drop_keys(text, text),
+  public.halsa_set_password(text), public.halsa_try_password(integer),
   public.halsa_load(date, date, date), public.halsa_save(jsonb), public.halsa_remove(uuid, boolean),
   public.halsa_set_profile(jsonb), public.halsa_set_steps(date, integer), public.halsa_import(jsonb, jsonb),
   public.halsa_claim_ai(date, integer), public.halsa_export()

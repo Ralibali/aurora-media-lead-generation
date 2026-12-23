@@ -72,7 +72,7 @@ export interface Totals extends Nutrition {
 
 export interface Repeat { key: string; kind: "food" | "drink"; body: Body; count: number }
 export interface AppleStatus { connected: boolean; last: string | null }
-export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus }
+export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus; hasPassword: boolean }
 export interface State {
   day: string;
   from: string;
@@ -84,6 +84,8 @@ export interface State {
   weights: WeightPoint[];
   repeats: Repeat[];
   apple: AppleStatus;
+  /** False until the owner has chosen a password of his own. */
+  hasPassword: boolean;
 }
 
 export class InputError extends Error {}
@@ -354,7 +356,7 @@ export function buildState(raw: RawRows, day: string, from: string, to: string):
   for (let date = from; date <= to; date = addDays(date, 1)) totals.push(dayTotals(date, byDay.get(date) ?? [], rows.get(date)));
   return {
     day, from, to, profile: raw.profile, entries: byDay.get(day) ?? [], dayRow: rows.get(day) ?? null, totals,
-    weights: raw.weights, repeats: findRepeats(entries.filter(entry => entry.day > addDays(to, -45))), apple: raw.apple,
+    weights: raw.weights, repeats: findRepeats(entries.filter(entry => entry.day > addDays(to, -45))), apple: raw.apple, hasPassword: raw.hasPassword,
   };
 }
 

@@ -1,8 +1,9 @@
 // Hälsa: one endpoint for the phone app and for Apple Health. Every request needs a key in the
-// Authorization header. The admin password is accepted once, to give a phone its own key.
+// Authorization header. A password is accepted for one thing only: to give a device its own key.
 import { AskError, type AskInput, type AskResult } from "./ai.ts";
 import { readApple, swedishNow } from "./apple.ts";
 import { addDays, buildState, cleanEntry, cleanProfile, daysBetween, InputError, isDay, isTime, type RawRows } from "./model.ts";
+import { hex, opens, sealPassword } from "./password.ts";
 
 export interface Deps {
   rpc(name: string, args?: Record<string, unknown>): Promise<unknown>;
@@ -22,8 +23,9 @@ const json = (value: unknown, status = 200) => Response.json(value, { status, he
 const LIMITS = { app: 3_000_000, apple: 8_000_000 };
 /** Far above a normal day of logging. */
 const ASKS_PER_DAY = 80;
+/** Wrong passwords in a quarter of an hour. */
+const TRIES = 5;
 
-const hex = (bytes: Uint8Array) => [...bytes].map(byte => byte.toString(16).padStart(2, "0")).join("");
 export const hashKey = async (key: string) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key))));
 const newKey = () => `hk_${hex(crypto.getRandomValues(new Uint8Array(32)))}`;
 
@@ -42,6 +44,18 @@ export function createHandler(deps: Deps) {
     return key;
   }
 
+  /** The owner's own password, or the admin password, which always works and can set a new one. */
+  async function refusal(sent: string): Promise<Response | null> {
+    const wrong = () => json({ error: "Lösenordet stämmer inte." }, 401);
+    let password: string;
+    // The app escapes the password, because a header cannot carry every letter.
+    try { password = decodeURIComponent(sent); } catch { return wrong(); }
+    if (await deps.isAdmin(password)) return null;
+    const known = await deps.rpc("halsa_try_password", { p_limit: TRIES });
+    if (known === "") return json({ error: "För många försök. Vänta en kvart och försök igen." }, 429);
+    return typeof known === "string" && await opens(password, known) ? null : wrong();
+  }
+
   return async (request: Request): Promise<Response> => {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (request.method !== "POST") return json({ error: "Metoden stöds inte." }, 405);
@@ -52,7 +66,8 @@ export function createHandler(deps: Deps) {
       const scope = hash ? await deps.rpc("halsa_auth", { p_hash: hash }) : null;
       if (hash && scope !== "app" && scope !== "apple") return json({ error: "Nyckeln gäller inte längre. Logga in igen." }, 401);
       // Nothing is read from a caller who has neither a key nor the password.
-      if (!hash && !await deps.isAdmin(token)) return json({ error: "Lösenordet stämmer inte." }, 401);
+      const refused = hash ? null : await refusal(token);
+      if (refused) return refused;
 
       const raw = await request.text();
       if (raw.length > (scope === "apple" ? LIMITS.apple : LIMITS.app)) return json({ error: "Det var för mycket på en gång. Skicka en kortare period eller en mindre bild." }, 413);
@@ -106,6 +121,12 @@ export function createHandler(deps: Deps) {
             text, image, day: isDay(body.day) ? body.day : clock.day, time: isTime(body.time) ? body.time : clock.time,
             weight: typeof body.weight === "number" && body.weight > 0 && body.weight < 400 ? body.weight : null,
           }));
+        }
+        case "password": {
+          const password = typeof body.password === "string" ? body.password.trim() : "";
+          if (password.length < 6 || password.length > 200) throw new InputError("Välj ett lösenord med minst sex tecken.");
+          await deps.rpc("halsa_set_password", { p_hash: await sealPassword(password) });
+          return json(await load(body.view, clock.day));
         }
         case "apple-key": return json({ key: await issue("apple", "Apple Hälsa") });
         case "apple-off":

@@ -105,6 +105,11 @@ export class Store {
     this.set({ signedIn: true });
     this.accept(state, this.snapshot.view);
   }
+  async setPassword(password: string) {
+    const { view } = this.snapshot;
+    this.accept(await this.backend.setPassword(password, view), view);
+    this.say("Lösenordet är sparat");
+  }
   async logout() {
     await this.backend.logout(false);
     this.queue = []; this.server = null; this.seen.clear();

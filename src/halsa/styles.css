@@ -264,6 +264,8 @@ body { margin: 0; }
 .plot .bar.on { fill: var(--tone-light); }
 summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
 details.card { padding-block: 6px; }
+.settings .card > details { width: 100%; }
+.settings details form { margin-bottom: 18px; }
 .scroll { width: 100%; overflow-x: auto; padding-bottom: 8px; }
 .scroll table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .scroll :is(th, td) { padding: 9px 14px 9px 0; border-top: 1px solid var(--lift); text-align: right; white-space: nowrap; font-weight: 400; }

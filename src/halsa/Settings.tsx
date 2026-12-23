@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { cleanProfile, makePlan, type Plan, type Profile, type State } from "../../supabase/functions/halsa/model.ts";
 import { endpoint } from "./backend";
-import { PlanText, ProfileFields, useProfileForm } from "./Setup";
+import { PasswordForm, PlanText, ProfileFields, useProfileForm } from "./Setup";
 import { useStore, type Store } from "./store";
 import { dayOf, fullDate, kilos, timeOf } from "./time";
 import { Choices, parse } from "./ui";
@@ -115,7 +115,7 @@ export function Settings({ store, state, weight, theme, onTheme, extra }: { stor
     } catch (cause) { store.say((cause as Error).message); }
   };
   const others = async () => {
-    try { await store.backend.logout(true); store.say("Andra telefoner är utloggade"); } catch (cause) { store.say((cause as Error).message); }
+    try { await store.backend.logout(true); store.say("Andra enheter är utloggade"); } catch (cause) { store.say((cause as Error).message); }
   };
   return (
     <div className="settings">
@@ -127,10 +127,13 @@ export function Settings({ store, state, weight, theme, onTheme, extra }: { stor
         <Choices hidden label="Utseende" options={[{ value: "skymning", label: "Skymning" }, { value: "skog", label: "Skog" }]} value={theme} onChange={onTheme} />
       </section>
       {features.account && <section className="card wide"><h2>Dina uppgifter</h2>
-        <p>Bara dina inloggade telefoner kommer åt loggen. Fotona du tar sparas inte, bara en liten miniatyr.</p>
+        <p>Loggen öppnas bara med ditt lösenord. Fotona du tar sparas inte, bara en liten miniatyr.</p>
+        <details><summary>Byt lösenord</summary>
+          <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={password => store.setPassword(password)} />
+        </details>
         <div className="stack">
           <button type="button" className="secondary" onClick={() => void download()}>Ladda ner allt</button>
-          <button type="button" className="secondary" onClick={() => void others()}>Logga ut andra telefoner</button>
+          <button type="button" className="secondary" onClick={() => void others()}>Logga ut andra enheter</button>
           <button type="button" className="quiet" onClick={() => void store.logout()}>Logga ut</button>
         </div>
       </section>}
