@@ -21,11 +21,30 @@ Appen byggs för sig, efter sajten, till `dist/halsa/`. `src/main.tsx` skickar `
 4. Öppna `https://auroramedia.se/halsa` i Safari. Tryck på Dela och välj Lägg till på hemskärmen.
 5. Öppna appen från hemskärmen och logga in med administratörslösenordet. Appen ber dig då att välja ett eget lösenord. Med adressen och det lösenordet loggar du in på alla enheter.
 
+## Min dag
+
+Morgonvyn utgår från registrerat uppvaknande eller vald tid och fungerar även vid skiftarbete. En personlig jämförelse kräver minst tre tidigare registrerade värden under de sju senaste avslutade dagarna. Den visar medianen. Dagar utan värden fylls aldrig i med gissningar. Öppna kortet för att se varför ett råd valts, följa utvecklingen, byta ämne eller logga något direkt.
+
+Vägledningen bygger på lokala regler och vanliga frågor om sex ämnen. Källorna finns i `src/halsa/daily.ts` och visas i appen. Den ger vardagsförslag, kan inte bedöma symtom och ersätter inte vårdråd. Vätskemålet är en uppskattning. Stäng av dryckesråd under Din dygnsrytm om du behöver följa särskilda råd.
+
+## Matbanken
+
+Beskriv maten i vanlig svenska eller sök på namn under Vad åt du? Kontrollera föreslagna mängder, ändra vid behov och välj Spara. Enheter som bit, glas och portion har uppskattade vikter eller volymer. En angiven vikt har företräde. En ingrediens med okänd vikt kan göra att hela meningen behöver granskas av AI eller anges för hand. Spara vanliga mängder på enheten och ge en hel kombination ett eget namn under Spara som snabbval.
+
+- [Livsmedelsverkets livsmedelsdatabas version 2026-07-01](https://www.livsmedelsverket.se/om-oss/psidata/livsmedelsdatabasen/) är källan till 2 606 livsmedel. Data används enligt [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.sv). Urvalet av 17 näringsvärden, textnormalisering, sökord, portionsförslag och omräkning till portion har gjorts här. Ursprungsvärdena gäller 100 gram ätlig del. Tomma fält saknar värde.
+- Två separata jämförprodukter kommer från [Tulip via Dabas](https://www.dabas.com/productsheet/05741300523954) och [Candyking Original Mix via Mathem](https://www.mathem.se/se/products/64444-candyking-losviktsgodis-original-mix/). Recept, bitvikt och innehåll kan skilja sig. Okända näringsvärden utelämnas i detaljvyn och bidrar inte till summerade värden.
+- För att bygga om databasen, hämta hela kalkylbladet från [Sök näringsinnehåll](https://soknaringsinnehall.livsmedelsverket.se/). Kör `python halsa/import-food.py fil.xlsx` med `openpyxl` installerat. Granska ändrade id:n, antal och näringsvärden och uppdatera tester och version före publicering. Bygget av webbappen hämtar ingenting från externa källor.
+
 ## Apple Hälsa
 
-En webbapp får inte läsa Apple Hälsa. Appen Health Auto Export skickar i stället värdena till funktionen `halsa`. Tryck på Koppla Apple Hälsa under Inställningar, så visar appen adressen, nyckeln och varje steg.
+En webbapp får inte läsa Apple Hälsa. [Health Auto Export](https://help.healthyapps.dev/sv/health-auto-export/automations/rest-api/) eller en egen genväg på iPhone kan skicka valda värden till funktionen `halsa`. Tredjepartsappen kan kräva abonnemang.
 
-- Steg, energi, träningsminuter, sträcka och vilopuls sparas per dag. Högsta värdet gäller, så samma dag kan skickas flera gånger.
+1. Välj Inställningar och Koppla Apple Hälsa. Spara nyckeln privat. Inställningslänkarna använder [Health Auto Exports format](https://help.healthyapps.dev/en/health-auto-export/automations/deep-link/) och innehåller varken nyckel eller mätvärden.
+2. Förbered en export för hälsomått och en separat för träningspass. Kontrollera tillåtna mått, låt rutter vara av och lägg till det kopierade värdet för `Authorization` i båda. Aktivera, spara och kör med upplåst telefon.
+3. Välj Hämta senaste värden och kontrollera varje mätvärde. Senaste kontakt kan avse en tom leverans. iOS styr tidpunkten. Följ guiden i appen för en morgonautomatisering om du vill. Webbsidan hämtar inkomna värden vid öppning, vid återgång till appen och ungefär varannan minut när appen är synlig och kopplad.
+
+- Steg, energi, träningsminuter och sträcka behåller högsta mottagna dagssumma. Vilopulsen uppdateras av nästa giltiga leverans.
+- Om en annan app sparar vatten i Hälsa kan Dietary Water eller `water_ml` i en genväg leverera dagens summa. Den högsta av importen och mängden alkoholfri dryck loggad här visas för att undvika dubbelräkning. Om loggarna är olika kan detta underskatta intaget. Använd helst en gemensam logg.
 - Vikt, sömn och träningspass blir egna rader. En rad som ägaren har ändrat eller tagit bort skrivs inte över.
 - Nyckeln kan lämna värden men inte läsa dem. En ny nyckel stänger den gamla.
 
@@ -37,7 +56,8 @@ Repot är publikt. Lägg aldrig egna hälsovärden i kod, test, bilder eller är
 - Varje enhet får en egen nyckel när du loggar in. Av nyckeln sparas bara SHA-256, och av lösenordet bara en saltad hash.
 - Fem fel lösenord stänger inloggningen med det egna lösenordet i en kvart. Administratörslösenordet fungerar alltid, också för att välja ett nytt.
 - `node halsa/link.mjs` skriver ut en engångslänk för att välja lösenord och den SQL som gör att den fungerar. Länken gäller i tre dagar och slutar fungera när lösenordet är valt.
-- Text och foton som ska räknas ut går till Googles modell genom Lovables AI-tjänst. Fotot sparas inte, bara en miniatyr på 144 × 144 punkter.
+- Snabbval, matbanken och råden i Min dag kräver ingen AI-tjänst. När AI är tillåten och användaren väljer Räkna ut kan okända beskrivningar och förhandsgranskade foton gå till Googles modell genom Lovables AI-tjänst. Träningsbeskrivningar kan inkludera vikt. Loggen sparar bara en miniatyr av en godkänd matbild.
+- En lokal kopia av dagens logg, egna portioner och snabbval kan finnas kvar medan du är inloggad. Logga ut före enhetsbyte. Vänta först tills eventuella offlineändringar har synkats.
 - Högst 80 uträkningar om dagen.
 - Appen kan ladda ner allt som en JSON-fil.
 
@@ -56,4 +76,4 @@ npx vitest run src/halsa
 npm run build && node halsa/check.mjs [mapp för bilder]
 ```
 
-`check.mjs` kör hela flödet i en webbläsare i mobilstorlek mot den riktiga servern och den riktiga databaskoden i minnet. Bara AI-svaren och lösenordet är påhittade.
+`check.mjs` kör hela flödet i en webbläsare i mobilstorlek mot den riktiga servern och den riktiga databaskoden i minnet. Alla värden är syntetiska. Telefonleveransen simuleras och AI-svaren är förberedda. Testet ersätter inte en körning på en upplåst iPhone. Kontrollera även att ett OPTIONS-anrop utan nyckel till funktionen returnerar `X-Halsa-Version` med värdet `daily-1` för den här versionen.

@@ -53,8 +53,15 @@ async function post(token: string, body: unknown, signal?: AbortSignal, wait = 2
 
 export function serverBackend(): Backend {
   let key = recall<string>("key") ?? "";
-  const send = (body: Record<string, unknown>, signal?: AbortSignal, wait?: number) => post(key, body, signal, wait);
   const drop = () => { key = ""; forget("key"); };
+  const send = async (body: Record<string, unknown>, signal?: AbortSignal, wait?: number) => {
+    const current = key;
+    try { return await post(current, body, signal, wait); }
+    catch (error) {
+      if (current === key && error instanceof BackendError && error.status === 401) drop();
+      throw error;
+    }
+  };
   const label = /iPhone|iPad|Android|Mac|Windows/.exec(navigator.userAgent)?.[0] ?? "";
   const enter = (answer: { key?: string; state: State }) => {
     if (answer.key) { key = answer.key; remember("key", key); }
@@ -79,8 +86,9 @@ export function serverBackend(): Backend {
     async logout(others) {
       if (others) { await send({ action: "logout", others }); return; }
       // Signing out must work without a connection too.
-      await send({ action: "logout" }).catch(() => {});
+      const pending = send({ action: "logout" }).catch(() => {});
       drop();
+      await pending;
     },
   };
 }

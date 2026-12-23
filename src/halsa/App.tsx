@@ -28,6 +28,9 @@ export function App({ store, extra }: { store: Store; extra?: ReactNode }) {
 
   useEffect(() => store.start(), [store]);
   useEffect(() => {
+    if (!signedIn) { setLog(null); setManual(false); setTab("today"); }
+  }, [signedIn]);
+  useEffect(() => {
     document.documentElement.dataset.tema = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
     remember("theme", theme);
@@ -59,12 +62,12 @@ export function App({ store, extra }: { store: Store; extra?: ReactNode }) {
       <button type="button" className="round" aria-label="Inställningar" aria-pressed={tab === "settings"} onClick={() => go(tab === "settings" ? "today" : "settings")}><Settings2 size={21} /></button>
     </header>
     <main className={state.day !== view.day ? "dim" : undefined} aria-busy={state.day !== view.day}>
-      {tab === "today" && <Today store={store} state={state} plan={plan} total={total} onLog={() => setLog({ file: null })} />}
+      {tab === "today" && <Today store={store} state={state} plan={plan} total={total} onSettings={() => go("settings")} onLog={() => setLog({ file: null })} />}
       {tab === "journey" && <Journey store={store} state={state} plan={plan} />}
       {tab === "settings" && <Settings store={store} state={state} weight={weight} theme={theme} onTheme={setTheme} extra={extra} />}
     </main>
     <nav className="dock" aria-label="Huvudmeny">
-      <button type="button" className="tab" aria-current={tab === "today" ? "page" : undefined} onClick={() => { if (tab === "today") void store.open(today); go("today"); }}><CircleDot size={22} />Idag</button>
+      <button type="button" className="tab" aria-current={tab === "today" ? "page" : undefined} onClick={() => { void store.open(tab === "today" ? today : view.day); go("today"); }}><CircleDot size={22} />Idag</button>
       <div className="ask">
         <button type="button" onClick={() => setLog({ file: null })}>Vad åt du?</button>
         <PhotoButton className="shoot" onPhoto={file => setLog({ file })}><Camera size={22} /><span className="visually-hidden">Ta bild på maten</span></PhotoButton>

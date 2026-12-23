@@ -102,3 +102,79 @@ it("lays a new weight and a removed one on top of the server's answer", () => {
   expect(added.weights).toEqual([{ day: "2026-01-01", kg: 90 }, { day, kg: 89 }]);
   expect(applyChanges(added, [{ type: "remove", entry: weight, restore: false }]).weights).toEqual([{ day: "2026-01-01", kg: 90 }]);
 });
+it("updates a linked phone in the foreground without polling hidden pages", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers();
+  const { backend, server } = fakeServer();
+  const load = backend.load;
+  backend.load = async view => ({ ...await load(view), apple: { connected: true, last: null } });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const store = new Store(backend), stop = store.start();
+  try {
+    await settle();
+    expect(server.calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(server.calls).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(server.calls).toBe(2);
+    visibility.mockReturnValue("hidden");
+    await vi.advanceTimersByTimeAsync(180_000);
+    expect(server.calls).toBe(2);
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(server.calls).toBe(3);
+  } finally { visibility.mockRestore(); stop(); }
+});
+
+it("changes to today's date on returning after midnight", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2027-01-08T23:59:49"));
+  const { backend } = fakeServer(), store = new Store(backend), stop = store.start();
+  await settle();
+  vi.setSystemTime(new Date("2027-01-09T08:13:00"));
+  window.dispatchEvent(new Event("pageshow"));
+  await settle();
+  expect(store.get()).toMatchObject({ today: "2027-01-09", state: { day: "2027-01-09" }, view: { day: "2027-01-09" } });
+  stop();
+});
+
+it("ignores an older phone refresh that finishes after a save", async () => {
+  const { backend } = fakeServer(), store = new Store(backend), stop = store.start();
+  await settle();
+  const earlier = store.get().state!;
+  let release!: () => void;
+  backend.load = () => new Promise(resolve => { release = () => resolve(earlier); });
+  const slow = store.refresh();
+  store.save([drink("first", 200)]);
+  await settle();
+  release(); await slow;
+  expect(fluid(store)).toBe(200);
+  expect(store.get().loading).toBe(false);
+  stop();
+});
+
+it("keeps local edits while offline and forgets personal data and cached reads on logout", async () => {
+  const { backend, server } = fakeServer(), store = new Store(backend), stop = store.start();
+  backend.logout = vi.fn().mockResolvedValue(undefined);
+  await settle();
+  server.fail = new BackendError("Offline", 0);
+  store.save([drink("pending", 200)]);
+  await settle();
+  await store.logout();
+  expect(store.get()).toMatchObject({ signedIn: true, waiting: 1 });
+  expect(backend.logout).not.toHaveBeenCalled();
+  server.fail = null;
+  await store.refresh();
+  for (const name of ["meals", "portions", "routine", "draft"]) localStorage.setItem("halsa." + name, "1");
+  const earlier = store.get().state!;
+  let release!: () => void;
+  backend.load = () => new Promise(resolve => { release = () => resolve(earlier); });
+  const slow = store.refresh();
+  await store.logout();
+  release(); await slow;
+  expect(store.get()).toMatchObject({ state: null, signedIn: false, waiting: 0 });
+  for (const name of ["state", "queue", "meals", "portions", "routine", "draft"]) expect(localStorage.getItem("halsa." + name)).toBeNull();
+  stop();
+});

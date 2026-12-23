@@ -61,6 +61,12 @@ it("names the rows in every update and delete, which the live database demands",
 });
 
 describe("who gets in", () => {
+  it("can identify the deployed feature set without accessing health data", async () => {
+    const response = await handle(new Request("https://server.test/halsa", { method: "OPTIONS" }));
+    expect(response.status).toBe(204);
+    expect(response.headers.get("x-halsa-version")).toBe("daily-1");
+    expect(await response.text()).toBe("");
+  });
   it("keeps the public roles away from every table and function", async () => {
     for (const role of ["anon", "authenticated"]) {
       await db.exec(`set role ${role}`);
@@ -244,6 +250,24 @@ describe("Apple Health", () => {
     expect(state.dayRow).toMatchObject({ steps: 4350, resting_hr: 54 });
     // The typed night of 430 minutes and the watch's 450 are the same night.
     expect(state.totals.at(-1)).toMatchObject({ sleep: 450, weight: 93.4 });
+  });
+
+  it("imports a water aggregate once and never adds it on top of the same hand-written glasses", async () => {
+    const date = "2026-12-21 00:00:00 +0100";
+    const water = { data: { metrics: [{ name: "dietary_water", units: "L", data: [{ date, qty: 1.25 }, { date, qty: 1.25 }] }] } };
+    await call(apple, water);
+    await call(apple, water);
+    const target = "2026-12-21";
+    const read = async () => (await call(app, { action: "load", view: { day: target } })).data as State;
+    const fluid = async () => (await read()).totals.find(t => t.day === target)?.fluid;
+    expect((await read()).entries.filter(e => e.source === "apple" && e.kind === "drink")).toHaveLength(1);
+    expect(await fluid()).toBe(1250);
+    await call(app, { action: "save", entries: [row(118, "drink", { title: "Vatten", ml: 800 }, target)] });
+    expect(await fluid()).toBe(1250);
+    await call(app, { action: "save", entries: [row(119, "drink", { title: "Vatten", ml: 600 }, target)] });
+    expect(await fluid()).toBe(1400);
+    await call(apple, { day: target, water_ml: 1500 });
+    expect(await fluid()).toBe(1500);
   });
 
   it("replaces the old key when a new one is made, and can be switched off", async () => {

@@ -46,6 +46,7 @@ function MealFields({ draft, onChange }: Edit) {
   // Portions always count from the first amounts, so going back to 1 gives them back exactly.
   const [base, setBase] = useState<Body>(draft.body);
   const [portion, setPortion] = useState(1);
+  const initial = useRef(draft.body.items);
   const apply = (next: Body, factor: number) => {
     setBase(next); setPortion(factor);
     const items = next.items?.map(item => scaleItem(item, item.grams * factor));
@@ -61,9 +62,13 @@ function MealFields({ draft, onChange }: Edit) {
           <li key={i}>
             <span className="item-name">{item.name}</span>
             <NumberField compact label={`Gram ${item.name}`} unit="g" value={item.grams}
-              onValue={grams => setItems(base.items!.map((row, j) => j === i ? scaleItem(row, grams / portion) : row))} />
+              onValue={grams => {
+                if (grams < 1 || grams > 5000) return;
+                const reference = initial.current?.[i];
+                setItems(base.items!.map((row, j) => j === i ? scaleItem(reference?.name === row.name ? reference : row, grams / portion) : row));
+              }} />
             <span className="item-kcal">{format(item.kcal)} kcal</span>
-            {body.items!.length > 1 && <button type="button" className="quiet" aria-label={`Ta bort ${item.name}`} onClick={() => setItems(base.items!.filter((_, j) => j !== i))}><Trash2 size={17} /></button>}
+            {body.items!.length > 1 && <button type="button" className="quiet" aria-label={`Ta bort ${item.name}`} onClick={() => { initial.current = initial.current?.filter((_, j) => j !== i); setItems(base.items!.filter((_, j) => j !== i)); }}><Trash2 size={17} /></button>}
           </li>
         ))}
       </ul>
@@ -212,7 +217,7 @@ export function Rows({ entries, onOpen, energy = false }: { entries: Entry[]; on
         return (
           <li key={entry.id}>
             <button type="button" onClick={() => onOpen(entry)}>
-              {entry.thumb ? <img src={entry.thumb} alt="" width={44} height={44} /> : <time>{timeOf(entry.at)}</time>}
+              {entry.thumb ? <img src={entry.thumb} alt="" width={44} height={44} /> : <time>{entry.kind === "drink" && entry.source === "apple" ? "Dag" : timeOf(entry.at)}</time>}
               <span className="row-title">{title}{entry.thumb && <small>{timeOf(entry.at)}</small>}{entry.source === "apple" && <small>Från Apple Hälsa</small>}</span>
               <span className="row-value">{energy ? `${format(entry.body.kcal ?? 0)} kcal` : value}</span>
             </button>

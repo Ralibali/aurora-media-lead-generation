@@ -11,6 +11,10 @@ export default defineConfig({
   css: { postcss: { plugins: [] } },
   build: {
     outDir: "dist", emptyOutDir: false, assetsDir: "halsa/assets",
-    rollupOptions: { input: fileURLToPath(new URL("./index.html", import.meta.url)) },
+    rollupOptions: {
+      input: fileURLToPath(new URL("./index.html", import.meta.url)),
+      // Modulepreload keeps the reference data available to the offline page too.
+      output: { manualChunks(id) { if (id.includes("/halsa/livsmedel.tsv")) return "livsmedel"; } },
+    },
   },
 });
