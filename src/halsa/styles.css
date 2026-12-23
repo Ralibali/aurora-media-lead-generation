@@ -308,3 +308,76 @@ details.card { padding-block: 6px; }
 @media (prefers-reduced-motion: reduce) {
   .halsa *, .halsa *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
 }
+/* Today's observations and actions reuse the two built-in palettes. */
+.day-start { margin: 10px 14px 0; padding: 8px 16px 12px; border: 1px solid var(--edge); border-radius: 26px; background: linear-gradient(128deg,var(--lift),transparent 65%), var(--well); }
+.day-start header, .day-start h2, .contact-chip, .reading-strip span, .daily-tip strong, .guide-search label > span, .back-bank, .bookmark, .check-routine { display: flex; align-items: center; gap: 6px; }
+.day-start header { justify-content: space-between; flex-wrap: wrap; gap: 0 4px; }
+.day-start h2 { font-size: 19px; line-height: 1.2; letter-spacing: -.025em; min-height: 40px; }
+.day-start h2 svg { color: var(--steps-light); }
+.contact-chip { min-height: 42px; font-size: 13px; font-weight: 500; color: var(--ink-2); gap: 3px; }
+.reading-strip { display: grid; grid-template-columns: 1.1fr 1fr 1fr; padding: 8px 0; border-block: 1px solid var(--edge); }
+.reading-strip button { display: grid; gap: 2px; padding: 3px 4px 3px 0; }
+.reading-strip button + button { border-left: 1px solid var(--edge); padding-left: 11px; }
+.reading-strip span { font-size: 13px; color: var(--ink-2); }
+.reading-strip strong { font-size: clamp(15px, 4.4vw, 19px); line-height: 1.35; font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.daily-tip { width: 100%; display: grid; gap: 4px; padding: 12px 0 1px; }
+.daily-tip b { font-size: 17px; }
+.daily-tip span, .day-sync p { font-size: 15px; color: var(--ink-2); line-height: 1.36; }
+.daily-tip strong { justify-content: space-between; font-size: 14px; padding-top: 6px; color: var(--fluid-light); }
+.day-start + .ring { max-width: 220px; margin-block: 12px; }
+.day-start + .ring .dots { font-size: 43px; }
+.day-start + .ring .ring-center span { font-size: 14px; text-align: center; max-width: 118px; }
+.meal-chips, .key-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.meal-chips button { padding: 9px 14px; min-height: 44px; border-radius: 20px; font-size: 15px; font-weight: 600; background: var(--lift); }
+.meal-chips [aria-pressed=true] { background: var(--snow); color: var(--on-snow); }
+.choice-topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice-topics button { padding-inline: 5px; text-align: center; }
+.guide-search input { min-width: 0; flex: 1; }
+.guide-search small { display: block; margin-top: 6px; color: var(--ink-3); }
+.reading, .day-sync, .quick-save[open] label { display: grid; gap: 12px; }
+.reading h3 { font-size: 22px; line-height: 1.2; }
+.next-action { background: var(--lift); padding: 14px 16px; border-radius: 19px; }
+.reading a, .back-bank, .bookmark { font-size: 15px; color: var(--fluid-light); }
+.recent > div { display: grid; grid-template-columns: 90px 1fr 80px; gap: 8px; align-items: center; font-size: 14px; padding: 5px 0; }
+.recent > div > span:last-child { text-align: right; }
+.spark-line, .spark-line i { display: block; height: 6px; border-radius: 6px; background: var(--lift); }
+.spark-line i { background: var(--fluid); }
+.day-sync { padding-block: 14px; border-top: 1px solid var(--edge); gap: 6px; }
+.day-sync .quiet { justify-content: space-between; width: 100%; }
+.drink-history { margin: 14px; padding: 16px; background: var(--well); border-radius: 24px; }
+.drink-history h2 { font-size: 18px; }
+.nutrients { display: grid; gap: 6px; }
+.nutrients div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--lift); padding-block: 6px; }
+.nutrients dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+.back-bank, .bookmark { min-height: 44px; font-weight: 650; }
+.bank-results button { padding: 10px 0; }
+.bank-results span { overflow-wrap: anywhere; }
+.bank-results span small { display: block; font-size: 13px; margin-top: 4px; }
+.quick-line { display: flex; gap: 8px; align-items: center; min-height: 54px; }
+.quick-line button:first-child { flex: 1; min-height: 50px; overflow-wrap: anywhere; font-weight: 650; }
+.quick-save .hint, .quick-save label { margin-bottom: 12px; }
+.routine label { width: 100%; }
+.check-routine { min-height: 52px; }
+.halsa .check-routine input { width: 21px; height: 21px; accent-color: var(--fluid); margin: 0 5px 0 0; }
+.import-check { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; width: 100%; margin: 10px 0; }
+.import-check span { color: var(--ink-2); background: var(--well); border-radius: 12px; font-size: 14px; padding: 7px 10px; }
+.import-check .received { color: var(--fluid-light); font-weight: 700; }
+.guide h3, .export-links { margin: 12px 0; }
+.export-links { display: grid; gap: 8px; }
+.export-links a { text-decoration: none; }
+.guide > .hint { margin-block: 10px; }
+.apple-help { margin-top: 6px; overflow-wrap: anywhere; }
+.apple-help ol { display: grid; gap: 12px; padding-left: 22px; list-style: decimal; }
+.apple-help p, .apple-help a { display: block; margin-bottom: 12px; }
+.apple-help a { margin-top: 10px; color: var(--fluid-light); }
+@media (max-width: 380px) {
+  .day-start { padding-inline: 12px; }
+  .reading-strip button + button { padding-left: 7px; }
+  .day-start h2 { font-size: 17px; }
+  .day-start header { gap: 0 6px; }
+  .reading-strip span, .contact-chip { font-size: 12px; }
+  .top > div { flex-wrap: wrap; gap: 2px 6px; }
+  .top p { font-size: 14px; }
+  .card > .hours .dots { font-size: 32px; }
+  .sheet-head h2, .draft-sum h3 { overflow-wrap: anywhere; }
+}

@@ -104,7 +104,7 @@ try {
   await page.getByLabel("Beskriv med egna ord").fill("två smörgåsar med ost och en kaffe med mjölk");
   await button("Räkna ut").click();
   await page.getByRole("heading", { name: /Stämmer det här/ }).waitFor();
-  assert.equal(asked.at(-1).weight, 92);
+  assert.equal(asked.at(-1).weight, null, "Food descriptions should not reveal body weight");
   await noOverflow("Review");
   await shot("03-uträkning");
   await button("Ändra", sheet.getByRole("region", { name: "Två ostsmörgåsar" })).click();
@@ -126,7 +126,11 @@ try {
     for (let i = 0; i < 26; i++) disc(860 + (i * 83) % 300, 1100 + (i * 57) % 240, 60, 38, i % 3 ? "#5f9a45" : "#86b95d");
     return canvas.toDataURL("image/jpeg", .9);
   }).then(url => url.split(",")[1]), "base64");
+  const beforePhoto = asked.length;
   await page.locator(".dock input[type=file]").setInputFiles({ name: "lunch.jpg", mimeType: "image/jpeg", buffer: photo });
+  await sheet.getByAltText("Bilden du tog").waitFor();
+  assert.equal(asked.length, beforePhoto);
+  await button("Räkna ut").click();
   await page.getByRole("heading", { name: /Stämmer det här/ }).waitFor();
   assert.ok(asked.at(-1).image.length < 700_000, "The photo should be small enough to send on a slow connection");
   await shot("04-foto");
@@ -172,6 +176,8 @@ try {
   await button("Spara").click();
   await until(() => saved("workout").then(count => count === 2), "The run was not saved");
 
+  assert.equal(asked.at(-1).weight, 92);
+
   // One tap repeats a meal.
   await button("Vad åt du?").click();
   await shot("06-logga");
@@ -194,8 +200,13 @@ try {
   await button("Koppla Apple Hälsa").click();
   const header = await page.locator(".copy code").nth(1).innerText();
   assert.match(header, /^Bearer hk_[0-9a-f]{64}$/);
+  for (const name of ["1. Förbered hälsomått", "2. Förbered träningspass"]) {
+    const url = new URL(await page.getByRole("link", { name }).getAttribute("href"));
+    assert.ok(!decodeURIComponent(url.href).includes("hk_") && !url.searchParams.has("headers"));
+    assert.equal(url.searchParams.get("enabled"), "false");
+  }
   await noOverflow("Settings");
-  await shot("07-apple-halsa", true);
+  // Never save an image of the write key, including test keys.
   // Five weeks of days, the way Health Auto Export writes them.
   const zone = -new Date().getTimezoneOffset(), offset = `${zone < 0 ? "-" : "+"}${pad(Math.abs(zone) / 60 | 0)}${pad(Math.abs(zone) % 60)}`;
   const days = Array.from({ length: 34 }, (_, i) => addDays(today, i - 33)), wave = (i, size) => Math.round(Math.sin(i * 2.4) * size + Math.cos(i * 1.1) * size / 2);
@@ -203,6 +214,7 @@ try {
   const body = { data: {
     metrics: [
       metric("step_count", "count", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 7900 + wave(i, 2400) }))),
+      metric("resting_heart_rate", "count/min", days.map(day => ({ date: `${day} 00:00:00 ${offset}`, qty: 56 }))),
       metric("active_energy", "kJ", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 2200 + wave(i, 500) }))),
       metric("weight_body_mass", "kg", days.slice(0, -1).filter((_, i) => i % 2 === 0).map((day, i) => ({ date: `${day} 06:50:00 ${offset}`, qty: 93.4 - i * 0.085 + wave(i, 0.4) / 2 }))),
       metric("sleep_analysis", "hr", days.map((day, i) => { const total = 7.1 + wave(i, 10) / 14; return { date: `${day} 00:00:00 ${offset}`, totalSleep: total, deep: total * .17, rem: total * .23, core: total * .6, sleepStart: `${addDays(day, -1)} 23:05:00 ${offset}`, sleepEnd: `${day} 06:30:00 ${offset}` }; })),
@@ -211,6 +223,8 @@ try {
   } };
   const delivery = await handle(new Request("https://server.test/halsa", { method: "POST", headers: { Authorization: header }, body: JSON.stringify(body) }));
   assert.equal(delivery.status, 200);
+  // A consistent time of contact in the synthetic morning screenshot.
+  await db.query("update public.halsa_keys set used_at = $1 where scope = 'apple'", [`${today}T07:57:00${offset}`]);
   await rpc("halsa_save", { p_entries: days.slice(0, -1).filter((_, i) => i % 6 !== 4).flatMap((day, i) => [
     { id: crypto.randomUUID(), day, at: `${day}T12:00:00Z`, kind: "food", source: "ai", body: { title: "Dagens mat", kcal: 2150 + wave(i, 260), protein: 124 + wave(i, 18), carbs: 210, fat: 70 } },
     { id: crypto.randomUUID(), day, at: `${day}T13:00:00Z`, kind: "drink", source: "manual", body: { title: "Vatten", ml: 1900 + wave(i, 400), kcal: 0 } },
@@ -224,6 +238,68 @@ try {
   await page.locator(".messages .message").waitFor({ state: "detached" });
   await noOverflow("Today");
   await shot("08-idag"); await shot("09-idag-hela", true);
+  const localCalls = asked.length;
+  const portrait = async name => {
+    if (!shots) return;
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${shots}/${name}.jpg`, type: "jpeg", quality: 90, scale: "css" });
+  };
+  await page.clock.setFixedTime(new Date(`${today}T08:15:00`));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByRole("heading", { name: "God morgon" }).waitFor();
+  await page.getByText("56 bpm", { exact: true }).first().waitFor();
+  await portrait("morgon");
+  await page.locator(".daily-tip").click();
+  await sheet.getByText(/din median/).waitFor();
+  await sheet.getByRole("searchbox").fill("Hur mycket har jag druckit idag?");
+  await button("Visa svar").click();
+  await sheet.getByText(/liter loggat/).waitFor();
+  await noOverflow("Reading");
+  await button("Stäng", sheet).click();
+  await page.clock.setFixedTime(new Date());
+
+  await button("Vad åt du?").click();
+  await sheet.getByLabel("Använd AI vid behov").uncheck();
+  await sheet.getByLabel("Beskriv med egna ord").fill("en portion okänd gryta och ett ägg");
+  await button("Räkna ut").click();
+  await sheet.getByText(/inte att tolka lokalt/).waitFor();
+  await sheet.getByLabel("Använd AI vid behov").check();
+  await sheet.getByLabel("Beskriv med egna ord").fill("fyra godisbitar lösgodis och en portion laxlasagne");
+  await button("Räkna ut").click();
+  await sheet.getByText("526", { exact: true }).waitFor();
+  await sheet.getByText(/Lösgodis 32 g/).waitFor();
+  await sheet.getByText(/Laxlasagne 310 g/).waitFor();
+  await noOverflow("Two meal rows");
+  await portrait("maltid");
+  assert.equal(await saved("food", "body->>'title'='Laxlasagne'"), 0);
+  await button("Ändra", sheet.getByRole("region", { name: "Laxlasagne" })).click();
+  await sheet.getByLabel("Gram Laxlasagne").fill("");
+  await sheet.getByLabel("Gram Laxlasagne").pressSequentially("400");
+  await sheet.getByText("644", { exact: true }).waitFor();
+  await sheet.getByText("Spara som snabbval").click();
+  await sheet.getByLabel("Namn på måltiden").fill("Min matlåda");
+  await button("Spara", sheet).click();
+  await until(() => saved("food", "body->>'title'='Laxlasagne' and body->>'kcal'='524'").then(c => c === 1), "Corrected lunch missing");
+  await button("Vad åt du?").click();
+  await button("Min matlåda", sheet).click();
+  await sheet.getByText(/Laxlasagne 400 g/).waitFor();
+  await button("Lägg till från matbanken").click();
+  await sheet.getByRole("searchbox").fill("banan");
+  await sheet.locator(".bank-results button").first().click();
+  await sheet.getByLabel("Mängd i gram").fill("125");
+  await button("Kom ihåg min portion").click();
+  await sheet.getByText("Kalium").waitFor();
+  await noOverflow("Nutrients");
+  await portrait("matbank");
+  await button("Granska 125 g").click();
+  await sheet.getByText(/Banan 125 g/).waitFor();
+  await button("Stäng", sheet).click();
+  await button("Vad åt du?").click();
+  await sheet.getByLabel("Beskriv med egna ord").fill("två bananer");
+  await button("Räkna ut").click();
+  await sheet.getByText(/Banan 250 g/).waitFor();
+  await button("Stäng", sheet).click();
+  assert.equal(asked.length, localCalls, "Reference data, local advice and saved meals must never call AI");
   await button("Resan").click();
   await page.getByText(/omkring/).waitFor();
   await noOverflow("Journey");
@@ -255,7 +331,8 @@ try {
   await shot("13-uppgifter");
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
-  assert.equal(Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count), 0);
+  await until(async () => Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count) === 0, "Sign-out did not invalidate the device key");
+  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state"].every(k => !localStorage.getItem("halsa." + k))));
 
   // Another device: the link and the password are enough.
   const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -297,7 +374,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, morning, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;

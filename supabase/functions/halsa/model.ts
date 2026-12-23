@@ -63,6 +63,7 @@ export interface Totals extends Nutrition {
   sleep: number;
   steps: number;
   active: number;
+  resting?: number | null;
   workout: number;
   weight: number | null;
   mood: number | null;
@@ -313,12 +314,13 @@ const zero = (day: string): Totals => ({
 export function dayTotals(day: string, entries: Entry[], row?: DayRow | null): Totals {
   const total = zero(day);
   const sleep = { apple: 0, own: 0 };
-  let weighedAt = "", feltAt = "";
+  let weighedAt = "", feltAt = "", importedWater = 0;
   for (const { kind, body, source, at } of entries) {
     if (kind === "food" || kind === "drink") {
       total.kcal += body.kcal ?? 0; total.protein += body.protein ?? 0; total.carbs += body.carbs ?? 0;
       total.fat += body.fat ?? 0; total.fiber += body.fiber ?? 0;
       if (kind === "food") total.logged = true;
+      else if (source === "apple") importedWater = Math.max(importedWater, body.ml ?? 0);
       else if (!body.alcohol) total.fluid += body.ml ?? 0;
     } else if (kind === "workout") total.workout += body.minutes ?? 0;
     else if (kind === "sleep") sleep[source === "apple" ? "apple" : "own"] += body.minutes ?? 0;
@@ -327,8 +329,11 @@ export function dayTotals(day: string, entries: Entry[], row?: DayRow | null): T
   }
   // The same night can be typed in and arrive from the watch. Count it once.
   total.sleep = Math.max(sleep.apple, sleep.own);
+  // A second app may already include the same glasses. A daily sum has no event timestamps.
+  total.fluid = Math.max(total.fluid, importedWater);
   total.steps = row?.steps ?? 0;
   total.active = round(Number(row?.active_kcal ?? 0));
+  if (row?.resting_hr != null) total.resting = Number(row.resting_hr);
   total.kcal = round(total.kcal);
   for (const key of ["protein", "carbs", "fat", "fiber"] as const) total[key] = round(total[key], 1);
   return total;

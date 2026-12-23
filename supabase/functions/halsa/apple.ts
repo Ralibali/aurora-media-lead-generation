@@ -1,6 +1,6 @@
 // Hälsa: turns what the iPhone sends into day rows and entries.
 // Two senders work: the app Health Auto Export (JSON), and a flat JSON object from Apple Shortcuts.
-import { addDays, cleanBody, type Body, type DayRow, type Kind } from "./model.ts";
+import { addDays, isDay, isTime, cleanBody, type Body, type DayRow, type Kind } from "./model.ts";
 
 export interface AppleEntry { ref: string; day: string; at: string; kind: Kind; body: Body }
 export interface AppleImport { days: DayRow[]; entries: AppleEntry[] }
@@ -26,7 +26,7 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 interface Stamp { day: string; time: string; ms: number }
 function stamp(value: unknown): Stamp | null {
   const match = typeof value === "string" && value.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(Z|[+-]\d{2}:?\d{2})?/);
-  if (!match) return null;
+  if (!match || !isDay(match[1]) || !isTime(match[2])) return null;
   const zone = !match[4] || match[4] === "Z" ? "Z" : match[4].replace(/^([+-]\d{2}):?(\d{2})$/, "$1:$2");
   const ms = Date.parse(`${match[1]}T${match[2]}:${match[3] ?? "00"}${zone}`);
   return Number.isNaN(ms) ? null : { day: match[1], time: match[2], ms };
@@ -57,12 +57,23 @@ class Collector {
   private entries = new Map<string, AppleEntry>();
   /** Several readings of the same day in one delivery are added up. */
   add(day: string, field: Exclude<keyof DayRow, "day">, value: number) {
+    if (!isDay(day) || !Number.isFinite(value) || value < 0 || (field === "resting_hr" && (value < 20 || value > 250))) return;
     const row = this.days.get(day) ?? { day };
     row[field] = field === "resting_hr" ? value : (row[field] ?? 0) + value;
     this.days.set(day, row);
   }
   entry(ref: string, day: string, ms: number, kind: Kind, body: unknown) {
-    try { this.entries.set(ref, { ref, day, at: new Date(ms).toISOString(), kind, body: cleanBody(kind, body) }); }
+    const data = loose(body);
+    if (!isDay(day) || (kind === "weight" && !(Number(data.kg) >= 30 && Number(data.kg) <= 350))) return;
+    if ((kind === "sleep" || kind === "workout") && !(Number(data.minutes) > 0 && Number(data.minutes) <= 1440)) return;
+    try {
+      const current = this.entries.get(ref);
+      const at = new Date(ms).toISOString();
+      const cleaned = cleanBody(kind, body);
+      if (current && ((kind === "sleep" && (current.body.minutes ?? 0) > (cleaned.minutes ?? 0)) ||
+        (kind === "weight" && current.at > at))) return;
+      this.entries.set(ref, { ref, day, at, kind, body: cleaned });
+    }
     catch { /* A record without a usable value is skipped, not guessed. */ }
   }
   done(): AppleImport {
@@ -91,10 +102,10 @@ function readSleep(rows: Loose[], out: Collector) {
   const segments: { stage: string; from: Stamp; to: Stamp }[] = [];
   for (const row of rows) {
     const from = stamp(row.startDate) ?? stamp(row.start), to = stamp(row.endDate) ?? stamp(row.end);
-    if (typeof row.value === "string" && from && to) { segments.push({ stage: row.value.toLowerCase(), from, to }); continue; }
+    if (typeof row.value === "string" && from && to && to.ms > from.ms) { segments.push({ stage: row.value.toLowerCase(), from, to }); continue; }
     // Summarised night, in hours. "asleep" is only filled by sources without stages.
     const hours = (key: string) => single(row[key]) ?? 0;
-    const asleep = Math.max(hours("totalSleep"), hours("asleep"), hours("core") + hours("deep") + hours("rem"));
+    const asleep = hours("totalSleep") || hours("asleep") + hours("core") + hours("deep") + hours("rem");
     const start = stamp(row.sleepStart) ?? stamp(row.inBedStart), end = stamp(row.sleepEnd) ?? stamp(row.inBedEnd);
     const day = end?.day ?? stamp(row.date)?.day;
     if (!asleep || !day) continue;
@@ -121,21 +132,54 @@ function readSleep(rows: Loose[], out: Collector) {
   }
 }
 
+// Dietary water is normally a day aggregate. No drink time is inferred from midnight.
+function waterMl(value: number, unit: unknown) {
+  switch (String(unit).toLowerCase().trim().replace(/[\s._]/g, "")) {
+    case "ml": case "milliliters": return value;
+    case "cl": return value * 10;
+    case "dl": return value * 100;
+    case "l": case "liters": return value * 1000;
+    case "floz": case "flozus": case "usfloz": return value * 29.5735295625;
+    case "flozuk": case "ukfloz": return value * 28.4130625;
+    default: return 0;
+  }
+}
+function addWater(out: Collector, day: string, ms: number, ml: number) {
+  if (!Number.isFinite(ml) || ml < 1 || ml > 5000) return;
+  out.entry(`water:${day}`, day, ms, "drink", {
+    title: "Vatten enligt Hälsa", ml: Math.round(ml), kcal: 0,
+    note: "Dagssumma från Apple Hälsa. Klockslaget anger inte när du drack.",
+  });
+}
 function readExport(data: Loose, out: Collector) {
+  const water = new Map<string, { ms: number; ml: number }>();
+  const samples = new Set<string>();
   for (const metric of list(data.metrics)) {
-    const name = String(metric.name ?? ""), unit = metric.units, rows = list(metric.data);
+    const name = String(metric.name ?? "").toLowerCase().replace(/ [&+] /g, " ").replace(/[ -]+/g, "_"), unit = metric.units, rows = list(metric.data);
     if (name === "sleep_analysis") { readSleep(rows, out); continue; }
     for (const row of rows) {
       const when = stamp(row.date), value = single(row.qty) ?? single(row.Avg);
       if (!when || value === undefined) continue;
-      if (name === "weight_body_mass" || name === "body_mass") {
+      if (name === "dietary_water") {
+        const ml = waterMl(value, unit), key = `water:${when.ms}:${ml}`;
+        if (ml <= 0 || samples.has(key)) continue;
+        samples.add(key);
+        const previous = water.get(when.day);
+        water.set(when.day, { ms: Math.max(when.ms, previous?.ms ?? when.ms), ml: ml + (previous?.ml ?? 0) });
+      } else if (name === "weight_body_mass" || name === "body_mass" || name === "weight") {
         out.entry(`weight:${when.day}`, when.day, when.ms, "weight", { kg: mass(value, unit) });
-      } else if (name in COLUMNS) {
+      } else if (Object.prototype.hasOwnProperty.call(COLUMNS, name)) {
         const field = COLUMNS[name as keyof typeof COLUMNS];
-        out.add(when.day, field, field === "active_kcal" ? energy(value, unit) : field === "km" ? distance(value, unit) : value);
+        const measurement = field === "active_kcal" ? energy(value, unit) : field === "km" ? distance(value, unit) :
+          field === "exercise_min" && /^(s|sec|seconds)$/i.test(String(unit)) ? value / 60 : value;
+        const key = `${field}:${when.ms}:${measurement}`;
+        if (samples.has(key)) continue;
+        samples.add(key);
+        out.add(when.day, field, measurement);
       }
     }
   }
+  for (const [day, { ms, ml }] of water) addWater(out, day, ms, ml);
   for (const workout of list(data.workouts)) {
     const start = stamp(workout.start), end = stamp(workout.end);
     if (!start) continue;
@@ -160,12 +204,14 @@ export function swedishNow(now: Date): { day: string; time: string } {
 
 function readFlat(data: Loose, out: Collector, now: Date) {
   const given = typeof data.day === "string" ? data.day.slice(0, 10) : "";
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(given) ? given : swedishNow(now).day;
+  if (given && !isDay(given)) return;
+  const day = given || swedishNow(now).day;
   const totals = { steps: data.steps, active_kcal: data.active_kcal, exercise_min: data.exercise_min, km: data.km };
   for (const [field, value] of Object.entries(totals)) {
     const found = numbers(value);
     if (found.length) out.add(day, field as keyof typeof totals, sum(found));
   }
+  addWater(out, day, now.getTime(), sum(numbers(data.water_ml)));
   const pulse = numbers(data.resting_hr);
   if (pulse.length) out.add(day, "resting_hr", pulse[pulse.length - 1]);
   const weights = numbers(data.weight);

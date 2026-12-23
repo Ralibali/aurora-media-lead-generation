@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { addDays, format, type Entry, type Kind, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { AddSheet, EditSheet, MoodPicker, Rows, toEntry } from "./Editor";
+import { DayStart } from "./DayStart";
 import { Ring } from "./Ring";
 import { useStore, type Store } from "./store";
 import { dayName, duration, kilos, litres, longDate, monday, timeOf } from "./time";
@@ -58,14 +59,15 @@ function StepsSheet({ store, onClose, steps }: { store: Store; onClose: () => vo
 
 const GLASSES = [{ ml: 200, label: "2 dl" }, { ml: 330, label: "33 cl" }, { ml: 500, label: "5 dl" }];
 
-export function Today({ store, state, plan, total, onLog }: { store: Store; state: State; plan: Plan; total: Totals; onLog: () => void }) {
+export function Today({ store, state, plan, total, onSettings, onLog }: { store: Store; state: State; plan: Plan; total: Totals; onSettings: () => void; onLog: () => void }) {
   const { view, today } = useStore(store);
   const [adding, setAdding] = useState<Kind | "steps" | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const of = (kind: Kind) => state.entries.filter(entry => entry.kind === kind);
   const left = plan.kcal - total.kcal;
   const meals = state.entries.filter(entry => entry.kind === "food" || (entry.kind === "drink" && entry.body.kcal));
-  const night = of("sleep").find(entry => entry.source === "apple") ?? of("sleep")[0];
+  const night = of("sleep").find(entry => entry.body.minutes === total.sleep && entry.source === "apple") ??
+    of("sleep").find(entry => entry.body.minutes === total.sleep) ?? of("sleep")[0];
   const phases = night && (["deep", "rem", "core"] as const).filter(phase => night.body[phase]);
   const known = state.weights.filter(point => point.day <= view.day), weight = known.at(-1);
   const water = (ml: number) => store.save([toEntry({ kind: "drink", body: { title: "Vatten", ml, kcal: 0 }, time: view.day === today ? timeOf() : undefined }, view.day, today)], `${GLASSES.find(glass => glass.ml === ml)!.label} vatten`);
@@ -77,6 +79,8 @@ export function Today({ store, state, plan, total, onLog }: { store: Store; stat
 
   return <>
     <Week store={store} />
+    {view.day === today && state.day === today && <DayStart state={state} store={store} plan={plan} total={total}
+      onSettings={onSettings} onLog={onLog} onWater={() => water(200)} />}
     <Ring
       label={`Mat ${format(total.kcal)} av ${format(plan.kcal)} kcal. Vätska ${litres(total.fluid)} av ${litres(plan.fluid)} liter. ${format(total.steps)} av ${format(plan.steps)} steg. Sömn ${duration(total.sleep)} av ${duration(plan.sleep)}.`}
       values={[
@@ -103,14 +107,14 @@ export function Today({ store, state, plan, total, onLog }: { store: Store; stat
       <button type="button" className="card" onClick={() => night ? setEditing(night) : setAdding("sleep")}>
         <span className="card-name tone-sleep">Sömn</span>
         {total.sleep ? <><span className="hours"><b className="dots">{Math.floor(total.sleep / 60)}</b>h<b className="dots">{total.sleep % 60}</b>min</span>
-          <span className="card-goal">{night?.body.from ? `${night.body.from} till ${night.body.to}` : `av ${duration(plan.sleep)}`}</span>
+          <span className="card-goal">{night?.body.from && night.body.to && night.body.minutes === total.sleep ? `${night.body.from} till ${night.body.to}` : `av ${duration(plan.sleep)}`}</span>
           {!!phases?.length && <span className="phases" aria-label={`Djup ${duration(night.body.deep ?? 0)}, REM ${duration(night.body.rem ?? 0)}, kärna ${duration(night.body.core ?? 0)}`}>{phases.map(phase => <i key={phase} className={phase} style={{ flexGrow: night.body[phase] }} />)}</span>}
-        </> : <span className="card-empty">Lägg in natten</span>}
+        </> : <span className="card-empty">{state.apple.connected ? "Inväntar sömn" : "Lägg in natten"}</span>}
       </button>
 
       <button type="button" className="card" onClick={() => setAdding("steps")}>
         <span className="card-name tone-steps">Steg</span>
-        {total.steps ? <><b className="dots">{format(total.steps)}</b><span className="card-goal">av {format(plan.steps)}</span></> : <span className="card-empty">Lägg in stegen</span>}
+        {total.steps ? <><b className="dots">{format(total.steps)}</b><span className="card-goal">av {format(plan.steps)}</span></> : <span className="card-empty">{state.apple.connected ? "Inga steg ännu" : "Lägg in stegen"}</span>}
       </button>
 
       <section className="card wide" aria-label="Mat">
@@ -140,12 +144,17 @@ export function Today({ store, state, plan, total, onLog }: { store: Store; stat
         <button type="button" className="add" onClick={() => setAdding("workout")}><Plus size={18} /> Lägg till pass</button>
       </section>
 
-      <section className="card wide" aria-label="Mående">
+      <section id="feel-today" className="card wide" aria-label="Mående">
         <span className="card-name">Hur mår du{view.day === today ? " idag" : ""}?</span>
         <MoodPicker value={total.mood} onPick={feel} />
       </section>
     </div>
 
+    {!!of("drink").length && <section className="drink-history">
+      <h2>Dagens dryck</h2>
+      {of("drink").some(e => e.source === "apple") && <p className="hint">Vatten från Apple Hälsa är en dagssumma. Den jämförs med alkoholfri dryck loggad här. Den högsta summan räknas. Logga helst i en och samma app.</p>}
+      <Rows entries={of("drink")} onOpen={setEditing} />
+    </section>}
     {adding === "steps" && <StepsSheet store={store} steps={total.steps} onClose={() => setAdding(null)} />}
     {adding && adding !== "steps" && <AddSheet kind={adding} store={store} onClose={() => setAdding(null)} onEdit={entry => { setAdding(null); setEditing(entry); }} />}
     {editing && <EditSheet key={editing.id} entry={editing} store={store} onClose={() => setEditing(null)} />}

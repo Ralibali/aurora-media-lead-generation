@@ -16,6 +16,7 @@ export interface Snapshot {
   state: State | null;
   view: View;
   today: string;
+  now: number;
   signedIn: boolean;
   loading: boolean;
   /** Changes that the server has not confirmed. */
@@ -64,6 +65,8 @@ export class Store {
   private shown: View | null = null;
   private timer = 0;
   private serial = 0;
+  private read = 0;
+  private session = 0;
   private snapshot: Snapshot;
   readonly backend: Backend;
 
@@ -74,7 +77,7 @@ export class Store {
     if (cached?.day === today) this.server = cached;
     this.snapshot = {
       state: this.server && applyChanges(this.server, this.queue), view: viewFor(today, today), today,
-      signedIn: backend.signedIn(), loading: false, waiting: this.queue.length, offline: false, message: null,
+      signedIn: backend.signedIn(), now: Date.now(), loading: false, waiting: this.queue.length, offline: false, message: null,
     };
   }
 
@@ -88,22 +91,40 @@ export class Store {
 
   /** Start listening for coverage and for a new day. Returns the clean-up. */
   start() {
-    const wake = () => {
-      if (document.visibilityState !== "visible" || !this.snapshot.signedIn) return;
-      const today = dayOf();
-      if (today !== this.snapshot.today) { const { day } = this.snapshot.view; this.set({ today }); void this.open(day === addDays(today, -1) ? today : day); }
-      else void this.refresh();
+    let lastPoll = Date.now();
+    const wake = (manual = true) => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now(), today = dayOf(), { view, today: yesterday, signedIn, state, loading } = this.snapshot;
+      this.set({ now });
+      if (today !== yesterday) {
+        this.set({ today });
+        const day = view.day === yesterday ? today : view.day;
+        if (signedIn) void this.open(day);
+        else this.set({ view: viewFor(day, today) });
+      } else if (signedIn && (manual || (state?.apple.connected && !loading && now - lastPoll >= 120_000))) {
+        lastPoll = now;
+        void this.refresh();
+      }
     };
-    window.addEventListener("online", wake);
-    document.addEventListener("visibilitychange", wake);
+    const resume = () => wake();
+    const timer = window.setInterval(() => wake(false), 60_000);
+    window.addEventListener("online", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
     if (this.snapshot.signedIn) void this.refresh();
-    return () => { window.removeEventListener("online", wake); document.removeEventListener("visibilitychange", wake); clearTimeout(this.timer); };
+    return () => {
+      window.removeEventListener("online", resume);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+      window.clearInterval(timer); clearTimeout(this.timer);
+    };
   }
 
   async login(password: string) {
     const state = await this.backend.login(password, this.snapshot.view);
-    this.set({ signedIn: true });
+    this.set({ signedIn: true, now: Date.now() });
     this.accept(state, this.snapshot.view);
+    if (this.queue.length) void this.flush();
   }
   async setPassword(password: string, link?: string) {
     const { view } = this.snapshot;
@@ -113,10 +134,14 @@ export class Store {
     this.say("Lösenordet är sparat");
   }
   async logout() {
-    await this.backend.logout(false);
+    if (this.queue.length) { this.say("Vänta tills dina ändringar har skickats innan du loggar ut."); return; }
+    this.session++; this.read++;
+    clearTimeout(this.timer);
+    const pending = this.backend.logout(false);
     this.queue = []; this.server = null; this.seen.clear();
-    forget("queue", "state");
-    this.set({ signedIn: false, state: null });
+    forget("queue", "state", "draft", "portions", "meals", "routine");
+    this.set({ signedIn: false, state: null, message: null, loading: false });
+    await pending;
   }
 
   /** Show another day, or a longer range for the charts. */
@@ -128,12 +153,17 @@ export class Store {
     await this.refresh();
   }
   async refresh() {
+    if (!this.snapshot.signedIn) return;
     if (this.queue.length) return this.flush();
-    const { view } = this.snapshot;
+    const { view } = this.snapshot, id = ++this.read;
     this.set({ loading: true });
-    try { this.accept(await this.backend.load(view), view); this.set({ offline: false }); }
-    catch (error) { this.fail(error); }
-    finally { if (view === this.snapshot.view) this.set({ loading: false }); }
+    try {
+      const state = await this.backend.load(view);
+      if (id !== this.read || view !== this.snapshot.view) return;
+      this.accept(state, view);
+      this.set({ offline: false, now: Date.now() });
+    } catch (error) { if (id === this.read) this.fail(error); }
+    finally { if (id === this.read) this.set({ loading: false }); }
   }
 
   private accept(state: State, view: View) {
@@ -146,9 +176,10 @@ export class Store {
   }
 
   change(change: Change, text?: string, undo?: () => void) {
+    this.read++;
     this.queue = [...this.queue, change];
     remember("queue", this.queue);
-    this.show(text ? { message: { text, undo, id: ++this.serial } } : {});
+    this.show(text ? { loading: false, message: { text, undo, id: ++this.serial } } : { loading: false });
     void this.flush();
   }
   save(entries: Entry[], text = "Sparat") {
@@ -168,12 +199,14 @@ export class Store {
   private async flush() {
     if (this.sending || !this.snapshot.signedIn) return;
     this.sending = true;
+    const session = this.session;
     clearTimeout(this.timer);
     try {
       while (this.queue.length) {
         const { view } = this.snapshot;
         try {
           const state = await this.send(this.queue[0], view);
+          if (session !== this.session) return;
           this.queue = this.queue.slice(1);
           this.accept(state, view);
           this.set({ offline: false });
@@ -195,7 +228,10 @@ export class Store {
   }
 
   private fail(error: unknown) {
-    if (error instanceof BackendError && error.status === 401) this.set({ signedIn: false });
+    if (error instanceof BackendError && error.status === 401) {
+      this.server = null; this.seen.clear(); forget("state");
+      this.set({ signedIn: false, state: null, loading: false, message: null });
+    }
     else this.set({ offline: true });
   }
 

@@ -38,6 +38,7 @@ const COLUMNS: { title: string; value: (day: Totals) => string }[] = [
   { title: "Vikt", value: day => day.weight ? format(day.weight, 1) : "" }, { title: "Kcal", value: day => day.logged ? format(day.kcal) : "" },
   { title: "Protein", value: day => day.logged ? `${format(day.protein)} g` : "" }, { title: "Vätska", value: day => day.fluid ? `${format(day.fluid / 1000, 1)} l` : "" },
   { title: "Sömn", value: day => day.sleep ? clock(day.sleep) : "" }, { title: "Steg", value: day => day.steps ? format(day.steps) : "" },
+  { title: "Vilopuls", value: day => day.resting ? `${day.resting} bpm` : "" },
   { title: "Pass", value: day => day.workout ? `${format(day.workout)} min` : "" }, { title: "Mående", value: day => MOODS.find(mood => mood.level === day.mood)?.label ?? "" },
 ];
 
@@ -88,6 +89,7 @@ export function Journey({ store, state, plan }: { store: Store; state: State; pl
         <section className="card wide"><BarChart title="Sömn" tone="sleep" goal={plan.sleep} show={duration} {...chart(day => day.sleep)} /></section>
         <section className="card wide"><BarChart title="Vätska" tone="fluid" goal={plan.fluid} show={value => `${litres(Math.round(value / 100) * 100)} l`} {...chart(day => day.fluid)} /></section>
         <section className="card wide"><BarChart title="Steg" tone="steps" goal={plan.steps} show={value => format(value)} {...chart(day => day.steps)} /></section>
+        {state.totals.some(d => d.resting) && <section className="card wide"><BarChart title="Vilopuls" tone="sleep" show={value => `${format(value)} slag/min`} {...chart(day => day.resting ?? 0)} /></section>}
         <section className="card wide"><BarChart title="Träning" tone="steps" show={value => `${format(value)} min`} {...chart(day => day.workout)} /></section>
         <section className="card wide"><BarChart title="Mående" tone="mood" show={value => MOODS[Math.round(value) - 1]?.label ?? ""} {...chart(day => day.mood)} /></section>
       </div>

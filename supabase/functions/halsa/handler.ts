@@ -17,6 +17,8 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, content-type, apikey, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "no-store",
+  // Lets a release check verify the edge deployment without credentials or diary data.
+  "X-Halsa-Version": "daily-1",
 };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: cors });
 
