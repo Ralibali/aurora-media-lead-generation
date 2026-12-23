@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronRight, CloudOff, HeartHandshake, HeartPulse, Moon, RefreshCw, Sunrise, Watch } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, Clock3, CloudOff, HeartHandshake, HeartPulse, Moon, RefreshCw, Sunrise, Watch } from "lucide-react";
 import { addDays, format, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { encouragement, steps as smallSteps, todaysChoice, type Choice } from "./companion";
 import { MoodPicker } from "./Editor";
+import { modes, type Override, type Rhythm } from "./rhythm";
 import type { WorkDay } from "./roster";
 import { Support } from "./Support";
 import { contact, dayGuide, defaults, matchTopic, sources, topics, type Routine, type Topic } from "./daily";
@@ -19,11 +20,30 @@ export function DayPreferences() {
   }
   return <section className="card wide routine">
     <h2>Din dygnsrytm</h2>
-    <p>Morgonvyn utgår från när du vaknade enligt Apple Hälsa. Annars används tiden nedan. Du kan ändra den inför ett nattpass.</p>
-    <label className="field">Vanlig tid att vakna<input type="time" value={routine.wake} onChange={e => { if (e.target.value) set({ wake: e.target.value }); }}/></label>
+    <p>Din morgon börjar när du vaknar, även på eftermiddagen. Hälsa följer din sömn och dina bekräftade pass. Under Min rytm kan du ställa om när planerna ändras.</p>
+    <label className="check-routine"><input type="checkbox" checked={!!routine.useClock} onChange={e => set({ useClock: e.target.checked })} /> Använd en vanlig starttid när sömn saknas</label>
+    {routine.useClock && <label className="field">Vanlig tid att vakna<input type="time" value={routine.wake} onChange={e => { if (e.target.value) set({ wake: e.target.value }); }}/></label>}
     <label className="check-routine"><input type="checkbox" checked={routine.drinkTips} onChange={e => set({ drinkTips: e.target.checked })} /> Visa tips om dryck</label>
     <p className="hint">Inställningen sparas på den här enheten. Om du har en ordinerad vätskegräns, följ den och stäng av tips om dryck.</p>
   </section>;
+}
+
+function RhythmPicker({ timing, choose, close }: {
+  timing: Rhythm; choose: (mode: Override["mode"] | null) => void; close: () => void;
+}) {
+  return <Sheet title="Min rytm" onClose={close}>
+    <p className="care-greeting">{timing.explanation}</p>
+    <div className="rhythm-choices">
+      <button type="button" aria-pressed={!timing.mode} onClick={() => choose(null)}>Följ sömn och schema automatiskt
+        {!timing.mode && <Check size={18}/>}</button>
+      {(Object.keys(modes) as Override["mode"][]).map(mode => <button key={mode} type="button"
+        aria-pressed={timing.mode === mode} onClick={() => choose(mode)}>
+        {modes[mode]}{timing.mode === mode && <Check size={18}/>}
+      </button>)}
+    </div>
+    <p className="hint">Valet gäller bara råden på den här enheten. Automatiken tar över när du börjar ett nytt pass eller en senare tid för uppvaknande registreras. Annars släpper valet efter 12 timmar, eller 20 timmar om du valde att du nyss vaknat.</p>
+    <p className="hint">Du kan byta när du vill. Mätvärden och måltider ligger kvar på sina kalenderdatum.</p>
+  </Sheet>;
 }
 
 function Recent({ state, topic }: { state: State; topic: Topic }) {
@@ -59,8 +79,15 @@ export function DayStart({ state, store, plan, total, work, onSchedule, onFeel, 
   const [topic, setTopic] = useState<Topic | null>(null);
   const [question, setQuestion] = useState("");
   const [miss, setMiss] = useState(false);
-  const guide = dayGuide(state, total, plan, new Date(now), recall<Routine>("routine") ?? defaults, work);
-  const care = encouragement({ now: new Date(now), work, morning: guide.morning, median: guide.median, today: total, history: state.totals });
+  const [override, setOverride] = useState(() => recall<Override>("rhythm"));
+  const [rhythmOpen, setRhythmOpen] = useState(false);
+  const choose = (mode: Override["mode"] | null) => {
+    const value = mode ? { mode, at: now } : null;
+    setOverride(value); setRhythmOpen(false);
+    if (!remember("rhythm", value)) store.say("Valet gäller tills du lämnar sidan.");
+  };
+  const guide = dayGuide(state, total, plan, new Date(now), recall<Routine>("routine") ?? defaults, work, override);
+  const care = encouragement({ now: new Date(now), work, timing: guide.timing, morning: guide.morning, median: guide.median, today: total, history: state.totals });
   const [support, setSupport] = useState(false);
   const [choice, setChoice] = useState(() => todaysChoice(recall<Choice>("companion"), state.day));
   const save = (c: Choice | null) => {
@@ -103,11 +130,14 @@ export function DayStart({ state, store, plan, total, work, onSchedule, onFeel, 
         </button>
       </div>}
       <button type="button" className="my-shift" onClick={onSchedule}>
-        <CalendarDays size={21}/><span><strong>Mitt schema</strong><b>{work.main}</b><small>{work.detail}</small></span><ChevronRight size={18}/>
+        <CalendarDays size={21}/><span><strong>Mitt schema{guide.timing.mode && " · planerade tider"}</strong><b>{work.main}</b><small>{work.detail}</small></span><ChevronRight size={18}/>
+      </button>
+      <button type="button" className="rhythm-line" onClick={() => setRhythmOpen(true)}>
+        <Clock3 size={17}/><b>Min rytm</b><span>{guide.timing.label}</span><ChevronRight size={16}/>
       </button>
       {quiet ? <p className="quiet-hint">Dagens siffror och mål är undanlagda. Du kan visa dem igen när du vill.</p> : <>
       <div className="reading-strip">
-        <button type="button" onClick={() => pick("sleep")}><span><Moon size={13}/> I natt</span><strong>{total.sleep ? duration(total.sleep) : "Saknas"}</strong></button>
+        <button type="button" aria-label="Visa registrerad sömn" onClick={() => pick("sleep")}><span><Moon size={13}/> Sömn</span><strong>{total.sleep ? duration(total.sleep) : "Saknas"}</strong></button>
         <button type="button" onClick={() => pick("watch")}><span>Vilopuls</span><strong>{pulse ? `${pulse} bpm` : "Saknas"}</strong></button>
         <button type="button" onClick={() => pick(guide.morning ? "move" : "water")}><span>{guide.morning ? "Steg igår" : "Dryck i dag"}</span><strong>{guide.morning ? steps ? format(steps) : "Saknas" : total.fluid ? `${litres(total.fluid)} l` : "Ej loggat"}</strong></button>
       </div>
@@ -117,6 +147,7 @@ export function DayStart({ state, store, plan, total, work, onSchedule, onFeel, 
       </button>
       </>}
     </section>
+    {rhythmOpen && <RhythmPicker timing={guide.timing} choose={choose} close={() => setRhythmOpen(false)}/>}
     {support && <Support day={state.day} guide={care} choice={choice} save={save} close={() => setSupport(false)}/>}
     {topic && <Sheet title="Min dag" onClose={() => pick(null)} tall>
       <div className="meal-chips choice-topics">{(Object.keys(topics) as Topic[]).map(t =>

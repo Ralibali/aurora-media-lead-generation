@@ -98,7 +98,7 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
 
   return <>
     <Week store={store} rows={roster} schedule={schedule} />
-    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} now={new Date(now)} save={save} close={() => schedule(null)}/>}
+    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} totals={quiet ? [] : state.totals} now={new Date(now)} save={save} close={() => schedule(null)}/>}
     {current && <DayStart key={today} state={state} store={store} plan={plan} total={total}
       work={workDay(roster, new Date(now))} onSchedule={() => schedule(today)} onFeel={feel} quiet={quiet} toggle={toggle}
       onSettings={onSettings} onLog={onLog} onWater={() => water(200)} />}
@@ -131,7 +131,7 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
         {total.sleep ? <><span className="hours"><b className="dots">{Math.floor(total.sleep / 60)}</b>h<b className="dots">{total.sleep % 60}</b>min</span>
           <span className="card-goal">{night?.body.from && night.body.to && night.body.minutes === total.sleep ? `${night.body.from} till ${night.body.to}` : `av ${duration(plan.sleep)}`}</span>
           {!!phases?.length && <span className="phases" aria-label={`Djup ${duration(night.body.deep ?? 0)}, REM ${duration(night.body.rem ?? 0)}, kärna ${duration(night.body.core ?? 0)}`}>{phases.map(phase => <i key={phase} className={phase} style={{ flexGrow: night.body[phase] }} />)}</span>}
-        </> : <span className="card-empty">{state.apple.connected ? "Inväntar sömn" : "Lägg in natten"}</span>}
+        </> : <span className="card-empty">{state.apple.connected ? "Inväntar sömn" : "Lägg in sömn"}</span>}
       </button>
 
       <button type="button" className="card" onClick={() => setAdding("steps")}>

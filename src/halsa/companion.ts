@@ -1,6 +1,7 @@
 // No external calls. Only today's check-in can say how the owner feels now.
 import { addDays, type Totals } from "../../supabase/functions/halsa/model.ts";
-import { nightContext, isNight, type WorkDay } from "./roster";
+import { isNight, type WorkDay } from "./roster";
+import { rhythm, type Rhythm } from "./rhythm";
 import { timeOf } from "./time";
 
 export const steps = {
@@ -39,13 +40,16 @@ export function todaysChoice(saved: Choice | null, day: string) {
 }
 
 type Signals = {
-  now: Date; work: WorkDay; morning: boolean; median: number | null;
+  now: Date; work: WorkDay; timing?: Rhythm; morning: boolean; median: number | null;
   today: Pick<Totals, "mood" | "sleep">; history: Pick<Totals, "day" | "mood">[];
 };
 
-export function encouragement({ now, work, morning, median, today, history }: Signals) {
-  const { day, active, justEnded, next, off } = work;
-  const { onNight, afterNight } = nightContext(work);
+export function encouragement({ now, work, timing, morning, median, today, history }: Signals) {
+  const { day } = work;
+  const { onNight, afterNight, mode, working: active, pending, evening } = timing ?? rhythm(now, work, []);
+  const justEnded = !mode && !morning && work.justEnded;
+  const next = mode || pending ? null : work.next;
+  const off = !mode && work.off;
   const low = today.mood !== null && today.mood <= 2;
   const good = today.mood !== null && today.mood >= 4;
   const shorter = today.sleep > 0 && median !== null && today.sleep <= median - 45;
@@ -86,11 +90,23 @@ export function encouragement({ now, work, morning, median, today, history }: Si
       "Du behöver inte samla kraft till allt på en gång. Vad skulle göra nästa stund lite snällare?",
     ], ["wait", "talk", "sit", "kind", "rest"]);
   }
+  if (mode === "rest") return advice([
+    "Du får avsluta dagen när det passar dig. Vad kan vänta tills du har vilat?",
+    "En stund utan nya måsten. Om du vill kan du lägga undan skärmen och bara landa.",
+  ], ["rest", "wait", "screen"]);
+  if (mode === "free") return advice([
+    "En ledig stund. Vad skulle du tycka om att göra bara för din egen skull?",
+    "Nu får du välja fritt. En stund i lugn och ro är också ett fint val.",
+  ], ["rest", "song", "talk"]);
   if (onNight) return advice([
     "Mitt i natten får du också ta plats. Finns det en stund för dig när nästa rast kommer?",
     "En bit av nattpasset i taget. Vid nästa paus kan du känna efter vad du själv behöver.",
     "Du jobbar i natt. En lugn stund på rasten kan få vara helt din.",
   ], ["break", "sit", "home"]);
+  if (afterNight && next?.day === day && isNight(next)) return advice([
+    "Ännu ett nattpass väntar. Vad kan du låta vänta så att det finns plats att vila emellan?",
+    "Du är mellan två nattpass. Om du kan, ge dig själv ett lugnt utrymme för sömn i dag.",
+  ], ["wait", "rest", "help"]);
   if (afterNight) return advice([
     "Nattpasset är över. Nu får du varva ner i din egen takt, även om andras dag just börjar.",
     "Du är klar för natten. Om du vill sova när du kommer hem får annat gärna vänta.",
@@ -105,7 +121,11 @@ export function encouragement({ now, work, morning, median, today, history }: Si
     "Du har gjort ditt pass. Vad skulle vara skönt att komma hem till just nu?",
     "Du får gå ner i varv i din egen takt. Kanske en låt du tycker om när du kommit hem?",
   ], ["home", "song", "sit"]);
-  if (next?.day === day) {
+  if (pending && !morning) return advice([
+    "Planerna kan ändras. Vad skulle göra just den här stunden lite enklare?",
+    "Du får ta det som det kommer i dag. Känn efter vad du behöver just nu.",
+  ], ["sit", "kind", "next"]);
+  if (next?.day === day && !morning) {
     if (isNight(next)) return advice([
       "Du jobbar i natt. Finns det plats för en lugn stund bara för dig innan dess?",
       "Låt dagen före nattpasset få lite luft. Kanske kan något ärende vänta?",
@@ -144,7 +164,7 @@ export function encouragement({ now, work, morning, median, today, history }: Si
     "I dag får du välja ett tempo som passar dig. Vad behöver du först?",
     "En ny morgon. Om du vill, låt de första minuterna vara dina.",
   ], ["song", "walk", "meal", "sit", "kind"]);
-  if (timeOf(now) >= "18:00" || timeOf(now) < "05:00") return advice([
+  if (evening || (!timing && (timeOf(now) >= "18:00" || timeOf(now) < "05:00"))) return advice([
     "Du behöver inte lösa morgondagen i kväll. Vad kan du lämna till i morgon?",
     "Det som blev gjort får räcka för i dag. Ta gärna en stund till något som känns tryggt och bekant.",
     "Hur har du haft det i dag, på riktigt? Du får både känna och släppa taget om dagen i din egen takt.",

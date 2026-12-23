@@ -120,7 +120,8 @@ describe("Dagligt stöd", () => {
     expect(guide("06:30")).toMatchObject({ greeting: "Hej i natten", morning: false, behind: false });
     expect(guide("07:05")).toMatchObject({ greeting: "Efter nattpasset", morning: false, primary: { source: "shift" } });
     expect(guide("07:05").primary.tip).not.toContain("dagsljus");
-    expect(guide("09:55").morning).toBe(true);
+    expect(guide("09:55").morning).toBe(false);
+    expect(guide("13:00")).toMatchObject({ greeting: "Efter nattpasset", behind: false });
   });
   it("recognises requests for encouragement and schedule while leaving symptom questions alone", () => {
     expect(matchTopic("När jobbar jag?")).toBe("schedule");

@@ -2,7 +2,7 @@
 import { addDays, isDay, isTime } from "../../supabase/functions/halsa/model.ts";
 import { dayOf, shortDate, timeOf, weekday } from "./time";
 
-export type Work = { day: string; from: string; to: string; off?: false };
+export type Work = { day: string; from: string; to: string; tentative?: true; off?: false };
 export type Slot = Work | { day: string; off: true };
 export const isWork = (s: Slot): s is Work => s.off !== true;
 export const keyFor = (s: Slot) => !isWork(s) ? s.day + "-off" : s.day + "-" + s.from + "-" + s.to;
@@ -10,8 +10,9 @@ export const overnight = (s: Work) => s.to < s.from;
 export const endDay = (s: Work) => overnight(s) ? addDays(s.day, 1) : s.day;
 const startKey = (s: Work) => s.day + "T" + s.from;
 const endKey = (s: Work) => endDay(s) + "T" + s.to;
-export const times = (s: Slot) => !isWork(s) ? "Ledig" : `${s.from}–${s.to}${overnight(s) ? " (+1)" : ""}`;
-export const isNight = (s: Work) => overnight(s) || s.from < "04:00";
+export const times = (s: Slot) => !isWork(s) ? "Ledig" : `${s.tentative ? "Prel. " : ""}${s.from}–${s.to}${overnight(s) ? " (+1)" : ""}`;
+// A late evening shift can run a little past midnight.
+export const isNight = (s: Work) => s.from < "04:00" || (overnight(s) && (s.to >= "02:00" || s.from >= "20:00"));
 export const labelOf = (s: Slot) => !isWork(s) ? "Ledig" : isNight(s) ? "Nattpass" : s.from < "07:00" ? "Tidigt pass" : s.from >= "12:00" ? "Kvällspass" : "Dagpass";
 export const relativeDay = (day: string, today: string) => day === today ? "Idag" : day === addDays(today, 1) ? "Imorgon" : `${weekday(day).slice(0, 3)} ${shortDate(day)}`;
 const validDay = (day: string) => isDay(day) && day >= "2000-01-01" && day <= "2099-12-31";
@@ -20,7 +21,7 @@ const valid = (slot: Slot) => !!slot && validDay(slot.day) && (!isWork(slot) ||
 // Rebuild from permitted fields on every read so arbitrary imported text cannot leak through backups.
 export function cleanRoster(rows: Slot[] | null): Slot[] {
   return Array.isArray(rows) ? rows.filter(valid).map<Slot>(s => !isWork(s) ? { day: s.day, off: true } :
-    { day: s.day, from: s.from, to: s.to }).sort((a, b) => keyFor(a).localeCompare(keyFor(b))) : [];
+    { day: s.day, from: s.from, to: s.to, ...(s.tentative === true ? { tentative: true } : {}) }).sort((a, b) => keyFor(a).localeCompare(keyFor(b))) : [];
 }
 
 export function mergeRoster(current: Slot[], proposed: Slot[]) {
@@ -46,42 +47,48 @@ export function repeatSlot(slot: Slot, count: number, days: number) {
 
 export function workDay(roster: Slot[], now: Date) {
   const day = dayOf(now), moment = day + "T" + timeOf(now);
-  const work = roster.filter(isWork).sort((a, b) => startKey(a).localeCompare(startKey(b)));
+  const all = roster.filter(isWork).sort((a, b) => startKey(a).localeCompare(startKey(b)));
+  // A provisional time belongs in the calendar, never in the evidence for a shift-specific tip.
+  const possible = all.find(s => s.tentative && endKey(s) > moment);
+  const work = all.filter(s => !s.tentative);
   const active = work.find(s => startKey(s) <= moment && endKey(s) > moment);
   const next = work.find(s => startKey(s) > moment);
   const previous = work.filter(s => endKey(s) <= moment).at(-1);
   const justEnded = previous && +now - +new Date(endKey(previous)) < 3 * 3600000 && +now >= +new Date(endKey(previous)) ? previous : null;
   const off = roster.some(s => s.off && s.day === day);
-  const nextTitle = next ? `${relativeDay(next.day, day)} ${times(next)}` : "Inga fler inlagda pass";
+  const tentative = possible && (!next || startKey(possible) < startKey(next)) ? possible : undefined;
+  const visible = tentative ?? next;
+  const nextTitle = visible ? `${relativeDay(visible.day, day)} ${times(visible)}` : "Inga fler inlagda pass";
   const main = active ? `${labelOf(active)} till ${active.to}${endDay(active) !== day ? " imorgon" : ""}` :
+    tentative?.day === day || (tentative && startKey(tentative) < moment) ? `${times(tentative)} · ${relativeDay(tentative.day, day)}` :
     next?.day === day ? `${labelOf(next)} ${times(next)}` : justEnded ? `Passet slutade ${justEnded.to}` :
-      off ? "Ledig idag" : next ? nextTitle : "Lägg in dina arbetspass";
-  const following = active || off || justEnded ? next : next?.day === day ? work.find(s => startKey(s) > startKey(next)) : undefined;
-  const detail = following && (following !== next || next?.day !== day || active) ? `Nästa · ${relativeDay(following.day, day)} ${times(following)}` :
-    active || off || justEnded || next?.day === day ? "Visa mitt schema" : next ? "Nästa inlagda pass" : "Se hur du jobbar framöver";
-  return { day, active, next, previous, justEnded, off, main, detail };
+      off ? "Ledig idag" : visible ? nextTitle : "Lägg in dina arbetspass";
+  const showingShift = visible && (visible.day === day || startKey(visible) <= moment);
+  const following = active ? visible : showingShift ? all.find(s => startKey(s) > startKey(visible)) : off || justEnded ? visible : undefined;
+  const detail = showingShift && tentative && !active ? "Tiden är osäker · ändra när du vill" :
+    following ? `Nästa · ${relativeDay(following.day, day)} ${times(following)}` :
+    active || off || justEnded || showingShift ? "Visa mitt schema" : visible ? "Nästa inlagda pass" : "Se hur du jobbar framöver";
+  return { day, active, next, previous, justEnded, off, main, detail, tentative };
 }
 export type WorkDay = ReturnType<typeof workDay>;
-export function nightContext(work?: WorkDay) {
-  return {
-    onNight: !!work?.active && isNight(work.active),
-    afterNight: !work?.active && !!work?.justEnded && isNight(work.justEnded),
-  };
-}
+export const startsAt = (s: Work) => +new Date(startKey(s));
+export const endsAt = (s: Work) => +new Date(endKey(s));
 
 const pad = (s: string) => s.padStart(2, "0");
 const asTime = (s: string) => {
   const raw = s.replace(/[:.]/, "");
   return raw.length <= 2 ? pad(raw) + ":00" : pad(raw.slice(0, -2)) + ":" + raw.slice(-2);
 };
-export const exportText = (roster: Slot[]) => roster.map(s => `${s.day} ${!isWork(s) ? "ledig" : s.from + "-" + s.to}`).join("\n");
+export const exportText = (roster: Slot[]) => roster.map(s => `${s.day} ${!isWork(s) ? "ledig" : s.from + "-" + s.to + (s.tentative ? " prel" : "")}`).join("\n");
 function parseLine(text: string, year: number): Slot | null {
-  const parts = text.trim().toLowerCase().match(/^(?:(?:mån|tis|ons|tors?|fre|lör|sön)(?:dag)?\.?\s+)?(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}))?)\s+(?:ledig|(?:kl\.?\s*)?(\d{1,2}(?:[:.]?\d{2})?)\s*[-–—]\s*(\d{1,2}(?:[:.]?\d{2})?))$/);
+  const marked = /\s+prel(?:\.|iminärt)?$/i;
+  const tentative = marked.test(text.trim());
+  const parts = text.trim().replace(marked, "").toLowerCase().match(/^(?:(?:mån|tis|ons|tors?|fre|lör|sön)(?:dag)?\.?\s+)?(?:(\d{4})-(\d{2})-(\d{2})|(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}))?)\s+(?:ledig|(?:kl\.?\s*)?(\d{1,2}(?:[:.]?\d{2})?)\s*[-–—]\s*(\d{1,2}(?:[:.]?\d{2})?))$/);
   if (!parts) return null;
   const day = `${parts[1] ?? parts[6] ?? year}-${pad(parts[2] ?? parts[5])}-${pad(parts[3] ?? parts[4])}`;
   if (!validDay(day)) return null;
-  if (!parts[7]) return { day, off: true };
-  const slot = { day, from: asTime(parts[7]), to: asTime(parts[8]) };
+  if (!parts[7]) return tentative ? null : { day, off: true };
+  const slot: Work = { day, from: asTime(parts[7]), to: asTime(parts[8]), ...(tentative ? { tentative: true } : {}) };
   return valid(slot) ? slot : null;
 }
 
@@ -105,7 +112,8 @@ function calendarEntry(event: string): Slot | null {
   const lines = event.split("\n");
   const a = stamp(lines.find(l => /^DTSTART[;:]/i.test(l))), b = stamp(lines.find(l => /^DTEND[;:]/i.test(l)));
   if (!a || !b) return null;
-  const slot = { day: a.day, from: a.time, to: b.time };
+  const slot: Work = { day: a.day, from: a.time, to: b.time };
+  if (/^STATUS:TENTATIVE$/im.test(event)) slot.tentative = true;
   return valid(slot) && endDay(slot) === b.day ? slot : null;
 }
 

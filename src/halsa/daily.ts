@@ -1,6 +1,7 @@
 // Local guidance. The diary and wearable measurements never have to leave the device for this.
 import { addDays, format, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
-import { nightContext, type WorkDay } from "./roster";
+import { rhythm, type Override } from "./rhythm";
+import { type WorkDay } from "./roster";
 import { dayOf, duration, litres, shortDate, timeOf } from "./time";
 
 export const sources = {
@@ -18,7 +19,7 @@ export const sources = {
 export type Topic = "sleep" | "water" | "meal" | "move" | "mood" | "watch";
 export type Advice = { topic: Topic; title: string; why: string; tip: string; source: keyof typeof sources };
 export const topics: Record<Topic, string> = { sleep: "Sömn", water: "Dryck", meal: "Mat", move: "Rörelse", mood: "Paus", watch: "Klockan" };
-export type Routine = { wake: string; drinkTips: boolean };
+export type Routine = { wake: string; drinkTips: boolean; useClock?: boolean };
 export const defaults: Routine = { wake: "07:00", drinkTips: true };
 
 export const contact = (state: State, now: Date) => {
@@ -34,24 +35,16 @@ const recentMedian = (totals: Totals[], day: string, value: (t: Totals) => numbe
   return { count: prior.length, median: prior.length >= 3 ? Math.round((prior[mid] + prior[prior.length - mid - 1]) / 2) : null };
 };
 export const sleepMedian = (totals: Totals[], day: string) => recentMedian(totals, day, t => t.sleep);
-const asMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const rotate = (day: string, choices: string[]) => choices[Math.floor(Date.parse(day) / 86400000) % choices.length];
-export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, options: Routine = defaults, work?: WorkDay) {
-  const { onNight, afterNight } = nightContext(work);
-  const nightShift = onNight || afterNight;
+export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, options: Routine = defaults, work?: WorkDay, override?: Override | null) {
   const { entries, day, dayRow, totals } = state;
   const { count, median } = sleepMedian(totals, day);
   const diff = median === null ? 0 : total.sleep - median;
   const yesterday = totals.find(t => t.day === addDays(day, -1));
-  const slept = entries.find(e => e.kind === "sleep" && e.source === "apple");
-  const wake = slept?.body.to ?? options.wake;
-  const minute = asMinutes(timeOf(now)), start = asMinutes(wake);
-  // A shift can start in the afternoon. Calendar-day drink totals still reset at midnight.
-  const awake = (minute - start + 1440) % 1440;
-  const justBefore = 1440 - awake < 90;
-  const morning = !nightShift && (awake < 240 || justBefore);
-  const evening = !morning && awake >= 720;
-  const greeting = onNight ? "Hej i natten" : afterNight ? "Efter nattpasset" : morning ? "God morgon" : evening ? (awake >= 1080 ? "God natt" : "God kväll") : awake < 480 ? "Hej igen" : "God eftermiddag";
+  const timing = rhythm(now, work, entries, override, (options.useClock ?? !work) ? options.wake : undefined);
+  const { onNight, afterNight, resting, beforeNight, working, afterEvening, early, lateShift, awake, morning, evening, greeting } = timing;
+  const windDown = resting || afterEvening;
+  const flexible = working || windDown || beforeNight || timing.pending;
   const imported = entries.find(e => e.kind === "drink" && e.source === "apple")?.body.ml;
   const drinks = entries.filter(e => e.kind === "drink" && e.source !== "apple");
   const sweet = drinks.some(({ body }) => /läsk|cola|saft|pepsi|energidryck/i.test(body.title ?? "") && !/sockerfri|light|zero|max\b|utan socker/i.test(body.title ?? "") && (body.kcal ?? 0) > 0);
@@ -60,9 +53,9 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
   const last = drinks.filter(e => !e.body.alcohol).map(e => e.at).sort().at(-1);
   const gap = last ? (now.getTime() - Date.parse(last)) / 60000 : null;
   const dayMinutes = Math.max(720, 1440 - plan.sleep);
-  const late = afterNight || (!onNight && awake >= dayMinutes - 180 && !justBefore);
+  const late = windDown || (!flexible && awake !== null && awake >= dayMinutes - 180);
   const afterMovement = Math.max(total.workout, dayRow?.exercise_min ?? 0) >= 30;
-  const behind = options.drinkTips && !nightShift && !late && !justBefore && minute >= start && awake >= 150
+  const behind = options.drinkTips && !flexible && !late && awake !== null && awake >= 150 && awake <= now.getHours() * 60 + now.getMinutes()
     && (gap === null || gap >= 120) && total.fluid < plan.fluid * Math.min(.75, awake / dayMinutes);
   const enough = total.fluid >= plan.fluid;
   const lowMood = total.mood !== null && total.mood <= 2;
@@ -78,16 +71,20 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
     dayRow?.active_kcal != null && `Aktiv energi ${format(dayRow.active_kcal)} kcal`,
   ].filter(Boolean);
   const sleep: Advice = {
-    topic: "sleep", title: afterNight ? "Tid att varva ner" : onNight ? "Vila efter nattpasset" : !total.sleep ? "Sömn saknas ännu" : morning && median !== null
+    topic: "sleep", title: windDown ? "Tid att varva ner" : onNight ? "Vila efter nattpasset" :
+      beforeNight && !morning ? "Inför nattpasset" : !total.sleep ? "Sömn saknas ännu" : morning && median !== null
       ? diff === 0 ? "Lika lång sömn som vanligt" : `${duration(Math.abs(diff))} ${diff > 0 ? "mer" : "mindre"} sömn än vanligt`
       : short ? "Ge dig tid att vakna" : "Din sömn i dag",
-    why: !total.sleep ? state.apple.connected ? "Dagens sömn har inte kommit in. En tom natt betyder inte att du sovit noll timmar." : "Ingen sömn är loggad i dag."
-      : `${duration(total.sleep)} registrerat. ${median !== null ? `${diff === 0 ? "Lika långt som" : `${duration(Math.abs(diff))} ${diff > 0 ? "längre" : "kortare"} än`} din median på ${duration(median)} över ${count} nätter.` : `Ditt sömnmål är ${duration(plan.sleep)}. En jämförelse visas efter tre tidigare nätter på en vecka.`}`,
+    why: !total.sleep ? state.apple.connected ? "Dagens sömn har inte kommit in. Ett saknat värde betyder inte att du sovit noll timmar." : "Ingen sömn är loggad i dag."
+      : `${duration(total.sleep)} registrerat. ${median !== null ? `${diff === 0 ? "Lika långt som" : `${duration(Math.abs(diff))} ${diff > 0 ? "längre" : "kortare"} än`} din median på ${duration(median)} över ${count} dagar med sömn.` : `Ditt sömnmål är ${duration(plan.sleep)}. En jämförelse visas efter tre tidigare nätter på en vecka.`}`,
     tip: afterNight ? "Om du vill sova när du kommer hem kan det vara skönt att göra rummet mörkt och tyst."
-      : onNight ? "Du har ett nattpass i schemat. Fundera på vad du kan låta vänta efter jobbet så att du får tid för vila."
+      : windDown ? "Om du är hungrig kan något enkelt att äta och en lugn stund vara en skön avslutning."
+      : onNight ? "Om du vill sova efter jobbet kan du välja något koffeinfritt på den sista rasten."
+      : beforeNight && !morning ? "Om du känner dig trött kan du prova att vila en stund innan du börjar. Välj det som passar dig i dag."
+      : working ? "När det passar på jobbet, ge dig gärna en lugn stund på rasten."
       : !total.sleep && state.apple.connected ? "Lås upp telefonen, kör exporten och uppdatera här. Kontrollera sömnbehörigheten om värdet fortfarande saknas."
-      : evening ? "Ge dig en stund att varva ner med dämpat ljus när du ska sova." : short ? "Ta en lugn start och känn efter hur pigg du är. En enda natt säger lite om din återhämtning." : "Kom gärna ut en stund i dagsljus om det passar din dygnsrytm.",
-    source: nightShift ? "shift" : !total.sleep && state.apple.connected ? "watch" : "sleep",
+      : evening ? "Ge dig en stund att varva ner med dämpat ljus när du ska sova." : short ? "Ta en lugn start och känn efter hur pigg du är. En enskild mätning säger lite om din återhämtning." : "Kom gärna ut en stund i dagsljus om det passar din dygnsrytm.",
+    source: onNight ? "caffeine" : windDown || working || (beforeNight && !morning) ? "shift" : !total.sleep && state.apple.connected ? "watch" : "sleep",
   };
   const waterOnly = drinks.reduce((sum, e) => sum + (!e.body.alcohol && /^(?:vatten|kranvatten|bubbelvatten|mineralvatten|kolsyrat vatten)\b/i.test(e.body.title ?? "") ? e.body.ml ?? 0 : 0), 0);
   const split = imported ? ` Apple Hälsa visar ${litres(imported)} l vatten. Den högsta av de två dagssummorna används för att undvika dubbelräkning.`
@@ -107,12 +104,16 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
     source: late && coffee && !sweet && !alcohol && !enough ? "caffeine" : sweet ? "sweet" : "water",
   };
   const meal: Advice = {
-    topic: "meal", title: morning && !total.logged ? "Ett enkelt första mål" : !veg && total.logged ? "Lägg till något grönt" : "Idé till nästa mål",
+    topic: "meal", title: onNight ? "Mat på nattpasset" : early ? "En tidig start" : lateShift ? "På kvällspasset" :
+      morning && !total.logged ? "Ett enkelt första mål" : !veg && total.logged ? "Lägg till något grönt" : "Idé till nästa mål",
     why: total.logged ? `${meals.length} ${meals.length === 1 ? "matrad" : "matrader"}, ${format(total.protein)} g protein och ${format(total.fiber)} g fiber loggat hittills.${!veg ? " Jag ser ingen tydlig frukt eller grönsak i namnen. Det kan finnas i rätten." : ""}` : "Ingen mat registrerad ännu. Här är ett förslag om du är hungrig.",
-    tip: morning ? rotate(day, ["Havregrynsgröt med blåbär, mjölk och ett ägg vid sidan.", "Naturell yoghurt med müsli, banan och bär.", "Prova en grov smörgås med ägg och tomat, och en frukt till."])
+    tip: onNight ? "Om du blir hungrig på rasten kan du testa något enkelt, som en smörgås eller en liten skål soppa."
+      : early ? "Ingen aptit så tidigt? Du kan ta med frukosten och äta när det passar på en rast."
+      : lateShift ? "Om du brukar komma hem hungrig, fundera på något enkelt du kan äta innan du varvar ner."
+      : morning ? rotate(day, ["Havregrynsgröt med blåbär, mjölk och ett ägg vid sidan.", "Naturell yoghurt med müsli, banan och bär.", "Prova en grov smörgås med ägg och tomat, och en frukt till."])
       : !veg && total.logged ? rotate(day, ["Lägg en näve fryst broccoli i pastavattnet mot slutet.", "Riv en morot och lägg till på tallriken.", "Prova ett äpple eller lite bär till mellanmålet."])
       : rotate(day, ["Lax med potatis och broccoli går bra att göra som matlåda.", "Prova en gryta med röda linser, tomat och ris.", "Fyll ett fullkornsbröd med kyckling eller bönor, sallad och paprika."]),
-    source: !veg && total.logged ? "green" : "plate",
+    source: onNight || early || lateShift ? "shift" : !veg && total.logged ? "green" : "plate",
   };
   const move: Advice = {
     topic: "move", title: afterMovement ? "Dagens rörelse" : "En kort rörelsepaus",
@@ -133,9 +134,10 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
     source: "watch",
   };
   const cards = { sleep, water, meal, move, mood, watch };
-  const primary = lowMood ? mood : nightShift ? sleep : options.drinkTips && !enough && (sweet || alcohol || (late && coffee)) ? water :
+  const primary = lowMood ? mood : windDown || onNight || (beforeNight && !morning) ? sleep :
+    early || lateShift ? meal : options.drinkTips && !enough && (sweet || alcohol || (late && coffee)) ? water :
     morning && (total.sleep || state.apple.connected) ? sleep : behind ? water : late ? sleep : morning || !total.logged ? meal : afterMovement ? move : !veg ? meal : move;
-  return { greeting, primary, cards, measures, median, morning, behind };
+  return { greeting, primary, cards, measures, median, morning, behind, timing };
 }
 
 // The answer comes from a known topic and the user's actual measurements.

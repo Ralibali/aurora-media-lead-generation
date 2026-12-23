@@ -299,7 +299,15 @@ try {
   await button("Lägg in en dag", sheet).click();
   await button("Natt", sheet).click();
   await sheet.getByText(/nästa dag/).waitFor();
+  await sheet.getByLabel("Preliminärt pass").check();
   await fits("Edit shift");
+  await button("Spara i schemat", sheet).click();
+  await button("Stäng", sheet).click();
+  await page.locator(".my-shift").getByText(/Prel\./).waitFor();
+  await button(/Mitt schema/).click();
+  await sheet.locator(".selected .shift-defined").click();
+  assert.ok(await sheet.getByLabel("Preliminärt pass").isChecked());
+  await sheet.getByLabel("Preliminärt pass").uncheck();
   await button("Spara i schemat", sheet).click();
   await button("Läs in flera pass", sheet).click();
   await sheet.getByLabel("Datum och tider").fill(`${today} 21-07\n${addDays(today, 1)} ledig\n${addDays(today, 2)} 14-22\n${addDays(today, 3)} 07-16`);
@@ -309,6 +317,18 @@ try {
   await button("Spara 3 nya rader", sheet).click();
   await sheet.getByText("Dina tider är sparade.").waitFor();
   await portrait("schema");
+  // The next two shifts may be in the next week on Friday, Saturday or Sunday.
+  if (!await sheet.locator(".shift-review").count()) {
+    await button("Nästa schemavecka", sheet).click();
+    await sheet.getByText("9 h mellan passen").click();
+    await fits("Time between weeks");
+    await button("Föregående schemavecka", sheet).click();
+  } else {
+    await sheet.getByText("9 h mellan passen").click();
+    await sheet.getByText(/Från sent till tidigt/).waitFor();
+    await fits("Time between shifts");
+    await portrait("mellan-pass");
+  }
   await fits("Schedule");
   const [backup] = await Promise.all([page.waitForEvent("download"), button("Spara en kopia av mina tider", sheet).click()]);
   assert.equal(backup.suggestedFilename(), "mina-tider.txt");
@@ -331,6 +351,27 @@ try {
   await page.getByRole("heading", { name: "Hej i natten" }).waitFor();
   await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
   await portrait("nattpass");
+  const actualRoster = await page.evaluate(() => localStorage.getItem("halsa.roster"));
+  await button(/Min rytm/).click();
+  await sheet.getByText(/Om du bytt pass/).waitFor();
+  for (const width of [320, 430, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await fits(`My rhythm at ${width} px`);
+  }
+  await portrait("min-rytm");
+  await button("Jag varvar ner", sheet).click();
+  await page.getByRole("heading", { name: "Dags att landa" }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: "Dags att landa" }).waitFor();
+  await button(/Min rytm/).click();
+  await button("Jag vaknade nyss", sheet).click();
+  await page.getByRole("heading", { name: "God morgon" }).waitFor();
+  await page.locator(".rhythm-line").getByText("Vaknade 22:15").waitFor();
+  await button(/Min rytm/).click();
+  await button("Följ sömn och schema automatiskt", sheet).click();
+  await page.getByRole("heading", { name: "Hej i natten" }).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem("halsa.roster")), actualRoster);
+  assert.equal(asked.length, localCalls, "Rhythm changes are always local");
 
   // A low check-in is immediately reflected in the greeting. Statistics can be put away.
   await button("Tungt").click();
@@ -447,7 +488,7 @@ try {
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
   await until(async () => Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count) === 0, "Sign-out did not invalidate the device key");
-  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day"].every(k => !localStorage.getItem("halsa." + k))));
+  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm"].every(k => !localStorage.getItem("halsa." + k))));
 
   // Another device: the link and the password are enough.
   const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -489,7 +530,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, morning, shifts, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, morning, flexible shifts, wake time, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;
