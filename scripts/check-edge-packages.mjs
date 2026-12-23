@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 // Lovable packages one function directory plus _shared. Full-repository typecheck
 // alone cannot catch a valid local import that will be absent from that upload.
-export const FUNCTION_PACKAGES = ['admin-portfolio', 'admin-support', 'admin-support-mailbox', 'support-ingest', 'website-guardian'];
+export const FUNCTION_PACKAGES = ['admin-portfolio', 'admin-support', 'admin-support-mailbox', 'support-ingest', 'website-guardian', 'halsa'];
 const inside = (root, path) => path === root || path.startsWith(`${root}${sep}`);
 
 function imports(source, filename) {

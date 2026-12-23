@@ -19,3 +19,11 @@ remains in the upstream deployment.
 Aurora Commerce Ops adopts the reference implementation's staged-change,
 guardrail and host-approval architecture. The Python packages are not bundled;
 the implementation here is native to Aurora Media's React/Supabase stack.
+
+## Doto and Figtree
+
+- Source: https://github.com/oliverlalan/Doto and https://github.com/erikdkennedy/figtree, Latin files from Fontsource 5.3.1
+- License: SIL Open Font License 1.1, copyright 2024 The Doto Project Authors and 2022 The Figtree Project Authors
+
+The private app at `/halsa` serves both fonts unchanged. The license texts are
+beside the font files in `src/halsa/fonts/`.

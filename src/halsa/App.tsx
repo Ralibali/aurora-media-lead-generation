@@ -1,0 +1,73 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Camera, CircleDot, Settings2, TrendingDown } from "lucide-react";
+import { dayTotals, makePlan, weightTrend } from "../../supabase/functions/halsa/model.ts";
+import { AddSheet } from "./Editor";
+import { Journey } from "./Journey";
+import { LogSheet, PhotoButton } from "./Log";
+import { Settings, type Theme } from "./Settings";
+import { Login, Welcome } from "./Setup";
+import { recall, remember } from "./storage";
+import { useStore, type Store } from "./store";
+import { dayName, longDate } from "./time";
+import { Today } from "./Today";
+import { MessageBar } from "./ui";
+
+type Tab = "today" | "journey" | "settings";
+const THEME_COLOR: Record<Theme, string> = { skymning: "#2a0a1e", skog: "#0d1815" };
+
+export function App({ store, extra }: { store: Store; extra?: ReactNode }) {
+  const { state, view, today, signedIn, loading, offline, waiting } = useStore(store);
+  const [tab, setTab] = useState<Tab>("today");
+  const [log, setLog] = useState<{ file: File | null } | null>(null);
+  const [manual, setManual] = useState(false);
+  const [theme, setTheme] = useState<Theme>(() => recall<Theme>("theme") === "skog" ? "skog" : "skymning");
+  const top = useRef<HTMLElement>(null);
+
+  useEffect(() => store.start(), [store]);
+  useEffect(() => {
+    document.documentElement.dataset.tema = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+    remember("theme", theme);
+  }, [theme]);
+
+  const go = (next: Tab) => { setTab(next); window.scrollTo(0, 0); };
+
+  if (!signedIn) return <><Login store={store} /><MessageBar store={store} /></>;
+  if (!state) return (
+    <main className="gate" aria-busy={loading}>
+      <i className="thinking" aria-hidden="true"><b /><b /><b /></i>
+      <p>{offline ? "Ingen kontakt med servern." : "Hämtar din dag…"}</p>
+      {offline && <button type="button" className="secondary" onClick={() => void store.refresh()}>Försök igen</button>}
+    </main>
+  );
+  if (!state.profile) return <><Welcome store={store} /><MessageBar store={store} /></>;
+
+  const weight = weightTrend(state.weights).at(-1)?.trend ?? state.profile.startWeight;
+  const plan = makePlan(state.profile, weight, today);
+  const total = dayTotals(state.day, state.entries, state.dayRow);
+  const [title, detail] = tab === "today" ? [dayName(view.day, today), longDate(view.day)] : tab === "journey" ? ["Resan", ""] : ["Inställningar", ""];
+
+  return <>
+    <header className="top" ref={top}>
+      <div><h1>{title}</h1>{detail && <p>{detail}</p>}</div>
+      {(offline || waiting > 0) && <span className="status" role="status">{offline ? waiting ? `Utan nät, ${waiting} väntar` : "Utan nät" : "Sparar…"}</span>}
+      <button type="button" className="round" aria-label="Inställningar" aria-pressed={tab === "settings"} onClick={() => go(tab === "settings" ? "today" : "settings")}><Settings2 size={21} /></button>
+    </header>
+    <main className={state.day !== view.day ? "dim" : undefined} aria-busy={state.day !== view.day}>
+      {tab === "today" && <Today store={store} state={state} plan={plan} total={total} onLog={() => setLog({ file: null })} />}
+      {tab === "journey" && <Journey store={store} state={state} plan={plan} />}
+      {tab === "settings" && <Settings store={store} state={state} weight={weight} theme={theme} onTheme={setTheme} extra={extra} />}
+    </main>
+    <nav className="dock" aria-label="Huvudmeny">
+      <button type="button" className="tab" aria-current={tab === "today" ? "page" : undefined} onClick={() => { if (tab === "today") void store.open(today); go("today"); }}><CircleDot size={22} />Idag</button>
+      <div className="ask">
+        <button type="button" onClick={() => setLog({ file: null })}>Vad åt du?</button>
+        <PhotoButton className="shoot" onPhoto={file => setLog({ file })}><Camera size={22} /><span className="visually-hidden">Ta bild på maten</span></PhotoButton>
+      </div>
+      <button type="button" className="tab" aria-current={tab === "journey" ? "page" : undefined} onClick={() => go("journey")}><TrendingDown size={22} />Resan</button>
+    </nav>
+    {log && <LogSheet store={store} file={log.file} onClose={() => setLog(null)} onManual={() => { setLog(null); setManual(true); }} />}
+    {manual && <AddSheet kind="food" store={store} onClose={() => setManual(false)} onEdit={() => setManual(false)} />}
+    <MessageBar store={store} />
+  </>;
+}

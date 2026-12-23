@@ -1,0 +1,81 @@
+// The app's only way to the outside world.
+import type { AskInput, AskResult } from "../../supabase/functions/halsa/ai.ts";
+import type { Entry, Profile, State } from "../../supabase/functions/halsa/model.ts";
+import { getFunctionUrl } from "../lib/functionUrl";
+import { forget, recall, remember } from "./storage";
+
+export interface View { day: string; from: string; to: string }
+export interface Backend {
+  /** False where the app runs without an account of its own or without a link to Apple Health. */
+  features: { account: boolean; apple: boolean };
+  /** Values to start the first form with, where they are already known. */
+  known?: Partial<Pick<Profile, "startWeight" | "goalWeight">>;
+  signedIn(): boolean;
+  login(password: string, view: View): Promise<State>;
+  load(view: View): Promise<State>;
+  save(entries: Entry[], view: View): Promise<State>;
+  remove(id: string, restore: boolean, view: View): Promise<State>;
+  steps(day: string, steps: number, view: View): Promise<State>;
+  profile(profile: Profile, view: View): Promise<State>;
+  ask(input: AskInput, signal?: AbortSignal): Promise<AskResult>;
+  appleKey(): Promise<string>;
+  appleOff(view: View): Promise<State>;
+  logout(others: boolean): Promise<void>;
+  export(): Promise<unknown>;
+}
+
+/** Status 0 means that the request never got an answer. */
+export class BackendError extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
+export const endpoint = () => import.meta.env.VITE_HALSA_URL || getFunctionUrl("halsa");
+
+async function post(token: string, body: unknown, signal?: AbortSignal, wait = 20_000) {
+  const timeout = AbortSignal.timeout(wait);
+  const abort = new AbortController();
+  for (const source of [timeout, signal]) source?.addEventListener("abort", () => abort.abort(), { once: true });
+  let response: Response;
+  try {
+    response = await fetch(endpoint(), {
+      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: abort.signal,
+    });
+  } catch {
+    throw new BackendError(timeout.aborted ? "Servern svarade inte i tid. Försök igen." : "Ingen kontakt med servern.", 0);
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new BackendError(data?.error ?? "Servern kunde inte svara. Försök igen.", response.ok ? 502 : response.status);
+  return data;
+}
+
+export function serverBackend(): Backend {
+  let key = recall<string>("key") ?? "";
+  const send = (body: Record<string, unknown>, signal?: AbortSignal, wait?: number) => post(key, body, signal, wait);
+  const drop = () => { key = ""; forget("key"); };
+  return {
+    features: { account: true, apple: true },
+    signedIn: () => !!key,
+    async login(password, view) {
+      const answer = await post(password, { action: "login", label: /iPhone|iPad|Android|Mac|Windows/.exec(navigator.userAgent)?.[0] ?? "", view });
+      key = answer.key;
+      remember("key", key);
+      return answer.state;
+    },
+    load: view => send({ action: "load", view }),
+    save: (entries, view) => send({ action: "save", entries, view }),
+    remove: (id, restore, view) => send({ action: "remove", id, restore, view }),
+    steps: (day, steps, view) => send({ action: "steps", day, steps, view }),
+    profile: (profile, view) => send({ action: "profile", profile, view }),
+    ask: (input, signal) => send({ action: "ask", ...input }, signal, 90_000),
+    appleKey: async () => (await send({ action: "apple-key" })).key,
+    appleOff: view => send({ action: "apple-off", view }),
+    export: () => send({ action: "export" }),
+    async logout(others) {
+      if (others) { await send({ action: "logout", others }); return; }
+      // Signing out must work without a connection too.
+      await send({ action: "logout" }).catch(() => {});
+      drop();
+    },
+  };
+}
