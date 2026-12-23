@@ -16,8 +16,10 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
     signal: AbortSignal.timeout(15_000),
   });
   if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`Database call failed: ${response.status}`);
+    // The code names the kind of fault. The message may hold health data, so it stays out of the log.
+    const { code } = await response.json().catch(() => ({ code: "" }));
+    console.error("[halsa] database", name, response.status, code);
+    throw new Error("Database call failed");
   }
   // Functions that return void answer 204 without a body.
   const body = await response.text();

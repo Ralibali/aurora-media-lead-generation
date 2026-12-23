@@ -12,7 +12,8 @@ export interface Backend {
   known?: Partial<Pick<Profile, "startWeight" | "goalWeight">>;
   signedIn(): boolean;
   login(password: string, view: View): Promise<State>;
-  setPassword(password: string, view: View): Promise<State>;
+  /** With a one-time link the device is signed in as well. */
+  setPassword(password: string, view: View, link?: string): Promise<State>;
   load(view: View): Promise<State>;
   save(entries: Entry[], view: View): Promise<State>;
   remove(id: string, restore: boolean, view: View): Promise<State>;
@@ -54,16 +55,18 @@ export function serverBackend(): Backend {
   let key = recall<string>("key") ?? "";
   const send = (body: Record<string, unknown>, signal?: AbortSignal, wait?: number) => post(key, body, signal, wait);
   const drop = () => { key = ""; forget("key"); };
+  const label = /iPhone|iPad|Android|Mac|Windows/.exec(navigator.userAgent)?.[0] ?? "";
+  const enter = (answer: { key?: string; state: State }) => {
+    if (answer.key) { key = answer.key; remember("key", key); }
+    return answer.state;
+  };
   return {
     features: { account: true, apple: true },
     signedIn: () => !!key,
     async login(password, view) {
-      const answer = await post(encodeURIComponent(password), { action: "login", label: /iPhone|iPad|Android|Mac|Windows/.exec(navigator.userAgent)?.[0] ?? "", view });
-      key = answer.key;
-      remember("key", key);
-      return answer.state;
+      return enter(await post(encodeURIComponent(password), { action: "login", label, view }));
     },
-    setPassword: (password, view) => send({ action: "password", password, view }),
+    setPassword: async (password, view, link) => enter(await post(link ?? key, { action: "password", password, label, view })),
     load: view => send({ action: "load", view }),
     save: (entries, view) => send({ action: "save", entries, view }),
     remove: (id, restore, view) => send({ action: "remove", id, restore, view }),

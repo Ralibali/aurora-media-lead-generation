@@ -8,7 +8,7 @@ import { createHandler, hashKey } from "../../supabase/functions/halsa/handler.t
 import type { State } from "../../supabase/functions/halsa/model.ts";
 
 const db = new PGlite();
-const migration = await readFile("halsa/migrations/20261223_halsa.sql", "utf8");
+const [migration, repair] = await Promise.all(["halsa", "halsa_link"].map(name => readFile(`halsa/migrations/20261223_${name}.sql`, "utf8")));
 const NOW = new Date("2026-12-23T09:15:00Z");
 const password = "test-admin-password";
 const asked: AskInput[] = [];
@@ -47,9 +47,18 @@ beforeAll(async () => {
   await db.exec("rollback;");
   expect((await db.query<{ t: string | null }>("select to_regclass('public.halsa_entries') as t")).rows[0].t).toBeNull();
   await db.exec(`begin;\n${migration}\ncommit;`);
+  await db.exec(`begin;\n${repair}\ncommit;`);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterAll(() => db.close());
+
+it("names the rows in every update and delete, which the live database demands", async () => {
+  const { rows } = await db.query<{ proname: string; prosrc: string }>("select proname, prosrc from pg_proc where proname like 'halsa%'");
+  const statements = rows.flatMap(({ prosrc }) => prosrc.split(";")).filter(statement => /\b(update|delete from)\s+public\./i.test(statement));
+  expect(rows).toHaveLength(13);
+  expect(statements.length).toBeGreaterThan(6);
+  for (const statement of statements) expect(statement).toMatch(/\bwhere\b/i);
+});
 
 describe("who gets in", () => {
   it("keeps the public roles away from every table and function", async () => {
@@ -84,7 +93,7 @@ describe("who gets in", () => {
     expect((await login(own)).status).toBe(401);
     expect((await call(app, { action: "load" })).data.hasPassword).toBe(false);
     expect((await call(app, { action: "password", password: "kort" })).status).toBe(400);
-    expect((await call(app, { action: "password", password: own })).data.hasPassword).toBe(true);
+    expect((await call(app, { action: "password", password: own })).data).toEqual({ state: expect.objectContaining({ hasPassword: true }) });
     const stored = (await db.query<{ password: string }>("select password from public.halsa_login")).rows[0].password;
     expect(stored).toMatch(/^210000\.[0-9a-f]{32}\.[0-9a-f]{64}$/);
 
@@ -108,6 +117,30 @@ describe("who gets in", () => {
     expect((await login(password)).status).toBe(200);
     expect((await login(own)).status).toBe(200);
     await call(app, { action: "logout", others: true });
+  });
+});
+
+describe("a one-time link", () => {
+  const link = "hk_" + "5a".repeat(16);
+  const make = async (age = "0 days") => db.query("insert into public.halsa_keys(hash, scope, created_at) values ($1, 'link', now() - $2::interval)", [await hashKey(link), age]);
+
+  it("chooses a password, signs the device in and is then used up", async () => {
+    await make();
+    expect((await call(link, { action: "load" })).status).toBe(403);
+    expect((await call(link, { action: "export" })).status).toBe(403);
+    expect((await call(link, { action: "password", password: "kort" })).status).toBe(400);
+    const { status, data } = await call(link, { action: "password", password: "nytt lösenord", label: "iPhone" });
+    expect(status).toBe(200);
+    expect(data.state.hasPassword).toBe(true);
+    expect((await call(data.key, { action: "load" })).status).toBe(200);
+    expect((await call(encodeURIComponent("nytt lösenord"), { action: "login" })).status).toBe(200);
+    expect((await call(link, { action: "password", password: "någon annans" })).status).toBe(401);
+    await call(app, { action: "logout", others: true });
+  });
+  it("stops working after three days", async () => {
+    await make("73 hours");
+    expect((await call(link, { action: "password", password: "nytt lösenord" })).status).toBe(401);
+    await db.exec("delete from public.halsa_keys where scope = 'link'");
   });
 });
 

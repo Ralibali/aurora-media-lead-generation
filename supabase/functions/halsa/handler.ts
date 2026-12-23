@@ -64,7 +64,7 @@ export function createHandler(deps: Deps) {
     try {
       const hash = token.startsWith("hk_") ? await hashKey(token) : "";
       const scope = hash ? await deps.rpc("halsa_auth", { p_hash: hash }) : null;
-      if (hash && scope !== "app" && scope !== "apple") return json({ error: "Nyckeln gäller inte längre. Logga in igen." }, 401);
+      if (hash && scope !== "app" && scope !== "apple" && scope !== "link") return json({ error: "Nyckeln gäller inte längre. Logga in igen." }, 401);
       // Nothing is read from a caller who has neither a key nor the password.
       const refused = hash ? null : await refusal(token);
       if (refused) return refused;
@@ -90,6 +90,8 @@ export function createHandler(deps: Deps) {
         if (body.action !== "login") return json({ error: "Logga in för att fortsätta." }, 401);
         return json({ key: await issue("app", body.label), state: await load(body.view, clock.day) });
       }
+
+      if (scope === "link" && body.action !== "password") return json({ error: "Med länken kan du bara välja ett lösenord." }, 403);
 
       switch (body.action) {
         case "load": return json(await load(body.view, clock.day));
@@ -126,7 +128,8 @@ export function createHandler(deps: Deps) {
           const password = typeof body.password === "string" ? body.password.trim() : "";
           if (password.length < 6 || password.length > 200) throw new InputError("Välj ett lösenord med minst sex tecken.");
           await deps.rpc("halsa_set_password", { p_hash: await sealPassword(password) });
-          return json(await load(body.view, clock.day));
+          // The link is used up now, so the device gets a key of its own.
+          return json({ key: scope === "link" ? await issue("app", body.label) : undefined, state: await load(body.view, clock.day) });
         }
         case "apple-key": return json({ key: await issue("apple", "Apple Hälsa") });
         case "apple-off":

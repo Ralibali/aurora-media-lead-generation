@@ -1,7 +1,7 @@
 // Signing in, and the few facts that the daily target is worked out from.
 import { useMemo, useState, type FormEvent } from "react";
 import { cleanProfile, format, makePlan, type Profile } from "../../supabase/functions/halsa/model.ts";
-import type { Backend } from "./backend";
+import type { Backend, BackendError } from "./backend";
 import { toEntry } from "./Editor";
 import { useStore, type Store } from "./store";
 import { litres } from "./time";
@@ -41,13 +41,18 @@ export const Login = ({ store }: { store: Store }) => (
   </main>
 );
 
-/** Shown once, after the first sign-in with the admin password. */
-export const ChoosePassword = ({ store }: { store: Store }) => (
+/** Shown to someone who opens a one-time link, and after a first sign-in with the admin password. */
+export const ChoosePassword = ({ store, link, onDone }: { store: Store; link?: string; onDone?: () => void }) => (
   <main className="gate">
     <GateRing />
     <h1>Välj ett lösenord</h1>
     <p>Med det loggar du in här på alla dina enheter. Ta ett som ingen kan gissa.</p>
-    <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={password => store.setPassword(password)} />
+    <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={async password => {
+      try { await store.setPassword(password, link); }
+      catch (cause) { throw link && (cause as BackendError).status === 401 ? new Error("Länken är redan använd eller för gammal. Logga in med lösenordet du valde.") : cause; }
+      onDone?.();
+    }} />
+    {link && <button type="button" className="quiet" onClick={onDone}>Jag har redan ett lösenord</button>}
   </main>
 );
 

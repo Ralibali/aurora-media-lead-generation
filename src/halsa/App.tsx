@@ -21,6 +21,9 @@ export function App({ store, extra }: { store: Store; extra?: ReactNode }) {
   const [log, setLog] = useState<{ file: File | null } | null>(null);
   const [manual, setManual] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => recall<Theme>("theme") === "skog" ? "skog" : "skymning");
+  // A one-time link carries its key after the #, which browsers never send to a server.
+  const [link, setLink] = useState(() => /^#valj=(hk_[0-9a-f]{32,64})$/.exec(window.location.hash)?.[1]);
+  const dropLink = () => { window.history.replaceState(null, "", window.location.pathname); setLink(undefined); };
   const top = useRef<HTMLElement>(null);
 
   useEffect(() => store.start(), [store]);
@@ -32,6 +35,7 @@ export function App({ store, extra }: { store: Store; extra?: ReactNode }) {
 
   const go = (next: Tab) => { setTab(next); window.scrollTo(0, 0); };
 
+  if (link && store.backend.features.account) return <ChoosePassword store={store} link={link} onDone={dropLink} />;
   if (!signedIn) return <><Login store={store} /><MessageBar store={store} /></>;
   if (!state) return (
     <main className="gate" aria-busy={loading}>

@@ -1,6 +1,7 @@
 // Runs the built app in a phone-sized browser against the real handler and the real SQL (in memory).
 // Only the AI and the admin password are stand-ins. Usage: npm run build, then node halsa/check.mjs [folder for pictures]
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
@@ -19,7 +20,7 @@ const today = local(new Date());
 // ---------- server ----------
 const db = new PGlite();
 await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
-await db.exec(await readFile(new URL("./migrations/20261223_halsa.sql", import.meta.url), "utf8"));
+for (const name of ["halsa", "halsa_link"]) await db.exec(await readFile(new URL(`./migrations/20261223_${name}.sql`, import.meta.url), "utf8"));
 const rpc = async (name, args = {}) => {
   const names = Object.keys(args), values = names.map(key => args[key] && typeof args[key] === "object" ? JSON.stringify(args[key]) : args[key]);
   return (await db.query(`select public.${name}(${names.map((key, i) => `${key} => $${i + 1}`).join(", ")}) as r`, values)).rows[0]?.r ?? null;
@@ -266,6 +267,24 @@ try {
   if (shots) { await other.waitForTimeout(1100); await other.screenshot({ path: `${shots}/14-dator.png` }); }
   await other.context().close();
 
+  // A one-time link: choose a password and be signed in. The link is dead afterwards.
+  const link = `hk_${"5a".repeat(16)}`, forgot = await open();
+  await db.query("insert into public.halsa_keys(hash, scope) values ($1, 'link')", [createHash("sha256").update(link).digest("hex")]);
+  await forgot.goto(`${site}/halsa#valj=${link}`);
+  await forgot.getByLabel("Nytt lösenord").fill("nytt lösenord");
+  if (shots) { await forgot.waitForTimeout(600); await forgot.screenshot({ path: `${shots}/15-lank.png` }); }
+  await forgot.getByRole("button", { name: "Spara lösenordet" }).click();
+  await forgot.getByRole("heading", { name: "Idag" }).waitFor();
+  assert.equal(new URL(forgot.url()).hash, "", "The key should not stay in the address");
+  await forgot.goto("about:blank");
+  await forgot.goto(`${site}/halsa#valj=${link}`);
+  await forgot.getByLabel("Nytt lösenord").fill("ett till");
+  await forgot.getByRole("button", { name: "Spara lösenordet" }).click();
+  await forgot.getByText("Länken är redan använd").waitFor();
+  await forgot.getByRole("button", { name: "Jag har redan ett lösenord" }).click();
+  await forgot.getByRole("heading", { name: "Idag" }).waitFor();
+  await forgot.context().close();
+
   // Installed app: opens without coverage from the phone's own copy, also when the host answers
   // /halsa with the start page.
   onlyStartPage = true;
@@ -278,7 +297,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;
