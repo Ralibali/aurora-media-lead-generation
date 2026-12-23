@@ -46,7 +46,7 @@ function ImportTimes({ current, year, apply, back }: {
       <div className="sheet-foot">
         {!!result.conflicts.length && <p className="notice">Avmarkera krockarna innan du sparar.</p>}
         <button type="button" className="primary" disabled={!result.accepted.length || !!result.conflicts.length}
-          onClick={() => apply(result.merged)}>Spara {result.accepted.length} nya {result.accepted.length === 1 ? "rad" : "rader"}</button>
+          onClick={() => apply(result.merged)}>Spara {result.accepted.length === 1 ? "en ny rad" : `${result.accepted.length} nya rader`}</button>
       </div>
     </>;
   }

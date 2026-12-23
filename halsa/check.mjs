@@ -257,6 +257,37 @@ try {
   await noOverflow("Reading");
   await button("Stäng", sheet).click();
 
+  // Verify a local calendar file cannot leak event text to the diary or the network.
+  const markers = ["LOCAL_LABEL_12345", "PRIVATE_ROOM_8642", "PRIVATE_DESCRIPTION_9765"];
+  const leaked = [];
+  const inspect = request => {
+    const payload = request.url() + " " + (request.postData() ?? "");
+    if (markers.some(marker => payload.includes(marker)) || /"(?:from|to)":"(?:23:49|11:37)"/.test(payload)) leaked.push("local marker");
+  };
+  page.on("request", inspect);
+  await button("Veckan efter").click();
+  await sheet.getByRole("heading", { name: "Mitt schema" }).waitFor();
+  await button("Läs in flera pass", sheet).click();
+  const tempDay = addDays(today, 7);
+  const a = tempDay.split("-").join(""), b = addDays(tempDay, 1).split("-").join("");
+  const event = ["BEGIN:VCALENDAR", "BEGIN:VEVENT", "SUMMARY:" + markers[0], "LOCATION:" + markers[1], "DESCRIPTION:" + markers[2],
+    "DTSTART:" + a + "T234900", "DTEND:" + b + "T113700", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  await sheet.locator('input[type=file]').setInputFiles({ name: "own.ics", mimeType: "text/calendar", buffer: Buffer.from(event) });
+  await button("Spara en ny rad", sheet).click();
+  await sheet.getByText("Dina tider är sparade.").waitFor();
+  const localData = await page.evaluate(() => JSON.stringify(localStorage));
+  assert.ok(markers.every(m => !localData.includes(m)));
+  const dates = await page.evaluate(() => JSON.parse(localStorage.getItem("halsa.roster")));
+  assert.deepEqual(dates, [{ day: tempDay, from: "23:49", to: "11:37" }]);
+  await sheet.locator(".shift-defined").first().click();
+  await button("Ta bort raden", sheet).click();
+  await button("Ja, ta bort raden", sheet).click();
+  await sheet.getByText("Raden är borttagen.").waitFor();
+  await button("Stäng", sheet).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("halsa.roster")).length), 0);
+  page.off("request", inspect);
+  assert.deepEqual(leaked, []);
+
   // Work times are entered and previewed locally. A shift may cross midnight.
   const fits = async name => assert.equal(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 0, name);
   await button(/Mitt schema/).click();
