@@ -23,19 +23,25 @@ Appen byggs för sig, efter sajten, till `dist/halsa/`. `src/main.tsx` skickar `
 
 ## Min dag
 
-Morgonvyn utgår från registrerat uppvaknande eller vald tid och fungerar även vid skiftarbete. En personlig jämförelse kräver minst tre tidigare registrerade värden under de sju senaste avslutade dagarna. Den visar medianen. Dagar utan värden fylls aldrig i med gissningar. Öppna kortet för att se varför ett råd valts, följa utvecklingen, byta ämne eller logga något direkt.
+Morgonvyn utgår från det senast registrerade uppvaknandet i dag, även på eftermiddagen. En fast reservtid kan väljas under Din dygnsrytm. Utan en känd starttid väntar appen med tidsstyrda dryckesråd. En personlig jämförelse kräver minst tre tidigare registrerade värden under de sju senaste avslutade dagarna. Den visar medianen. Dagar utan värden fylls aldrig i med gissningar. Öppna kortet för att se varför ett råd valts, följa utvecklingen, byta ämne eller logga något direkt.
 
 Vägledningen bygger på lokala regler och vanliga frågor om sex ämnen. Källorna finns i `src/halsa/daily.ts` och visas i appen. Den ger vardagsförslag, kan inte bedöma symtom och ersätter inte vårdråd. Vätskemålet är en uppskattning. Stäng av dryckesråd under Din dygnsrytm om du behöver följa särskilda råd.
 
 ## Dagligt stöd och arbetstider
 
-Idag börjar med en kort hälsning. En markering av mående uppdaterar dagens rad i hälsologgen. Stödet väljs på enheten utifrån tid på dygnet, sömn jämfört med egen historik, aktuellt mående och de arbetstider som angetts. Vid nattarbete anpassas morgonvyn under passet och de första tre timmarna efteråt. Lugn vy döljer målen på dagens sida till nästa dag eller tills de slås på igen.
+Idag börjar med en kort hälsning. En markering av mående uppdaterar dagens rad i hälsologgen. Stödet väljs på enheten utifrån tid på dygnet, sömn jämfört med egen historik, aktuellt mående och de arbetstider som angetts. När ett nattpass är slut väntar appen med morgonråden tills du har vaknat enligt loggen eller ditt eget val under Min rytm. Den tar också hänsyn till om ett nytt pass börjar eller om dagen byts. Lugn vy döljer målen på dagens sida till nästa dag eller tills de slås på igen.
 
 En stund för mig ger tillgång till korta förslag, en paus som styrs av användaren och texter att låna för att be om sällskap. Inget meddelande skickas. Ämnet i dialogen försvinner när den stängs. Bara ett frivilligt valt steg, status och datum sparas lokalt. Vägledningen är tänkt som vardagsstöd. Läs mer hos [1177](https://www.1177.se/liv--halsa/psykisk-halsa/att-ma-daligt/) och [Prevent om skiftarbete](https://www.prevent.se/jobba-med-arbetsmiljo/osa/skiftarbete-och-nattarbete/).
 
 Mitt schema öppnas från Idag och framtida datum. Ange ett pass, upprepa med valfritt dagintervall, markera ledigt eller välj Läs in flera pass. Skriv exempelvis `2027-01-05 21:00-07:00` och `2027-01-06 ledig` på varsin rad. Den lediga dagen kan börja med slutet av föregående nattpass. Granska alla tider före import. Dubbletter hoppas över och krockar måste lösas före sparande. Kalenderfiler (.ics) stöder enstaka tidsatta händelser i enhetens tidszon eller UTC. Någon automatisk koppling till en arbetskalender görs inte.
 
-Schemat sparas på enheten med enbart datum, tider och ledigmarkeringar. Inget skickas till AI. Hämta en separat kopia i Mitt schema innan du byter enhet eller loggar ut. Behandla kopian som privat. Utloggning tar bort de lokala valen och schemat.
+Ange osäkra arbetstider med Preliminärt pass eller lägg till `prel` i texten, till exempel `2027-01-05 21:00-07:00 prel`. Tiden syns i kalendern men ger inga automatiska skiftråd. Markeringen bevaras även i säkerhetskopian. Bekräfta tiden genom att redigera passet. Varje dag kan ändras för sig. Importerade tider med `STATUS:TENTATIVE` behandlas också som preliminära.
+
+Under Min rytm kan du tillfälligt byta råd om du vaknat, jobbar, jobbar natt, varvar ner eller är ledig. Automatiken kan återtas direkt. Nästa bekräftade pass eller ett senare registrerat uppvaknande tar över. Annars upphör valet efter högst 12 timmar, eller 20 timmar för egen uppvakning. Midnatt i sig avbryter inget aktivt val. Kalenderdatum för mat, dryck och mätvärden ändras aldrig. Inga notiser eller larm skapas.
+
+Veckovyn visar det kortaste återstående uppehållet under ett dygn inför veckans bekräftade pass. Klockslagen räknas om till faktisk tid, även vid byte av sommartid. Hela uppehållet inkluderar resor och tid hemma. Det är ingen bedömning av lagstadgad vila. Sömn efter nattpass jämförs med sömn på andra arbetsdagar med medianer över de senaste 28 avslutade kalenderdagarna. Det krävs minst tre dagar med registrerad sömn i varje grupp. Saknade värden, blandade dagar och osäkra pass räknas inte. Uppgifterna kan inte avgöra orsaken till en skillnad.
+
+Schemat sparas på enheten med enbart datum, tider och markeringar för ledighet och preliminära pass. Inget skickas till AI. Hämta en separat kopia i Mitt schema innan du byter enhet eller loggar ut. Behandla kopian som privat. Utloggning tar bort de lokala valen och schemat.
 
 ## Matbanken
 
@@ -51,7 +57,7 @@ En webbapp får inte läsa Apple Hälsa. [Health Auto Export](https://help.healt
 
 1. Välj Inställningar och Koppla Apple Hälsa. Spara nyckeln privat. Inställningslänkarna använder [Health Auto Exports format](https://help.healthyapps.dev/en/health-auto-export/automations/deep-link/) och innehåller varken nyckel eller mätvärden.
 2. Förbered en export för hälsomått och en separat för träningspass. Kontrollera tillåtna mått, låt rutter vara av och lägg till det kopierade värdet för `Authorization` i båda. Aktivera, spara och kör med upplåst telefon.
-3. Välj Hämta senaste värden och kontrollera varje mätvärde. Senaste kontakt kan avse en tom leverans. iOS styr tidpunkten. Följ guiden i appen för en morgonautomatisering om du vill. Webbsidan hämtar inkomna värden vid öppning, vid återgång till appen och ungefär varannan minut när appen är synlig och kopplad.
+3. Använd summerad sömn med sluttid även för dagsömn. Enskilda osummerade sömnstadier kan hamna på nästa dag om de slutar efter kl. 15. Välj Hämta senaste värden och kontrollera varje mätvärde. Senaste kontakt kan avse en tom leverans. iOS styr tidpunkten. Följ guiden i appen för en morgonautomatisering om du vill. Webbsidan hämtar inkomna värden vid öppning, vid återgång till appen och ungefär varannan minut när appen är synlig och kopplad.
 
 - Steg, energi, träningsminuter och sträcka behåller högsta mottagna dagssumma. Vilopulsen uppdateras av nästa giltiga leverans.
 - Om en annan app sparar vatten i Hälsa kan Dietary Water eller `water_ml` i en genväg leverera dagens summa. Den högsta av importen och mängden alkoholfri dryck loggad här visas för att undvika dubbelräkning. Om loggarna är olika kan detta underskatta intaget. Använd helst en gemensam logg.

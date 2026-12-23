@@ -167,7 +167,7 @@ it("keeps local edits while offline and forgets personal data and cached reads o
   expect(backend.logout).not.toHaveBeenCalled();
   server.fail = null;
   await store.refresh();
-  for (const name of ["meals", "portions", "routine", "roster", "companion", "quiet-day", "draft"]) localStorage.setItem("halsa." + name, "1");
+  for (const name of ["meals", "portions", "routine", "roster", "companion", "quiet-day", "rhythm", "draft"]) localStorage.setItem("halsa." + name, "1");
   const earlier = store.get().state!;
   let release!: () => void;
   backend.load = () => new Promise(resolve => { release = () => resolve(earlier); });
@@ -175,6 +175,6 @@ it("keeps local edits while offline and forgets personal data and cached reads o
   await store.logout();
   release(); await slow;
   expect(store.get()).toMatchObject({ state: null, signedIn: false, waiting: 0 });
-  for (const name of ["state", "queue", "meals", "portions", "routine", "roster", "companion", "quiet-day", "draft"]) expect(localStorage.getItem("halsa." + name)).toBeNull();
+  for (const name of ["state", "queue", "meals", "portions", "routine", "roster", "companion", "quiet-day", "rhythm", "draft"]) expect(localStorage.getItem("halsa." + name)).toBeNull();
   stop();
 });

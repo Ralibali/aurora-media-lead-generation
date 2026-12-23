@@ -444,3 +444,15 @@ details.card { padding-block: 6px; }
   .shift-choices button { padding-inline: 9px; font-size: 14px; }
   .pair label { min-width: 0; }
 }
+/* A shift can change before the calendar catches up. */
+.rhythm-line, .rhythm-choices button { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 46px; }
+.rhythm-line { border-top: 1px solid var(--edge); color: var(--fluid-light); font-size: 15px; }
+.rhythm-line span { flex: 1; text-align: right; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.rhythm-line svg, .rhythm-choices svg { flex: none; }
+.rhythm-choices { display: grid; gap: 6px; }
+.rhythm-choices button { border-radius: 17px; background: var(--lift); justify-content: space-between; padding: 11px 15px; font-size: 16px; }
+.rhythm-choices button[aria-pressed=true] { background: var(--snow); color: var(--on-snow); font-weight: 650; }
+.shift-review { padding: 0 15px; background: var(--lift); color: var(--ink-2); border-radius: 17px; font-size: 15px; }
+.shift-review summary { font-weight: 650; color: var(--steps-light); padding: 13px 0; cursor: pointer; }
+.shift-review p, .shift-review small, .shift-review a { display: block; margin-bottom: 12px; }
+.shift-review a { color: var(--fluid-light); }

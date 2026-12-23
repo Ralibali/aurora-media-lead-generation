@@ -73,7 +73,7 @@ describe("Min dag", () => {
     const shift = guide("16:10", [entry("sleep", { minutes: 395, to: "15:30" })]);
     expect(shift.greeting).toBe("God morgon");
     expect(shift.primary.title).toContain("1 h 20 min mindre");
-    expect(shift.primary.why).toContain("4 nätter");
+    expect(shift.primary.why).toContain("4 dagar med sömn");
     expect(guide("17:00", [], { ...defaults, wake: "16:00" }).morning).toBe(true);
   });
   it("avoids a catch-up target, respects a recent drink and supports switching tips off", () => {
