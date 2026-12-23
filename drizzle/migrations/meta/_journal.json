@@ -29,6 +29,13 @@
       "when": 1798036425724,
       "tag": "0003_halsa",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798037464314,
+      "tag": "0004_halsa_link",
+      "breakpoints": true
     }
   ]
 }
