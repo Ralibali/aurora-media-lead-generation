@@ -15,7 +15,7 @@ Appen byggs för sig, efter sajten, till `dist/halsa/`. `src/main.tsx` skickar `
 
 ## Installera
 
-1. Lägg in `migrations/20261223_halsa.sql` i Lovable som en ny spårad migration efter `0002`. Den skapar sex tabeller och tretton funktioner och rör inget som redan finns.
+1. Lägg in `migrations/20261223_halsa.sql` och sedan `migrations/20261223_halsa_link.sql` i Lovable som nya spårade migrationer efter `0002`. De skapar sex tabeller och tretton funktioner och rör inget som redan finns.
 2. Driftsätt funktionen `halsa`. Den använder `ADMIN_SECRET` och `LOVABLE_API_KEY`, som redan finns i projektet.
 3. Publicera sajten.
 4. Öppna `https://auroramedia.se/halsa` i Safari. Tryck på Dela och välj Lägg till på hemskärmen.
@@ -36,6 +36,7 @@ Repot är publikt. Lägg aldrig egna hälsovärden i kod, test, bilder eller är
 - Bara funktionen `halsa` når tabellerna. De har radskydd utan regler, och `anon` och `authenticated` saknar rättigheter.
 - Varje enhet får en egen nyckel när du loggar in. Av nyckeln sparas bara SHA-256, och av lösenordet bara en saltad hash.
 - Fem fel lösenord stänger inloggningen med det egna lösenordet i en kvart. Administratörslösenordet fungerar alltid, också för att välja ett nytt.
+- `node halsa/link.mjs` skriver ut en engångslänk för att välja lösenord och den SQL som gör att den fungerar. Länken gäller i tre dagar och slutar fungera när lösenordet är valt.
 - Text och foton som ska räknas ut går till Googles modell genom Lovables AI-tjänst. Fotot sparas inte, bara en miniatyr på 144 × 144 punkter.
 - Högst 80 uträkningar om dagen.
 - Appen kan ladda ner allt som en JSON-fil.
@@ -43,6 +44,10 @@ Repot är publikt. Lägg aldrig egna hälsovärden i kod, test, bilder eller är
 ## Så räknas dagsmålet
 
 Viloförbränningen räknas med Mifflin–St Jeor och ökas efter hur mycket vardagen kräver. Underskottet följer måldatumet men blir aldrig större än 500 kcal om dagen. Vikten i "Resan" är ett glidande värde, så att en salt middag inte ser ut som ett bakslag. Alla mål går att skriva över under Inställningar.
+
+## Databasen
+
+Den riktiga databasen vägrar `update` och `delete` utan `where` när anropet kommer genom API:et. Testdatabasen gör inte det, så `server.test.ts` kontrollerar det för sig.
 
 ## Kontrollera
 
