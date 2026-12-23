@@ -181,11 +181,12 @@ export function Settings({ store, state, weight, theme, onTheme, extra }: { stor
       </section>
       {features.account && <section className="card wide"><h2>Dina uppgifter</h2>
         <p>När AI behövs skickas text eller bild via Lovable till Google. Vid vissa träningsfrågor ingår vikt. Loggen sparar en miniatyr av en godkänd matbild. Snabbval och egna portioner tas bort på enheten när du loggar ut.</p>
+        <p>Schemat och ditt lilla steg sparas bara här och rensas vid utloggning. Spara en separat kopia av tiderna i Mitt schema innan du loggar ut eller byter telefon. Ditt mående sparas i din privata hälsologg.</p>
         <details><summary>Byt lösenord</summary>
           <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={password => store.setPassword(password)} />
         </details>
         <div className="stack">
-          <button type="button" className="secondary" onClick={() => void download()}>Ladda ner allt</button>
+          <button type="button" className="secondary" onClick={() => void download()}>Ladda ner hälsologgen</button>
           <button type="button" className="secondary" onClick={() => void others()}>Logga ut andra enheter</button>
           <button type="button" className="quiet" onClick={() => void store.logout()}>Logga ut</button>
         </div>

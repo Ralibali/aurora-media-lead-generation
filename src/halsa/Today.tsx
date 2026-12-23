@@ -4,30 +4,35 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { addDays, format, type Entry, type Kind, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { AddSheet, EditSheet, MoodPicker, Rows, toEntry } from "./Editor";
 import { DayStart } from "./DayStart";
+import { cleanRoster, workDay, type Slot } from "./roster";
+import { Schedule } from "./Schedule";
+import { recall, remember } from "./storage";
 import { Ring } from "./Ring";
 import { useStore, type Store } from "./store";
 import { dayName, duration, kilos, litres, longDate, monday, timeOf } from "./time";
 import { parse, Sheet, Stepper } from "./ui";
 
 
-function Week({ store }: { store: Store }) {
+function Week({ store, schedule, rows }: { store: Store; schedule: (day: string) => void; rows: Slot[] }) {
   const { state, view, today } = useStore(store);
   const start = monday(view.day);
+  const nextWeek = addDays(start, 7), sameWeekday = addDays(view.day, 7);
+  const nextDay = nextWeek > today ? nextWeek : sameWeekday > today ? today : sameWeekday;
   const logged = new Set(state?.totals.filter(day => day.logged).map(day => day.day));
-  const go = (day: string) => void store.open(day > today ? today : day);
+  const go = (day: string) => day > today ? schedule(day) : void store.open(day);
   return (
     <nav className="week" aria-label="Välj dag">
       <button type="button" className="quiet" aria-label="Veckan före" onClick={() => go(addDays(view.day, -7))}><ChevronLeft size={20} /></button>
       {["M", "T", "O", "T", "F", "L", "S"].map((letter, i) => {
         const day = addDays(start, i);
         return (
-          <button key={day} type="button" className="day" disabled={day > today} aria-current={day === view.day ? "date" : undefined}
-            aria-label={`${dayName(day, today)} ${longDate(day)}${logged.has(day) ? ", mat loggad" : ""}`} onClick={() => go(day)}>
-            <span>{letter}</span><b>{Number(day.slice(8))}</b><i className={logged.has(day) ? "on" : ""} />
+          <button key={day} type="button" className={day > today ? "day future" : "day"} aria-current={day === view.day ? "date" : undefined}
+            aria-label={`${dayName(day, today)} ${longDate(day)}${day > today ? ", öppna mitt schema" : logged.has(day) ? ", mat loggad" : ""}`} onClick={() => go(day)}>
+            <span>{letter}</span><b>{Number(day.slice(8))}</b><i className={day > today && rows.some(s => s.day === day && !s.off) ? "planned" : logged.has(day) ? "on" : ""} />
           </button>
         );
       })}
-      <button type="button" className="quiet" aria-label="Veckan efter" disabled={addDays(start, 7) > today} onClick={() => go(addDays(view.day, 7))}><ChevronRight size={20} /></button>
+      <button type="button" className="quiet" aria-label="Veckan efter" onClick={() => go(nextDay)}><ChevronRight size={20} /></button>
     </nav>
   );
 }
@@ -60,7 +65,21 @@ function StepsSheet({ store, onClose, steps }: { store: Store; onClose: () => vo
 const GLASSES = [{ ml: 200, label: "2 dl" }, { ml: 330, label: "33 cl" }, { ml: 500, label: "5 dl" }];
 
 export function Today({ store, state, plan, total, onSettings, onLog }: { store: Store; state: State; plan: Plan; total: Totals; onSettings: () => void; onLog: () => void }) {
-  const { view, today } = useStore(store);
+  const { view, today, now } = useStore(store);
+  const [roster, setRoster] = useState(() => cleanRoster(recall<Slot[]>("roster")));
+  const [scheduleDay, schedule] = useState<string | null>(null);
+  const [quietDay, setQuietDay] = useState(() => recall<string>("quiet-day"));
+  const current = view.day === today && state.day === today;
+  const quiet = current && quietDay === today;
+  const toggle = () => {
+    const next = quiet ? null : today;
+    setQuietDay(next);
+    if (!remember("quiet-day", next)) store.say("Vyn gäller tills du lämnar sidan.");
+  };
+  const save = (next: Slot[]) => {
+    if (!remember("roster", next)) return false;
+    setRoster(next); return true;
+  };
   const [adding, setAdding] = useState<Kind | "steps" | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const of = (kind: Kind) => state.entries.filter(entry => entry.kind === kind);
@@ -78,9 +97,12 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
   };
 
   return <>
-    <Week store={store} />
-    {view.day === today && state.day === today && <DayStart state={state} store={store} plan={plan} total={total}
+    <Week store={store} rows={roster} schedule={schedule} />
+    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} now={new Date(now)} save={save} close={() => schedule(null)}/>}
+    {current && <DayStart key={today} state={state} store={store} plan={plan} total={total}
+      work={workDay(roster, new Date(now))} onSchedule={() => schedule(today)} onFeel={feel} quiet={quiet} toggle={toggle}
       onSettings={onSettings} onLog={onLog} onWater={() => water(200)} />}
+    {!quiet && <>
     <Ring
       label={`Mat ${format(total.kcal)} av ${format(plan.kcal)} kcal. Vätska ${litres(total.fluid)} av ${litres(plan.fluid)} liter. ${format(total.steps)} av ${format(plan.steps)} steg. Sömn ${duration(total.sleep)} av ${duration(plan.sleep)}.`}
       values={[
@@ -144,10 +166,10 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
         <button type="button" className="add" onClick={() => setAdding("workout")}><Plus size={18} /> Lägg till pass</button>
       </section>
 
-      <section id="feel-today" className="card wide" aria-label="Mående">
-        <span className="card-name">Hur mår du{view.day === today ? " idag" : ""}?</span>
+      {!current && <section className="card wide" aria-label="Mående">
+        <span className="card-name">Hur mådde du den dagen?</span>
         <MoodPicker value={total.mood} onPick={feel} />
-      </section>
+      </section>}
     </div>
 
     {!!of("drink").length && <section className="drink-history">
@@ -155,6 +177,7 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
       {of("drink").some(e => e.source === "apple") && <p className="hint">Vatten från Apple Hälsa är en dagssumma. Den jämförs med alkoholfri dryck loggad här. Den högsta summan räknas. Logga helst i en och samma app.</p>}
       <Rows entries={of("drink")} onOpen={setEditing} />
     </section>}
+    </>}
     {adding === "steps" && <StepsSheet store={store} steps={total.steps} onClose={() => setAdding(null)} />}
     {adding && adding !== "steps" && <AddSheet kind={adding} store={store} onClose={() => setAdding(null)} onEdit={entry => { setAdding(null); setEditing(entry); }} />}
     {editing && <EditSheet key={editing.id} entry={editing} store={store} onClose={() => setEditing(null)} />}

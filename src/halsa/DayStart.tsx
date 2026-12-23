@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { ArrowRight, ChevronRight, CloudOff, HeartPulse, Moon, RefreshCw, Sunrise, Watch } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, CloudOff, HeartHandshake, HeartPulse, Moon, RefreshCw, Sunrise, Watch } from "lucide-react";
 import { addDays, format, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
+import { encouragement, steps as smallSteps, todaysChoice, type Choice } from "./companion";
+import { MoodPicker } from "./Editor";
+import type { WorkDay } from "./roster";
+import { Support } from "./Support";
 import { contact, dayGuide, defaults, matchTopic, sources, topics, type Routine, type Topic } from "./daily";
 import { recall, remember } from "./storage";
 import { useStore, type Store } from "./store";
@@ -47,14 +51,22 @@ function Recent({ state, topic }: { state: State; topic: Topic }) {
   </details>;
 }
 
-export function DayStart({ state, store, plan, total, onSettings, onLog, onWater }: {
+export function DayStart({ state, store, plan, total, work, onSchedule, onFeel, quiet, toggle, onSettings, onLog, onWater }: {
+  work: WorkDay; onSchedule: () => void; onFeel: (level: number) => void; quiet: boolean; toggle: () => void;
   state: State; store: Store; plan: Plan; total: Totals; onSettings: () => void; onLog: () => void; onWater: () => void;
 }) {
   const { loading, offline, now } = useStore(store);
   const [topic, setTopic] = useState<Topic | null>(null);
   const [question, setQuestion] = useState("");
   const [miss, setMiss] = useState(false);
-  const guide = dayGuide(state, total, plan, new Date(now), recall<Routine>("routine") ?? defaults);
+  const guide = dayGuide(state, total, plan, new Date(now), recall<Routine>("routine") ?? defaults, work);
+  const care = encouragement({ now: new Date(now), work, morning: guide.morning, median: guide.median, today: total, history: state.totals });
+  const [support, setSupport] = useState(false);
+  const [choice, setChoice] = useState(() => todaysChoice(recall<Choice>("companion"), state.day));
+  const save = (c: Choice | null) => {
+    setChoice(c);
+    if (!remember("companion", c)) store.say("Kunde bara spara valet för den här stunden.");
+  };
   const { primary } = guide;
   const current = guide.cards[topic ?? primary.topic];
   const [name, url] = sources[current.source];
@@ -72,6 +84,28 @@ export function DayStart({ state, store, plan, total, onSettings, onLog, onWater
           {offline ? <CloudOff size={16}/> : <Watch size={16}/>}{offline ? "Utan kontakt" : link}<ChevronRight size={14}/>
         </button>}
       </header>
+      <p className="care-greeting" aria-live="polite">{care.words}</p>
+      <section id="feel-today" aria-label="Mående">
+        <h3>Hur mår du just nu?</h3>
+        <MoodPicker value={total.mood} onPick={onFeel} />
+      </section>
+      <div className="care-actions">
+        <button type="button" className="care-open" onClick={() => setSupport(true)}><HeartHandshake size={18}/> En stund för mig</button>
+        <button type="button" className="quiet" aria-pressed={quiet} onClick={toggle}>{quiet ? "Visa mål" : "Lugn vy"}</button>
+      </div>
+      {choice && <div className="small-step" aria-live="polite">
+        <button type="button" onClick={() => setSupport(true)}>
+          <strong>{choice.done ? "Fint att du gav dig den stunden." : "Mitt lilla steg"}<ChevronRight size={16}/></strong>
+          <span>{smallSteps[choice.step]}</span>
+        </button>
+        <button className="quiet" type="button" onClick={() => save({ ...choice, done: !choice.done })}>
+          {choice.done ? "Ångra" : <><Check size={16}/> Det gjorde jag</>}
+        </button>
+      </div>}
+      <button type="button" className="my-shift" onClick={onSchedule}>
+        <CalendarDays size={21}/><span><strong>Mitt schema</strong><b>{work.main}</b><small>{work.detail}</small></span><ChevronRight size={18}/>
+      </button>
+      {quiet ? <p className="quiet-hint">Dagens siffror och mål är undanlagda. Du kan visa dem igen när du vill.</p> : <>
       <div className="reading-strip">
         <button type="button" onClick={() => pick("sleep")}><span><Moon size={13}/> I natt</span><strong>{total.sleep ? duration(total.sleep) : "Saknas"}</strong></button>
         <button type="button" onClick={() => pick("watch")}><span>Vilopuls</span><strong>{pulse ? `${pulse} bpm` : "Saknas"}</strong></button>
@@ -81,21 +115,25 @@ export function DayStart({ state, store, plan, total, onSettings, onLog, onWater
         <b>{primary.title}</b><span>{primary.tip}</span>
         <strong>Min dag och fler råd <ArrowRight size={16}/></strong>
       </button>
+      </>}
     </section>
+    {support && <Support day={state.day} guide={care} choice={choice} save={save} close={() => setSupport(false)}/>}
     {topic && <Sheet title="Min dag" onClose={() => pick(null)} tall>
       <div className="meal-chips choice-topics">{(Object.keys(topics) as Topic[]).map(t =>
         <button type="button" key={t} aria-pressed={t === topic} onClick={() => pick(t)}>{topics[t]}</button>)}</div>
       <form className="guide-search" onSubmit={event => {
         event.preventDefault();
         const match = matchTopic(question);
-        if (match) pick(match);
+        if (match === "schedule") { pick(null); onSchedule(); }
+        else if (match === "support") { pick(null); setSupport(true); }
+        else if (match) pick(match);
         else setMiss(true);
       }}>
         <label className="field">Fråga din logg
           <span><input type="search" maxLength={140} value={question} placeholder="Hur sov jag i natt?" onChange={e => setQuestion(e.target.value)} />
             <button type="submit" className="round" disabled={!question.trim()} aria-label="Visa svar"><ArrowRight size={18}/></button></span>
         </label>
-        <small>Lokala svar om de sex ämnena ovan. Inga uppgifter skickas till AI.</small>
+        <small>Du kan även fråga om schemat eller be om pepp. Inga uppgifter skickas till AI.</small>
       </form>
       {miss ? <p role="status">Jag kan bara visa vardagsråd utifrån loggen. Välj ett ämne ovan. Kontakta vården för en bedömning av symtom.</p> :
         <article className="reading" aria-live="polite">

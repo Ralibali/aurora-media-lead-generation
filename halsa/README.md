@@ -27,6 +27,16 @@ Morgonvyn utgår från registrerat uppvaknande eller vald tid och fungerar även
 
 Vägledningen bygger på lokala regler och vanliga frågor om sex ämnen. Källorna finns i `src/halsa/daily.ts` och visas i appen. Den ger vardagsförslag, kan inte bedöma symtom och ersätter inte vårdråd. Vätskemålet är en uppskattning. Stäng av dryckesråd under Din dygnsrytm om du behöver följa särskilda råd.
 
+## Dagligt stöd och arbetstider
+
+Idag börjar med en kort hälsning. En markering av mående uppdaterar dagens rad i hälsologgen. Stödet väljs på enheten utifrån tid på dygnet, sömn jämfört med egen historik, aktuellt mående och de arbetstider som angetts. Vid nattarbete anpassas morgonvyn under passet och de första tre timmarna efteråt. Lugn vy döljer målen på dagens sida till nästa dag eller tills de slås på igen.
+
+En stund för mig ger tillgång till korta förslag, en paus som styrs av användaren och texter att låna för att be om sällskap. Inget meddelande skickas. Ämnet i dialogen försvinner när den stängs. Bara ett frivilligt valt steg, status och datum sparas lokalt. Vägledningen är tänkt som vardagsstöd. Läs mer hos [1177](https://www.1177.se/liv--halsa/psykisk-halsa/att-ma-daligt/) och [Prevent om skiftarbete](https://www.prevent.se/jobba-med-arbetsmiljo/osa/skiftarbete-och-nattarbete/).
+
+Mitt schema öppnas från Idag och framtida datum. Ange ett pass, upprepa med valfritt dagintervall, markera ledigt eller välj Läs in flera pass. Skriv exempelvis `2027-01-05 21:00-07:00` och `2027-01-06 ledig` på varsin rad. Den lediga dagen kan börja med slutet av föregående nattpass. Granska alla tider före import. Dubbletter hoppas över och krockar måste lösas före sparande. Kalenderfiler (.ics) stöder enstaka tidsatta händelser i enhetens tidszon eller UTC. Någon automatisk koppling till en arbetskalender görs inte.
+
+Schemat sparas på enheten med enbart datum, tider och ledigmarkeringar. Inget skickas till AI. Hämta en separat kopia i Mitt schema innan du byter enhet eller loggar ut. Behandla kopian som privat. Utloggning tar bort de lokala valen och schemat.
+
 ## Matbanken
 
 Beskriv maten i vanlig svenska eller sök på namn under Vad åt du? Kontrollera föreslagna mängder, ändra vid behov och välj Spara. Enheter som bit, glas och portion har uppskattade vikter eller volymer. En angiven vikt har företräde. En ingrediens med okänd vikt kan göra att hela meningen behöver granskas av AI eller anges för hand. Spara vanliga mängder på enheten och ge en hel kombination ett eget namn under Spara som snabbval.
