@@ -257,7 +257,11 @@ export function cleanDraft(value: unknown): Draft | null {
       if (!items?.length && !body.kcal) return null;
       if (items) Object.assign(body, { items, ...sumItems(items) });
     }
-    if (kind === "drink" && !body.alcohol) Object.assign(body, reconcile(body as Nutrition));
+    if (kind === "drink") {
+      if (!body.alcohol) Object.assign(body, reconcile(body as Nutrition));
+      // No figure at all is not the same as zero.
+      if (raw.kcal === undefined && !/vatten/i.test(body.title ?? "")) Object.assign(body, { certainty: "låg", note: "Energin saknas. Fyll i den om drycken har någon." });
+    }
     const draft: Draft = { kind, body };
     const time = toTime(raw.time);
     if (time) draft.time = time;
