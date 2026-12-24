@@ -8,7 +8,7 @@ import { createHandler, hashKey } from "../../supabase/functions/halsa/handler.t
 import type { State } from "../../supabase/functions/halsa/model.ts";
 
 const db = new PGlite();
-const [migration, repair] = await Promise.all(["halsa", "halsa_link"].map(name => readFile(`halsa/migrations/20261223_${name}.sql`, "utf8")));
+const [migration, repair, more] = await Promise.all(["20261223_halsa", "20261223_halsa_link", "20261224_halsa_more"].map(name => readFile(`halsa/migrations/${name}.sql`, "utf8")));
 const NOW = new Date("2026-12-23T09:15:00Z");
 const password = "test-admin-password";
 const asked: AskInput[] = [];
@@ -48,6 +48,12 @@ beforeAll(async () => {
   expect((await db.query<{ t: string | null }>("select to_regclass('public.halsa_entries') as t")).rows[0].t).toBeNull();
   await db.exec(`begin;\n${migration}\ncommit;`);
   await db.exec(`begin;\n${repair}\ncommit;`);
+  // The new function is published before the owner has said yes to the new column. It must work without it.
+  const early = [{ day: "2026-11-30", steps: 5000, more: { hrv: 48 } }];
+  await db.query("select public.halsa_import($1, '[]')", [JSON.stringify(early)]);
+  await db.exec(`begin;\n${more}\ncommit;`);
+  expect((await db.query("select steps, more from public.halsa_days")).rows).toEqual([{ steps: 5000, more: {} }]);
+  await db.exec("delete from public.halsa_days where day = '2026-11-30'");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterAll(() => db.close());
@@ -64,7 +70,7 @@ describe("who gets in", () => {
   it("can identify the deployed feature set without accessing health data", async () => {
     const response = await handle(new Request("https://server.test/halsa", { method: "OPTIONS" }));
     expect(response.status).toBe(204);
-    expect(response.headers.get("x-halsa-version")).toBe("daily-1");
+    expect(response.headers.get("x-halsa-version")).toBe("daily-2");
     expect(await response.text()).toBe("");
   });
   it("keeps the public roles away from every table and function", async () => {
@@ -174,7 +180,17 @@ describe("logging a day", () => {
     const today = (data as State).totals.at(-1)!;
     expect(data.totals).toHaveLength(4);
     expect(today).toMatchObject({ kcal: 650, protein: 51.9, fluid: 500, sleep: 430, workout: 45, weight: 89.4, mood: 4, logged: true });
-    expect(data.repeats.map((item: { body: { title: string } }) => item.body.title).sort()).toEqual(["Kyckling med ris", "Öl"]);
+    expect(data.repeats.map((item: { body: { title: string } }) => item.body.title).sort()).toEqual(["Kyckling med ris", "Styrketräning", "Öl"]);
+  });
+
+  it("keeps the owner's shift times and choices, and drops what cannot be a time", async () => {
+    const shifts = { day: ["07:00", "15:30"], evening: ["14:00", "24:00"], night: ["21:30", "06:30"], extra: ["01:00", "02:00"] };
+    const { data } = await call(app, { action: "profile", profile: { ...profile, shifts, lead: 90, wind: 4, moves: false } });
+    expect(data.profile).toMatchObject({ shifts: { day: ["07:00", "15:30"], night: ["21:30", "06:30"] }, lead: 90, wind: 15, moves: false });
+    expect(Object.keys(data.profile.shifts)).toEqual(["day", "night"]);
+    const back = (await call(app, { action: "profile", profile })).data.profile;
+    expect(back).not.toHaveProperty("shifts");
+    expect(back).not.toHaveProperty("moves");
   });
 
   it("changes, removes and brings back a row", async () => {
@@ -234,6 +250,29 @@ describe("Apple Health", () => {
     expect(state.apple.connected).toBe(true);
   });
 
+  it("keeps every other measurement, adds to the day and gives the overview what it compares", async () => {
+    const date = "2026-12-20 00:00:00 +0100";
+    const send = (metrics: object[], extra = {}) => call(apple, { data: { metrics, ...extra } });
+    expect((await send([
+      metric("heart_rate_variability", "ms", [{ date, qty: 47.6 }]), metric("respiratory_rate", "count/min", [{ date, qty: 14.25 }]),
+      metric("apple_sleeping_wrist_temperature", "degF", [{ date, qty: 95.9 }]), metric("blood_oxygen_saturation", "%", [{ date, qty: 0.97 }]),
+      metric("heart_rate", "count/min", [{ date, Min: 46, Avg: 71.4, Max: 139 }]), metric("time_in_daylight", "hr", [{ date, qty: 1.5 }]),
+      metric("walking_double_support_percentage", "%", [{ date, qty: 28.4 }]), metric("sexual_activity", "count", [{ date, qty: 1 }]), metric("dietary_energy", "kcal", [{ date, qty: 900 }]),
+    ])).data).toEqual({ ok: true, days: 1, entries: 0 });
+    // A later delivery with fewer values leaves the earlier ones in place.
+    await send([metric("heart_rate_variability", "ms", [{ date, qty: 51 }])], {
+      heartRateNotifications: [{ heartNotification: "high_heart_rate_notification", start: "2026-12-20 14:00:00 +0100", end: "2026-12-20 14:10:00 +0100", heartRateData: [] }],
+      stateOfMind: [{ id: "S-1", start: "2026-12-20T19:00:00Z", kind: "daily_mood", valence: 0.5 }, { id: "S-2", start: "2026-12-20T19:30:00Z", valence: 7 }],
+    });
+    const state = (await call(app, { action: "load", view: { day: "2026-12-20" } })).data as State;
+    expect(state.dayRow!.more).toEqual({
+      hrv: 51, breaths: 14.25, wrist: 35.5, oxygen: 97, pulse: 71.4, pulseLow: 46, pulseHigh: 139, daylight: 90, walking_double_support_percentage: 28.4, highPulse: 1,
+    });
+    expect(state.totals.find(total => total.day === "2026-12-20")).toMatchObject({ mood: 4, vitals: { hrv: 51, wrist: 35.5, daylight: 90, highPulse: 1 } });
+    expect(state.totals.find(total => total.day === "2026-12-20")!.vitals).not.toHaveProperty("pulseLow");
+    expect(state.entries.filter(entry => entry.kind === "mood")).toHaveLength(1);
+  });
+
   it("leaves rows alone that the owner has edited or removed", async () => {
     const [run, sleep] = ["workout", "sleep"].map(kind => (day().then(state => state.entries.find(entry => entry.kind === kind)!)));
     await call(app, { action: "save", entries: [{ ...await run, body: { title: "Löpning", minutes: 40 } }] });
@@ -245,9 +284,9 @@ describe("Apple Health", () => {
   });
 
   it("takes a plain list from Shortcuts", async () => {
-    await call(apple, { steps: "3 100\n1 250", weight: "93,4 kg", sleep_hours: "7,5", resting_hr: 54 });
+    await call(apple, { steps: "3 100\n1 250", weight: "93,4 kg", sleep_hours: "7,5", resting_hr: 54, hrv: "44 ms" });
     const state = (await call(app, { action: "load", view: { day: "2026-12-23" } })).data as State;
-    expect(state.dayRow).toMatchObject({ steps: 4350, resting_hr: 54 });
+    expect(state.dayRow).toMatchObject({ steps: 4350, resting_hr: 54, more: { hrv: 44 } });
     // The typed night of 430 minutes and the watch's 450 are the same night.
     expect(state.totals.at(-1)).toMatchObject({ sleep: 450, weight: 93.4 });
   });

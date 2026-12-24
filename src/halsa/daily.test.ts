@@ -4,7 +4,7 @@ import { ask } from "../../supabase/functions/halsa/ai.ts";
 import { readApple } from "../../supabase/functions/halsa/apple.ts";
 import { addDays, buildState, dayTotals, makePlan, type Entry } from "../../supabase/functions/halsa/model.ts";
 import { contact, dayGuide, defaults, matchTopic, sleepMedian } from "./daily";
-import { exportLink, metricNames } from "./exportLinks";
+import { exportLink, EXPORTS, type ExportKind } from "./exportLinks";
 import { byNumber, findFoods, foods, labels, parseMeal } from "./foodBank";
 
 describe("Matbanken", () => {
@@ -103,21 +103,24 @@ describe("Min dag", () => {
 });
 
 describe("iPhone", () => {
-  it("sets up two finished automations with the key and without routes", () => {
+  it("sets up finished automations for all measurements, with the key and without routes", () => {
     const url = "https://example.test/halsa", key = `hk_${"5a".repeat(32)}`;
-    const health = new URL(exportLink(url, false, key)!).searchParams, workouts = new URL(exportLink(url, true, key)!).searchParams;
-    expect(health.get("metrics")?.split(",")).toEqual(metricNames);
-    expect(health.get("aggregatesleep")).toBe("true");
-    expect(workouts.get("includeroutes")).toBe("false");
-    for (const params of [health, workouts]) {
+    const links = Object.fromEntries((Object.keys(EXPORTS) as ExportKind[]).map(kind => [kind, new URL(exportLink(url, kind, key)!).searchParams]));
+    // The export app sends every measurement when none is named.
+    expect(links.metrics.has("metrics")).toBe(false);
+    expect(links.metrics.get("aggregatesleep")).toBe("true");
+    expect(links.workouts.get("includeroutes")).toBe("false");
+    expect(Object.values(links).map(params => params.get("datatype"))).toEqual(["healthMetrics", "workouts", "stateOfMind", "heartRateNotification"]);
+    expect(new Set(Object.values(links).map(params => params.get("name"))).size).toBe(4);
+    for (const params of Object.values(links)) {
       expect(params.get("url")).toEqual(url);
       expect(params.get("enabled")).toEqual("true");
       expect(params.get("headers")).toEqual(`Authorization,Bearer ${key}`);
     }
     // A space must be written as %20: the export app does not read + as one.
-    expect(exportLink(url, false, key)).toContain("headers=Authorization,Bearer%20hk_");
-    for (const wrong of ["", "hk_short", `${key},X-Other,1`, `Bearer ${key}`]) expect(exportLink(url, false, wrong)).toBeUndefined();
-    for (const invalid of ["http://example.test", "https://secret@example.test", url + "?x=1", url + "#secret", "/bad"]) expect(exportLink(invalid, false, key)).toBeUndefined();
+    expect(exportLink(url, "metrics", key)).toContain("headers=Authorization,Bearer%20hk_");
+    for (const wrong of ["", "hk_short", `${key},X-Other,1`, `Bearer ${key}`]) expect(exportLink(url, "metrics", wrong)).toBeUndefined();
+    for (const invalid of ["http://example.test", "https://secret@example.test", url + "?x=1", url + "#secret", "/bad"]) expect(exportLink(invalid, "metrics", key)).toBeUndefined();
   });
   it("deduplicates samples and handles alternative units, sleep and invalid rows", () => {
     const date = `${day} 08:00:00 +0100`;

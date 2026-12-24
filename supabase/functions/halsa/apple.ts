@@ -1,5 +1,6 @@
 // Hälsa: turns what the iPhone sends into day rows and entries.
 // Two senders work: the app Health Auto Export (JSON), and a flat JSON object from Apple Shortcuts.
+import { BY_NAME, convert, MEASURES } from "./measures.ts";
 import { addDays, isDay, isTime, cleanBody, type Body, type DayRow, type Kind } from "./model.ts";
 
 export interface AppleEntry { ref: string; day: string; at: string; kind: Kind; body: Body }
@@ -52,11 +53,38 @@ const COLUMNS = {
   apple_exercise_time: "exercise_min", walking_running_distance: "km", resting_heart_rate: "resting_hr",
 } as const;
 
+type Column = Exclude<keyof DayRow, "day" | "more">;
+type Way = "sum" | "mean" | "min" | "max";
+/** Never stored, even if the phone sends them: what the app has no use for and is too private to keep by accident. */
+const PRIVATE = /sexual|contracept|menstr|pregnan|lactat|ovulat|cervical|progesterone|cycle_tracking/;
+/** Food has its own log. The rest is read elsewhere in this file. */
+const ELSEWHERE = /^dietary_|^(?:height|sleep_analysis|body_mass|weight|weight_body_mass)$/;
+const EXTRA_MAX = 90;
+
 class Collector {
   private days = new Map<string, DayRow>();
   private entries = new Map<string, AppleEntry>();
+  private extra = new Map<string, Map<string, { way: Way; values: number[] }>>();
+  /** Every other measurement, under its key in measures.ts or under its own name. */
+  more(day: string, key: string, value: number, way: Way) {
+    if (!isDay(day) || !/^[a-z][a-z0-9_]{1,59}$/i.test(key) || !Number.isFinite(value) || Math.abs(value) > 1e6) return;
+    const kept = this.extra.get(day) ?? new Map();
+    if (!kept.has(key) && kept.size >= EXTRA_MAX) return;
+    const found = kept.get(key) ?? { way, values: [] };
+    found.values.push(value);
+    kept.set(key, found);
+    this.extra.set(day, kept);
+  }
+  private moreOf(day: string): Record<string, number> | undefined {
+    const kept = this.extra.get(day);
+    if (!kept) return undefined;
+    return Object.fromEntries([...kept].map(([key, { way, values }]) => {
+      const value = way === "min" ? Math.min(...values) : way === "max" ? Math.max(...values) : sum(values) / (way === "mean" ? values.length : 1);
+      return [key, Math.round(value * 100) / 100];
+    }));
+  }
   /** Several readings of the same day in one delivery are added up. */
-  add(day: string, field: Exclude<keyof DayRow, "day">, value: number) {
+  add(day: string, field: Column, value: number) {
     if (!isDay(day) || !Number.isFinite(value) || value < 0 || (field === "resting_hr" && (value < 20 || value > 250))) return;
     const row = this.days.get(day) ?? { day };
     row[field] = field === "resting_hr" ? value : (row[field] ?? 0) + value;
@@ -80,9 +108,10 @@ class Collector {
     const cap = (value: number | null | undefined, max: number, decimals = 0) =>
       value == null || value < 0 ? null : Math.min(max, Math.round(value * 10 ** decimals) / 10 ** decimals);
     return {
-      days: [...this.days.values()].map(row => ({
+      days: [...new Set([...this.days.keys(), ...this.extra.keys()])].map(day => ({ ...(this.days.get(day) ?? { day }), more: this.moreOf(day) })).map(row => ({
         day: row.day, steps: cap(row.steps, 200000), active_kcal: cap(row.active_kcal, 20000), exercise_min: cap(row.exercise_min, 1440),
         resting_hr: row.resting_hr && row.resting_hr >= 20 && row.resting_hr <= 250 ? cap(row.resting_hr, 250) : null, km: cap(row.km, 500, 2),
+        ...(row.more && { more: row.more }),
       })),
       entries: [...this.entries.values()],
     };
@@ -157,10 +186,29 @@ function readExport(data: Loose, out: Collector) {
   for (const metric of list(data.metrics)) {
     const name = String(metric.name ?? "").toLowerCase().replace(/ [&+] /g, " ").replace(/[ -]+/g, "_"), unit = metric.units, rows = list(metric.data);
     if (name === "sleep_analysis") { readSleep(rows, out); continue; }
+    if (PRIVATE.test(name)) continue;
+    const measure = BY_NAME.get(name);
     for (const row of rows) {
-      const when = stamp(row.date), value = single(row.qty) ?? single(row.Avg);
-      if (!when || value === undefined) continue;
-      if (name === "dietary_water") {
+      const when = stamp(row.date) ?? stamp(row.start), value = single(row.qty) ?? single(row.Avg);
+      if (!when) continue;
+      if (name === "blood_pressure") {
+        for (const key of ["systolic", "diastolic"]) { const part = single(row[key]); if (part) out.more(when.day, key, part, "mean"); }
+        continue;
+      }
+      if (value === undefined) continue;
+      if (measure) {
+        const sample = `${name}:${when.ms}:${value}`;
+        if (samples.has(sample)) continue;
+        samples.add(sample);
+        // Blood oxygen can come as a share of one.
+        const reading = convert(measure.key === "oxygen" && value <= 1 ? value * 100 : value, unit, measure.unit);
+        out.more(when.day, measure.key, reading, measure.sum ? "sum" : "mean");
+        if (measure.key === "pulse") {
+          const [low, high] = [single(row.Min), single(row.Max)];
+          if (low) out.more(when.day, "pulseLow", low, "min");
+          if (high) out.more(when.day, "pulseHigh", high, "max");
+        }
+      } else if (name === "dietary_water") {
         const ml = waterMl(value, unit), key = `water:${when.ms}:${ml}`;
         if (ml <= 0 || samples.has(key)) continue;
         samples.add(key);
@@ -176,7 +224,7 @@ function readExport(data: Loose, out: Collector) {
         if (samples.has(key)) continue;
         samples.add(key);
         out.add(when.day, field, measurement);
-      }
+      } else if (!ELSEWHERE.test(name)) out.more(when.day, name, value, "mean");
     }
   }
   for (const [day, { ms, ml }] of water) addWater(out, day, ms, ml);
@@ -191,6 +239,26 @@ function readExport(data: Loose, out: Collector) {
       kcal: burned.qty === undefined ? undefined : energy(single(burned.qty) ?? 0, burned.units),
       km: far.qty === undefined ? undefined : distance(single(far.qty) ?? 0, far.units),
     });
+  }
+}
+
+/** Feelings logged on the watch run from -1 to 1. The app has five faces. */
+function readMood(rows: Loose[], out: Collector) {
+  for (const row of rows) {
+    const ms = Date.parse(String(row.start ?? row.date ?? "")), valence = single(row.valence);
+    if (Number.isNaN(ms) || valence === undefined || valence < -1 || valence > 1) continue;
+    out.entry(`mood:${String(row.id ?? ms).slice(0, 120)}`, swedishNow(new Date(ms)).day, ms, "mood", { level: Math.round((valence + 1) * 2) + 1, note: "Från Sinnestillstånd i Apple Hälsa." });
+  }
+}
+/** The watch's own warnings are counted for the day. */
+function readAlerts(rows: Loose[], out: Collector) {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const when = stamp(row.start), name = String(row.heartNotification ?? "").toLowerCase();
+    const measure = BY_NAME.get(name);
+    if (!when || measure?.group !== "alert" || seen.has(`${name}:${when.ms}`)) continue;
+    seen.add(`${name}:${when.ms}`);
+    out.more(when.day, measure.key, 1, "sum");
   }
 }
 
@@ -214,6 +282,10 @@ function readFlat(data: Loose, out: Collector, now: Date) {
   addWater(out, day, now.getTime(), sum(numbers(data.water_ml)));
   const pulse = numbers(data.resting_hr);
   if (pulse.length) out.add(day, "resting_hr", pulse[pulse.length - 1]);
+  for (const { key, names, sum: adds } of MEASURES) {
+    const values = numbers(data[key] ?? names.map(name => data[name]).find(value => value !== undefined));
+    if (values.length) out.more(day, key, adds ? sum(values) : values[values.length - 1], adds ? "sum" : "mean");
+  }
   const weights = numbers(data.weight);
   if (weights.length) out.entry(`weight:${day}`, day, now.getTime(), "weight", { kg: weights[weights.length - 1] });
   const minutes = numbers(data.sleep_min).length ? sum(numbers(data.sleep_min)) : sum(numbers(data.sleep_hours)) * 60;
@@ -222,7 +294,10 @@ function readFlat(data: Loose, out: Collector, now: Date) {
 
 export function readApple(payload: unknown, now: Date): AppleImport {
   const out = new Collector(), root = loose(payload), data = loose(root.data);
-  if (Array.isArray(data.metrics) || Array.isArray(data.workouts)) readExport(data, out);
-  else readFlat(root, out, now);
+  if (["metrics", "workouts", "stateOfMind", "heartRateNotifications"].some(part => Array.isArray(data[part]))) {
+    readExport(data, out);
+    readMood(list(data.stateOfMind), out);
+    readAlerts(list(data.heartRateNotifications), out);
+  } else readFlat(root, out, now);
   return out.done();
 }

@@ -90,6 +90,20 @@ it("counts a night once when watch and phone overlap, and adds a real nap", () =
   expect(entries[0]).toMatchObject({ ref: "sleep:2026-12-22", day: "2026-12-22", body: { minutes: 440, core: 180, deep: 60, rem: 20, awake: 10, from: "23:00", to: "06:30" } });
   const sleep = (source: Entry["source"], minutes: number) => ({ id: "", day: "2026-12-22", at: "", kind: "sleep", source, body: { minutes } }) as Entry;
   expect(dayTotals("2026-12-22", [sleep("apple", 440), sleep("manual", 420)]).sleep).toBe(440);
+  const nap = { ...sleep("manual", 25), body: { minutes: 25, nap: true } } as Entry;
+  expect(dayTotals("2026-12-22", [sleep("apple", 440), sleep("manual", 420), nap]).sleep).toBe(465);
+});
+
+it("counts a session once when it is both typed in and sent by the watch", () => {
+  const session = (source: Entry["source"], title: string, minutes: number, time: string) =>
+    ({ id: `${source}${title}${minutes}`, day: "2026-12-22", at: `2026-12-22T${time}:00.000Z`, kind: "workout", source, body: { title, minutes } }) as Entry;
+  const watch = [session("apple", "Löpning", 32, "16:00"), session("apple", "Racketsport", 61, "18:00")];
+  const minutes = (...typed: Entry[]) => dayTotals("2026-12-22", [...watch, ...typed]).workout;
+  expect(minutes(session("manual", "Löpning", 30, "20:00"))).toBe(93);
+  expect(minutes(session("manual", "Padel", 60, "19:30"))).toBe(93);
+  // Another activity, or the same one again, is something else.
+  expect(minutes(session("manual", "Yoga", 20, "20:00"))).toBe(113);
+  expect(minutes(session("manual", "Löpning", 30, "20:00"), session("manual", "Löpning", 30, "21:00"))).toBe(123);
 });
 
 describe("the AI's answer", () => {
@@ -125,6 +139,16 @@ describe("the AI's answer", () => {
     const bodies = send.mock.calls.map(([, init]) => JSON.parse(init.body));
     expect(bodies[0].model).not.toBe(bodies[1].model);
     expect(bodies[1].messages[1].content[1].image_url.url).toBe(input.image);
+    // The weight turns effort into energy on the server and is never part of the question.
+    for (const body of bodies) expect(JSON.stringify(body)).not.toMatch(/\b89\b/);
+  });
+  it("works out the energy of an activity from its effort and the owner's weight", () => {
+    const run = { kind: "workout", title: "Löpning", minutes: 30, met: 10, kcal: 0 };
+    // (10 - 1) x 80 kg x half an hour. What the body uses at rest is left out.
+    expect(cleanDraft(run, 80)?.body).toEqual({ title: "Löpning", minutes: 30, met: 10, kcal: 360 });
+    expect(cleanDraft({ ...run, met: undefined, kcal: 400 }, 80)?.body).toMatchObject({ met: 10, kcal: 360 });
+    expect(cleanDraft(run)?.body.note).toContain("75 kg");
+    expect(cleanDraft({ kind: "workout", title: "Meditation", minutes: 20, met: 1, kcal: 0 }, 80)?.body.kcal).toBe(0);
   });
   it("says what is wrong when it cannot answer", async () => {
     const answer = (response: Response) => ask(input, "key", (async () => response.clone()) as typeof fetch).catch((error: AskError) => error);

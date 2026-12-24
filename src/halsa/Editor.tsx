@@ -1,7 +1,8 @@
 // Fields for one row of the log, whatever its kind. Used for new rows, for the AI's suggestions and for changes.
 import { useEffect, useId, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
-import { addDays, format, scaleItem, span, sumItems, type Body, type Draft, type Entry, type FoodItem, type Kind } from "../../supabase/functions/halsa/model.ts";
+import { activeEnergy, addDays, format, scaleItem, span, sumItems, type Body, type Draft, type Entry, type FoodItem, type Kind } from "../../supabase/functions/halsa/model.ts";
+import { effortOf, efforts } from "./activities";
 import type { Store } from "./store";
 import { useStore } from "./store";
 import { dayOf, duration, instant, timeOf } from "./time";
@@ -95,30 +96,31 @@ function DrinkFields({ draft, onChange }: Edit) {
   </>;
 }
 
-/** Energy per kilo and hour for light, medium and hard (MET, Compendium of Physical Activities). */
-const SPORTS: { title: string; met: [number, number, number] }[] = [
-  { title: "Styrketräning", met: [3.5, 5, 6] }, { title: "Löpning", met: [8, 9.8, 11.5] }, { title: "Promenad", met: [3, 3.8, 5] },
-  { title: "Cykling", met: [4, 6.8, 10] }, { title: "Fotboll", met: [5, 7, 10] }, { title: "Simning", met: [5, 7, 9.8] },
-  { title: "Racketsport", met: [5, 7, 9] }, { title: "Annat", met: [3.5, 5, 7] },
-];
+/** A few to pick from by hand. Everything else is written in the owner's own words. */
+const SPORTS = ["Styrketräning", "Löpning", "Promenad", "Cykling", "Fotboll", "Simning", "Racketsport", "Annat"];
+
+/** Light, medium or hard. The energy follows at once. */
+export function EffortPicker({ body, weight, onChange }: { body: Body; weight: number; onChange: (body: Body) => void }) {
+  const levels = efforts(body.title ?? "", body.met!);
+  const chosen = levels.reduce((best, met, i) => Math.abs(met - body.met!) < Math.abs(levels[best] - body.met!) ? i : best, 0);
+  return <Choices label="Hur hårt var det?" options={[{ value: 0, label: "Lätt" }, { value: 1, label: "Medel" }, { value: 2, label: "Hårt" }]} value={chosen}
+    onChange={value => onChange({ ...body, met: levels[value], kcal: activeEnergy(levels[value], weight, body.minutes ?? 0) })} />;
+}
 
 function WorkoutFields({ draft, onChange, weight, fresh }: Edit & { weight: number; fresh: boolean }) {
-  const [effort, setEffort] = useState(1);
-  const [minutes, setMinutes] = useState(String(draft.body.minutes ?? 45));
-  const estimate = (title: string, level: number, time: number) =>
-    Math.round((SPORTS.find(sport => sport.title === title) ?? SPORTS[7]).met[level] * weight * time / 60 / 5) * 5;
-  const update = (title: string, level: number, text: string) => {
-    const time = parse(text) ?? 0;
-    // A measured value from the watch stays. Only the app's own estimates follow the fields.
-    const kcal = fresh ? estimate(title, level, time) : Math.round((draft.body.kcal ?? 0) * (time / (draft.body.minutes || time || 1)));
-    onChange({ ...draft, body: { ...draft.body, title, minutes: Math.round(time), kcal } });
-  };
-  const title = draft.body.title ?? SPORTS[0].title;
+  const { body } = draft, { met } = body;
+  const [minutes, setMinutes] = useState(String(body.minutes ?? 45));
+  const change = (next: Body) => onChange({ ...draft, body: next.met ? { ...next, kcal: activeEnergy(next.met, weight, next.minutes ?? 0) } : next });
   return <>
-    {fresh && <Choices label="Pass" options={SPORTS.map(sport => ({ value: sport.title, label: sport.title }))} value={title} onChange={value => update(value, effort, minutes)} />}
-    <Stepper label="Längd" unit="min" min={5} max={600} step={5} value={minutes} onChange={value => { setMinutes(value); update(title, effort, value); }} />
-    {fresh && <Choices label="Ansträngning" options={[{ value: 0, label: "Lätt" }, { value: 1, label: "Medel" }, { value: 2, label: "Hårt" }]} value={effort} onChange={value => { setEffort(value); update(title, value, minutes); }} />}
-    {!!draft.body.kcal && <p className="hint">Ungefär {format(draft.body.kcal)} kcal{draft.body.km ? ` på ${format(draft.body.km, 1)} km` : ""}</p>}
+    {fresh && <Choices label="Aktivitet" options={SPORTS.map(sport => ({ value: sport, label: sport }))} value={body.title ?? SPORTS[0]} onChange={title => change({ ...body, title, met: effortOf(title)[1] })} />}
+    <Stepper label="Längd" unit="min" min={5} max={600} step={5} value={minutes} onChange={value => {
+      setMinutes(value);
+      const time = Math.round(parse(value) ?? 0);
+      // A measured value from the watch follows the length. The app's own estimates are worked out again.
+      change({ ...body, minutes: time, ...(!met && { kcal: Math.round((body.kcal ?? 0) * (time / (body.minutes || time || 1))) }) });
+    }} />
+    {!!met && <EffortPicker body={body} weight={weight} onChange={change} />}
+    <p className="hint">{body.kcal ? `Ungefär ${format(body.kcal)} kcal utöver vila${body.km ? `, ${format(body.km, 1)} km` : ""}` : "Räknas som vila och ger ingen extra energi."}</p>
   </>;
 }
 
@@ -169,7 +171,7 @@ export function DraftFields({ draft, onChange, weight, fresh = false }: Edit & {
   const named = kind === "food" || kind === "drink" || (kind === "workout" && !fresh);
   return (
     <div className="fields">
-      {named && <label className="field">{kind === "workout" ? "Pass" : "Namn"}<input value={body.title ?? ""} maxLength={90} onChange={event => onChange({ ...draft, body: { ...body, title: event.target.value } })} /></label>}
+      {named && <label className="field">{kind === "workout" ? "Aktivitet" : "Namn"}<input value={body.title ?? ""} maxLength={90} onChange={event => onChange({ ...draft, body: { ...body, title: event.target.value } })} /></label>}
       {kind === "food" && <MealFields draft={draft} onChange={onChange} />}
       {kind === "drink" && <DrinkFields draft={draft} onChange={onChange} />}
       {kind === "workout" && <WorkoutFields draft={draft} onChange={onChange} weight={weight} fresh={fresh} />}
@@ -192,8 +194,8 @@ export function toEntry(draft: Draft, day: string, today: string, thumb?: string
 
 export function rowText({ kind, body }: Pick<Entry, "kind" | "body">): { title: string; value: string } {
   if (kind === "weight") return { title: "Vikt", value: `${format(body.kg ?? 0, 1)} kg` };
-  if (kind === "sleep") return { title: body.from && body.to ? `${body.from} till ${body.to}` : "Sömn", value: duration(body.minutes ?? 0) };
-  if (kind === "workout") return { title: body.title ?? "Träning", value: `${format(body.minutes ?? 0)} min` };
+  if (kind === "sleep") return { title: `${body.nap ? "Tupplur" : "Sömn"}${body.from && body.to ? ` ${body.from} till ${body.to}` : ""}`, value: duration(body.minutes ?? 0) };
+  if (kind === "workout") return { title: body.title ?? "Aktivitet", value: `${format(body.minutes ?? 0)} min` };
   if (kind === "mood") return { title: MOODS.find(mood => mood.level === body.level)?.label ?? "Mående", value: "" };
   if (kind === "drink") return { title: body.title ?? "Dryck", value: `${format(body.ml ?? 0)} ml` };
   return { title: body.title ?? "Mat", value: `${format(body.kcal ?? 0)} kcal` };
@@ -230,7 +232,7 @@ export function Rows({ entries, onOpen, energy = false }: { entries: Entry[]; on
 
 const NEW: Record<Kind, { title: string; button: string }> = {
   food: { title: "Lägg in mat för hand", button: "Spara maten" }, drink: { title: "Dryck", button: "Lägg till" },
-  workout: { title: "Träning", button: "Spara passet" }, weight: { title: "Vikt", button: "Spara vikten" },
+  workout: { title: "Aktivitet", button: "Spara aktiviteten" }, weight: { title: "Vikt", button: "Spara vikten" },
   sleep: { title: "Sömn", button: "Spara sömnen" }, mood: { title: "Mående", button: "Spara" },
 };
 
@@ -242,7 +244,7 @@ export function AddSheet({ kind, store, onClose, onEdit }: { kind: Kind; store: 
     const time = view.day === today ? timeOf() : "12:00";
     if (kind === "food") return { kind, time, body: { title: "", kcal: 0, protein: 0, carbs: 0, fat: 0 } };
     if (kind === "drink") return { kind, time, body: { title: "Vatten", ml: 250, kcal: 0 } };
-    if (kind === "workout") return { kind, time, body: { title: "Styrketräning", minutes: 45, kcal: Math.round(5 * weight * 0.75 / 5) * 5 } };
+    if (kind === "workout") return { kind, time, body: { title: "Styrketräning", minutes: 45, met: 5, kcal: activeEnergy(5, weight, 45) } };
     if (kind === "weight") return { kind, time: view.day === today ? time : "07:00", body: { kg: weight } };
     if (kind === "sleep") return { kind, time: "06:30", body: { from: "23:00", to: "06:30", minutes: 450 } };
     return { kind, time, body: { level: 3 } };

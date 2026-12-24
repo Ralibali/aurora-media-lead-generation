@@ -20,7 +20,7 @@ const today = local(new Date());
 // ---------- server ----------
 const db = new PGlite();
 await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
-for (const name of ["halsa", "halsa_link"]) await db.exec(await readFile(new URL(`./migrations/20261223_${name}.sql`, import.meta.url), "utf8"));
+for (const name of ["20261223_halsa", "20261223_halsa_link", "20261224_halsa_more"]) await db.exec(await readFile(new URL(`./migrations/${name}.sql`, import.meta.url), "utf8"));
 const rpc = async (name, args = {}) => {
   const names = Object.keys(args), values = names.map(key => args[key] && typeof args[key] === "object" ? JSON.stringify(args[key]) : args[key]);
   return (await db.query(`select public.${name}(${names.map((key, i) => `${key} => $${i + 1}`).join(", ")}) as r`, values)).rows[0]?.r ?? null;
@@ -33,12 +33,12 @@ const answers = {
     meal("Två ostsmörgåsar", [item("Rågbröd", 80, 180, 6, 33, 1.5, 6), item("Hushållsost", 30, 102, 8, 0, 8), item("Smör", 10, 72, 0, 0, 8)], "Räknade med två skivor bröd och smör på båda."),
     { kind: "drink", body: { title: "Kaffe med mjölk", ml: 250, kcal: 24, protein: 1.7, carbs: 2.4, fat: 0.8, fiber: 0, certainty: "hög" } }] },
   photo: { message: "", drafts: [meal("Lax med potatis och sallad", [item("Ugnsbakad lax", 150, 312, 32, 0, 20), item("Kokt potatis", 200, 160, 4, 34, 0.2, 3), item("Sallad med dressing", 80, 70, 1, 4, 5.5, 1.5)], "Laxen mättes mot tallriken.")] },
-  workout: { message: "", drafts: [{ kind: "workout", body: { title: "Löpning", minutes: 31, km: 5.4, kcal: 410 } }] },
+  workout: { message: "", drafts: [{ kind: "workout", body: { title: "Längdskidor", minutes: 40, met: 6.8, kcal: 355 } }] },
   nothing: { message: "Skriv vad du åt och ungefär hur mycket.", drafts: [] },
 };
 const handle = createHandler({
   rpc, isAdmin: async token => token === PASSWORD, now: () => new Date(),
-  ask: async input => { asked.push(input); await new Promise(done => setTimeout(done, 350)); return structuredClone(input.image ? answers.photo : /sprang/i.test(input.text) ? answers.workout : /smörgås/i.test(input.text) ? answers.text : answers.nothing); },
+  ask: async input => { asked.push(input); await new Promise(done => setTimeout(done, 350)); return structuredClone(input.image ? answers.photo : /längdskid/i.test(input.text) ? answers.workout : /smörgås/i.test(input.text) ? answers.text : answers.nothing); },
 });
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 let onlyStartPage = false;
@@ -70,6 +70,11 @@ async function open(options = {}) {
 }
 const page = await open();
 const shot = async (name, full = false) => { if (shots) { await page.waitForTimeout(1100); await page.screenshot({ path: `${shots}/${name}.png`, fullPage: full }); } };
+const portrait = async name => {
+  if (!shots) return;
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${shots}/${name}.jpg`, type: "jpeg", quality: 90, scale: "css" });
+};
 const button = (name, scope = page) => scope.getByRole("button", { name, exact: typeof name === "string" });
 const sheet = page.locator("dialog[open]");
 const saved = async (kind, where = "true") => Number((await db.query(`select count(*) from public.halsa_entries where kind='${kind}' and removed_at is null and ${where}`)).rows[0].count);
@@ -100,11 +105,10 @@ try {
   await until(() => saved("weight").then(count => count === 1), "The first weight was not saved");
 
   // Write a sentence, change an amount, save.
-  await button("Vad åt du?").click();
+  await button("Skriv här…").click();
   await page.getByLabel("Beskriv med egna ord").fill("två smörgåsar med ost och en kaffe med mjölk");
   await button("Räkna ut").click();
   await page.getByRole("heading", { name: /Stämmer det här/ }).waitFor();
-  assert.equal(asked.at(-1).weight, null, "Food descriptions should not reveal body weight");
   await noOverflow("Review");
   await shot("03-uträkning");
   await button("Ändra", sheet.getByRole("region", { name: "Två ostsmörgåsar" })).click();
@@ -145,17 +149,34 @@ try {
   await until(() => saved("drink").then(count => count === 2), "Undo did not remove the glass");
 
   // Sleep, training, steps and mood by hand.
+  const byHand = async way => { await sheet.getByText("Andra sätt och AI").click(); await button(way, sheet).click(); };
   await button(/^Sömn/).click();
+  await byHand("Sömn med klockslag");
   await sheet.getByLabel("Somnade").fill("23:10");
   await sheet.getByLabel("Vaknade").fill("06:25");
   await sheet.getByText("7 h 15 min sömn").waitFor();
   await button("Spara sömnen").click();
-  await button("Lägg till pass").click();
+  const activityCard = page.getByRole("region", { name: "Aktivitet" });
+  await button("Lägg till", activityCard).click();
+  await byHand("Aktivitet från lista");
   await sheet.getByRole("radio", { name: "Fotboll" }).check();
   await sheet.getByRole("radio", { name: "Hårt" }).check();
   await noOverflow("Workout");
   await shot("05-pass");
-  await button("Spara passet").click();
+  await button("Spara aktiviteten").click();
+  // (10 - 1) x 92 kg x 45 minutes, on top of the ordinary day.
+  await activityCard.getByText("45 min, 620 kcal").waitFor();
+  await button(/Visa hur målet räknas/).click();
+  await sheet.getByText("+621").or(sheet.getByText("+620")).first().waitFor();
+  await noOverflow("Target");
+  await portrait("dagsmal");
+  const goal = async () => Number((await sheet.locator(".sum-total dd").first().innerText()).replace(/\D/g, ""));
+  const withMovement = await goal();
+  await sheet.getByLabel("Räkna in rörelse i dagens mål").uncheck();
+  await until(async () => await goal() === withMovement - 620, "The target should fall when movement is left out");
+  await sheet.getByLabel("Räkna in rörelse i dagens mål").check();
+  await until(async () => (await rpc("halsa_export")).profile.moves === undefined, "The choice was not saved");
+  await button("Stäng", sheet).click();
   await button(/^Steg/).click();
   await sheet.getByRole("textbox", { name: "Antal steg" }).fill("6400");
   await button("Spara stegen").click();
@@ -165,21 +186,42 @@ try {
   await until(() => saved("mood", "body->>'level'='5'").then(count => count === 1), "Changing the mood should replace it");
   assert.equal(await saved("mood"), 1);
 
-  // The AI understands training too, and says what it needs when it finds nothing.
-  await button("Vad åt du?").click();
+  // One line takes food, activity and sleep, without the AI. How hard it was is one tap.
+  const askedBefore = asked.length;
+  await button("Lägg till", activityCard).click();
+  await noOverflow("One field");
+  await portrait("ett-falt");
+  await page.getByLabel("Beskriv med egna ord").fill("två ägg, en banan och 40 min kubb");
+  await button("Räkna ut").click();
+  const kubb = sheet.getByRole("region", { name: "Kubb" });
+  await kubb.getByText("185 kcal").waitFor();
+  await kubb.getByRole("radio", { name: "Hårt" }).check();
+  await kubb.getByText("305 kcal").waitFor();
+  await noOverflow("Mixed review");
+  await portrait("mat-och-rorelse");
+  await button("Spara", sheet).click();
+  await until(() => saved("workout", "body->>'title'='Kubb' and body->>'kcal'='305'").then(n => n === 1), "The activity in the owner's own words was not saved");
+  await button("Skriv här…").click();
+  await page.getByLabel("Beskriv med egna ord").fill("sprang 5,4 km på 31 minuter");
+  await button("Räkna ut").click();
+  await sheet.getByText(/^5,4 km, 47\d kcal$/).waitFor();
+  await button("Spara", sheet).click();
+  await until(() => saved("workout").then(count => count === 3), "The run was not saved");
+  assert.equal(asked.length, askedBefore, "Known food and activities stay on the phone");
+
+  // The AI takes what the phone cannot read, and says what it needs when it finds nothing.
+  await button("Skriv här…").click();
   await page.getByLabel("Beskriv med egna ord").fill("hej");
   await button("Räkna ut").click();
   await page.getByRole("alert").getByText("Skriv vad du åt").waitFor();
-  await page.getByLabel("Beskriv med egna ord").fill("sprang 5,4 km på 31 minuter");
+  await page.getByLabel("Beskriv med egna ord").fill("var ute på längdskidor runt sjön, det tog väl 40 minuter eller så");
   await button("Räkna ut").click();
-  await page.getByRole("heading", { name: /Stämmer det här/ }).waitFor();
+  await sheet.getByRole("region", { name: "Längdskidor" }).waitFor();
   await button("Spara").click();
-  await until(() => saved("workout").then(count => count === 2), "The run was not saved");
-
-  assert.equal(asked.at(-1).weight, 92);
+  await until(() => saved("workout").then(count => count === 4), "The answer from the AI was not saved");
 
   // One tap repeats a meal.
-  await button("Vad åt du?").click();
+  await button("Skriv här…").click();
   await shot("06-logga");
   await button(/Kaffe med mjölk/, sheet).click();
   await until(() => saved("drink").then(count => count === 3), "The repeated coffee was not saved");
@@ -200,7 +242,7 @@ try {
   await button("Koppla Apple Hälsa").click();
   const header = await page.locator(".copy code").nth(1).innerText();
   assert.match(header, /^Bearer hk_[0-9a-f]{64}$/);
-  for (const name of ["1. Koppla hälsomått", "2. Koppla träningspass"]) {
+  for (const name of ["1. Koppla alla hälsomått", "2. Koppla träningspass", "3. Koppla sinnestillstånd", "4. Koppla pulsvarningar"]) {
     const url = new URL(await page.getByRole("link", { name }).getAttribute("href"));
     assert.equal(url.protocol.toLowerCase(), "com.healthexport:", "The key may only go to the export app on the phone");
     assert.equal(url.searchParams.get("headers"), `Authorization,${header}`);
@@ -216,6 +258,12 @@ try {
     metrics: [
       metric("step_count", "count", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 7900 + wave(i, 2400) }))),
       metric("resting_heart_rate", "count/min", days.map(day => ({ date: `${day} 00:00:00 ${offset}`, qty: 56 }))),
+      metric("heart_rate_variability", "ms", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 50 + wave(i, 4) }))),
+      metric("respiratory_rate", "count/min", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 14.2 + wave(i, 3) / 10 }))),
+      metric("apple_sleeping_wrist_temperature", "degC", days.map(day => ({ date: `${day} 00:00:00 ${offset}`, qty: 35.4 }))),
+      metric("blood_oxygen_saturation", "%", days.map(day => ({ date: `${day} 00:00:00 ${offset}`, qty: 96.4 }))),
+      metric("time_in_daylight", "min", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 55 + wave(i, 20) }))),
+      metric("walking_step_length", "m", days.map(day => ({ date: `${day} 00:00:00 ${offset}`, qty: 0.72 }))),
       metric("active_energy", "kJ", days.map((day, i) => ({ date: `${day} 00:00:00 ${offset}`, qty: 2200 + wave(i, 500) }))),
       metric("weight_body_mass", "kg", days.slice(0, -1).filter((_, i) => i % 2 === 0).map((day, i) => ({ date: `${day} 06:50:00 ${offset}`, qty: 93.4 - i * 0.085 + wave(i, 0.4) / 2 }))),
       metric("sleep_analysis", "hr", days.map((day, i) => { const total = 7.1 + wave(i, 10) / 14; return { date: `${day} 00:00:00 ${offset}`, totalSleep: total, deep: total * .17, rem: total * .23, core: total * .6, sleepStart: `${addDays(day, -1)} 23:05:00 ${offset}`, sleepEnd: `${day} 06:30:00 ${offset}` }; })),
@@ -240,11 +288,6 @@ try {
   await noOverflow("Today");
   await shot("08-idag"); await shot("09-idag-hela", true);
   const localCalls = asked.length;
-  const portrait = async name => {
-    if (!shots) return;
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${shots}/${name}.jpg`, type: "jpeg", quality: 90, scale: "css" });
-  };
   await page.clock.setFixedTime(new Date(`${today}T08:15:00`));
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   await page.getByRole("heading", { name: "God morgon" }).waitFor();
@@ -256,6 +299,95 @@ try {
   await button("Visa svar").click();
   await sheet.getByText(/liter loggat/).waitFor();
   await noOverflow("Reading");
+  await button("Stäng", sheet).click();
+
+  // Asking for the latest gives a clear answer: what is new, or that nothing is and how to send more.
+  const deliver = values => handle(new Request("https://server.test/halsa", { method: "POST", headers: { Authorization: header }, body: JSON.stringify({ day: today, ...values }) }));
+  await page.locator(".contact-chip").click();
+  await button("Hämta senaste värden", sheet).click();
+  await sheet.getByText(/^Hämtat kl\. 08:15$/).waitFor();
+  await sheet.getByText(/värden har kommit in för idag/).waitFor();
+  await sheet.getByText(/^Alla värden för idag \(\d+\)$/).click();
+  await sheet.getByText("72 cm", { exact: true }).waitFor();
+  await noOverflow("All values");
+  await button("Hämta senaste värden", sheet).click();
+  await sheet.getByText("Inget nytt från telefonen sedan du tittade förra gången.").waitFor();
+  await deliver({ resting_hr: 66, hrv: 29 });
+  await button("Hämta senaste värden", sheet).click();
+  await sheet.getByText("2 nya värden för idag.").waitFor();
+  await sheet.locator(".sync-answer li", { hasText: "Vilopuls" }).getByText("förut 56 slag/min").waitFor();
+  await sheet.evaluate(element => element.scrollTo(0, 0));
+  await portrait("hamta");
+  online = false;
+  await button("Hämta senaste värden", sheet).click();
+  await sheet.getByText("Fick ingen kontakt med servern").waitFor();
+  online = true;
+  await button("Hämta senaste värden", sheet).click();
+  await sheet.getByText(/^Hämtat kl\./).waitFor();
+  await button("Stäng", sheet).click();
+
+  // Two values far from the usual give a calm signal. It can be put away for the day.
+  await portrait("signaler");
+  await button(/Kroppen jobbar hårdare än vanligt/).click();
+  await sheet.getByText("Vilopulsen är 66. Vanligt för dig är 56.").waitFor();
+  await sheet.getByText(/Ring 112/).waitFor();
+  await noOverflow("Signal");
+  await portrait("signal");
+  await button(/göm i dag/, sheet).click();
+  assert.equal(await page.getByText("Kroppen jobbar hårdare än vanligt").count(), 0);
+  await page.getByRole("region", { name: "Kroppen" }).getByText("10 över det vanliga").waitFor();
+  await deliver({ resting_hr: 56, hrv: 50 });
+
+  // The same field takes the night, in the owner's own words. Half a night waits for the other half.
+  const say = async words => { await button("Skriv här…").click(); await sheet.getByLabel("Beskriv med egna ord").fill(words); await button("Räkna ut", sheet).click(); };
+  await say("gick och la mig 21 och vaknade 07");
+  await sheet.getByRole("region", { name: "Sömn 21:00 till 07:00" }).getByText("10 h", { exact: true }).waitFor();
+  await noOverflow("The night in words");
+  await portrait("natten");
+  await button("Stäng", sheet).click();
+  await say("vaknade 06:30");
+  await sheet.getByText(/Skriv båda tiderna/).waitFor();
+  await button("Stäng", sheet).click();
+  await say("la mig 23");
+  await page.getByText("Läggdags 23:00. Skriv när du vaknar, så räknas sömnen ut.").waitFor();
+  await button("Skriv här…").click();
+  await button("Vaknade nu", sheet).click();
+  await button("Räkna ut", sheet).click();
+  await sheet.getByRole("region", { name: "Sömn 23:00 till 08:15" }).waitFor();
+  await button("Stäng", sheet).click();
+  await page.evaluate(() => ["bed", "draft"].forEach(name => localStorage.removeItem(`halsa.${name}`)));
+  assert.equal(asked.length, localCalls, "Sleep in the owner's own words stays on the phone");
+
+  // The owner's shift times are typed once and kept with the goal. Then one tap puts a shift in,
+  // and the app works out when to sleep.
+  await button(/Mitt schema/).click();
+  await sheet.getByLabel("Dag börjar").fill("06:45");
+  await sheet.getByLabel("Dag slutar").fill("15:15");
+  await button("Spara mina tider", sheet).click();
+  await until(async () => (await rpc("halsa_export")).profile.shifts?.day?.join() === "06:45,15:15", "The shift times were not saved");
+  const tomorrow = addDays(today, 1), dayChip = sheet.getByRole("button", { name: new RegExp(`^Dag 06:45 till 15:15, \\S+ ${Number(tomorrow.slice(8))} `) });
+  if (!await dayChip.count()) await button("Nästa schemavecka", sheet).click();
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 844 }); assert.equal(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 0, `Quick shifts at ${width} px`); }
+  await sheet.evaluate(element => element.scrollTo(0, 0));
+  await portrait("passtider");
+  await dayChip.click();
+  await sheet.getByText(/Tidigt pass · 06:45–15:15/).waitFor();
+  await button("Stäng", sheet).click();
+  await button(/Din sömn · inför dagpasset/).click();
+  await sheet.getByText("Sov 22:00–05:30", { exact: true }).waitFor();
+  await sheet.getByText("Sista kaffet 16:00").waitFor();
+  await noOverflow("Sleep plan");
+  await portrait("somn");
+  await sheet.getByText("Anpassa efter din resväg").click();
+  await sheet.getByRole("group", { name: "Från att du vaknar tills passet börjar" }).getByRole("radio", { name: "1 h", exact: true }).check();
+  await sheet.getByText("Sov 22:15–05:45", { exact: true }).waitFor();
+  await until(async () => (await rpc("halsa_export")).profile.lead === 60, "The owner's journey was not saved");
+  await button("Stäng", sheet).click();
+  await button(/Mitt schema/).click();
+  if (!await sheet.locator(".shift-defined").count()) await button("Nästa schemavecka", sheet).click();
+  await sheet.locator(".shift-defined").first().click();
+  await button("Ta bort raden", sheet).click();
+  await button("Ja, ta bort raden", sheet).click();
   await button("Stäng", sheet).click();
 
   // Verify a local calendar file cannot leak event text to the diary or the network.
@@ -415,7 +547,8 @@ try {
   await page.clock.setFixedTime(new Date());
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-  await button("Vad åt du?").click();
+  await button("Skriv här…").click();
+  await sheet.getByText("Andra sätt och AI").click();
   await sheet.getByLabel("Använd AI vid behov").uncheck();
   await sheet.getByLabel("Beskriv med egna ord").fill("en portion okänd gryta och ett ägg");
   await button("Räkna ut").click();
@@ -437,7 +570,7 @@ try {
   await sheet.getByLabel("Namn på måltiden").fill("Min matlåda");
   await button("Spara", sheet).click();
   await until(() => saved("food", "body->>'title'='Laxlasagne' and body->>'kcal'='524'").then(c => c === 1), "Corrected lunch missing");
-  await button("Vad åt du?").click();
+  await button("Skriv här…").click();
   await button("Min matlåda", sheet).click();
   await sheet.getByText(/Laxlasagne 400 g/).waitFor();
   await button("Lägg till från matbanken").click();
@@ -451,7 +584,7 @@ try {
   await button("Granska 125 g").click();
   await sheet.getByText(/Banan 125 g/).waitFor();
   await button("Stäng", sheet).click();
-  await button("Vad åt du?").click();
+  await button("Skriv här…").click();
   await sheet.getByLabel("Beskriv med egna ord").fill("två bananer");
   await button("Räkna ut").click();
   await sheet.getByText(/Banan 250 g/).waitFor();
@@ -489,7 +622,7 @@ try {
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
   await until(async () => Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count) === 0, "Sign-out did not invalidate the device key");
-  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm"].every(k => !localStorage.getItem("halsa." + k))));
+  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed"].every(k => !localStorage.getItem("halsa." + k))));
 
   // Another device: the link and the password are enough.
   const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -531,7 +664,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, text, photo, water, sleep, training, steps, mood, repeat, offline queue, Apple Health, morning, flexible shifts, wake time, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;

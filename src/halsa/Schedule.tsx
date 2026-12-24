@@ -1,17 +1,29 @@
 import { useState } from "react";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Download, Moon, Plus, Sun, SunMedium, Trash2 } from "lucide-react";
-import { addDays, isDay, isTime, type Totals } from "../../supabase/functions/halsa/model.ts";
+import { addDays, isDay, isTime, type Shifts, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { endDay, exportText, isWork, keyFor, labelOf, mergeRoster, overnight, parseRoster, relativeDay, repeatSlot, times, workDay, type Slot, type Work } from "./roster";
 import { shortestBreak, sleepReview } from "./shiftReview";
 import { duration, monday, shortDate, weekday } from "./time";
 import { Sheet } from "./ui";
 
-type Props = { rows: Slot[]; totals: Totals[]; now: Date; initial: string; close: () => void; save: (rows: Slot[]) => boolean };
+type Props = { rows: Slot[]; totals: Totals[]; now: Date; initial: string; close: () => void; save: (rows: Slot[]) => boolean; shifts?: Shifts; onShifts: (shifts: Shifts) => void };
 const icons = [Sun, SunMedium, Moon];
-const common = [
-  { title: "Dag", from: "07:00", to: "16:00" }, { title: "Kväll", from: "14:00", to: "22:00" },
-  { title: "Natt", from: "21:00", to: "07:00" },
-];
+/** Examples until the owner has saved times of his own. They are kept with the goal on the server, not in this file. */
+const EXAMPLES = [["day", "Dag", "07:00", "16:00"], ["evening", "Kväll", "14:00", "22:00"], ["night", "Natt", "21:00", "07:00"]] as const;
+const templates = (own?: Shifts) => EXAMPLES.map(([name, title, from, to]) => ({ name, title, from: own?.[name]?.[0] ?? from, to: own?.[name]?.[1] ?? to }));
+
+function OwnTimes({ shifts, onShifts }: Pick<Props, "shifts" | "onShifts">) {
+  const [times, setTimes] = useState(() => templates(shifts));
+  const valid = times.every(({ from, to }) => isTime(from) && isTime(to) && from !== to);
+  return <details className="own-times" open={!shifts}><summary>Mina passtider</summary>
+    <p className="hint">{shifts ? "Knapparna Dag, Kväll och Natt använder de här tiderna." : "Ställ in dina tider en gång. Sedan lägger du in varje pass med ett tryck."}</p>
+    {times.map(({ name, title, from, to }, i) => <fieldset key={name} className="own-time"><legend>{title}</legend>
+      {(["from", "to"] as const).map(end => <label key={end}><span className="visually-hidden">{title} {end === "from" ? "börjar" : "slutar"}</span>
+        <input type="time" value={end === "from" ? from : to} onChange={event => setTimes(rows => rows.map((row, j) => j === i ? { ...row, [end]: event.target.value } : row))} /></label>)}
+    </fieldset>)}
+    <button type="button" className="secondary" disabled={!valid} onClick={() => onShifts(Object.fromEntries(times.map(({ name, from, to }) => [name, [from, to]])))}><Check size={18} /> Spara mina tider</button>
+  </details>;
+}
 const sort = (s: Slot) => isWork(s) ? s.from : "";
 const show = (s: Slot) => s.off ? "Ledig" : `${labelOf(s)} · ${times(s)}`;
 const errorText = "Det gick inte att spara på enheten. Kontrollera ledigt utrymme i webbläsaren.";
@@ -78,8 +90,8 @@ function backup(rows: Slot[]) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function Schedule({ rows, totals, now, initial, close, save }: Props) {
-  const situation = workDay(rows, now), today = situation.day;
+export function Schedule({ rows, totals, now, initial, close, save, shifts, onShifts }: Props) {
+  const situation = workDay(rows, now), today = situation.day, common = templates(shifts);
   const [first, setFirst] = useState(monday(initial));
   const [mode, setMode] = useState<"week" | "edit" | "import">("week");
   const [editing, setEditing] = useState<Slot | null>(null);
@@ -102,6 +114,12 @@ export function Schedule({ rows, totals, now, initial, close, save }: Props) {
     if (!save(next)) { setError(errorText); return; }
     if (date) setFirst(monday(date));
     setNotification(notice); back();
+  };
+  /** One tap puts a shift or a day off on an empty day. */
+  const put = (slot: Slot) => {
+    const { merged, accepted } = mergeRoster(rows, [slot]);
+    if (accepted.length) { setError(""); apply(merged, `${fullDay(slot.day)}: ${show(slot)}`); }
+    else setError(`${show(slot)} krockar med ett pass som redan finns ${shortDate(slot.day)} eller dagen intill.`);
   };
   if (mode === "import") return <Sheet key="import" title="Läs in arbetstider" tall onClose={back}>
     {error && <p className="notice" role="alert">{error}</p>}
@@ -127,7 +145,7 @@ export function Schedule({ rows, totals, now, initial, close, save }: Props) {
           <label>Slutar<input type="time" value={to} onChange={e => setTo(e.target.value)} /></label>
         </div>
         <p className="hint">{valid && overnight(slot as Work) ? `Slutar ${shortDate(addDays(day, 1))} kl. ${to} nästa dag.` :
-          editing ? "Ändringen gäller bara den här dagen." : "Tiderna är exempel. Ändra dem så att de passar dig."}</p>
+          editing ? "Ändringen gäller bara den här dagen." : shifts ? "Ändra tiderna om passet avviker." : "Tiderna är exempel. Ändra dem så att de passar dig."}</p>
         <div>
           <label className="check-routine"><input type="checkbox" checked={tentative} onChange={e => setTentative(e.target.checked)}/> Preliminärt pass</label>
           {tentative && <p className="hint">Du ser tiden i schemat. Råden väntar tills du bekräftar passet genom att ta bort markeringen.</p>}
@@ -163,6 +181,7 @@ export function Schedule({ rows, totals, now, initial, close, save }: Props) {
   const later = rows.filter(s => !s.off && s.day > last && s.day >= today).slice(0, 6);
   return <Sheet key="week" title="Mitt schema" tall onClose={close}>
     {!!notification && <p className="hint" role="status">{notification}</p>}
+    {error && <p className="notice" role="alert">{error}</p>}
     <div className="shift-nav">
       <button type="button" className="round" aria-label="Föregående schemavecka" onClick={() => setFirst(addDays(first, -7))}><ChevronLeft size={20}/></button>
       <button type="button" className="quiet" onClick={() => setFirst(monday(today))}>
@@ -184,12 +203,16 @@ export function Schedule({ rows, totals, now, initial, close, save }: Props) {
           {night && <button type="button" className="carry" onClick={() => edit(night.day, night)}>{night.tentative ? "Prel. " : ""}Fortsätter till {night.to}</button>}
           {slots.map(s => <button key={keyFor(s)} className="shift-defined" type="button" onClick={() => edit(date, s)}>
             {s.off ? night ? "Ledig efteråt" : "Ledig" : times(s)}<ChevronRight size={15}/></button>)}
-          {!slots.length && !night && <button type="button" className="shift-unknown" onClick={() => edit(date)}>Tid saknas</button>}
+          {!slots.length && <span className="shift-quick" role="group" aria-label={`Välj pass ${fullDay(date)}`}>
+            {common.map(({ name, title, from: a, to: b }) => <button key={name} type="button" aria-label={`${title} ${a} till ${b}, ${fullDay(date)}`} onClick={() => put({ day: date, from: a, to: b })}>{title}</button>)}
+            <button type="button" aria-label={`Ledig ${fullDay(date)}`} onClick={() => put({ day: date, off: true })}>Ledig</button>
+          </span>}
         </div>
         {!slots.some(s => s.off) && <button type="button" className="round" aria-label={`Lägg till ${fullDay(date)}`} onClick={() => edit(date)}><Plus size={18}/></button>}
       </div>;
     })}</div>
-    <button type="button" className="primary" onClick={() => edit(first <= today && last >= today ? today : first)}><Plus size={18}/> Lägg in en dag</button>
+    <OwnTimes key={JSON.stringify(shifts ?? null)} shifts={shifts} onShifts={next => { onShifts(next); setNotification("Dina passtider är sparade."); }} />
+    <button type="button" className="secondary" onClick={() => edit(first <= today && last >= today ? today : first)}><Plus size={18}/> Lägg in en dag</button>
     <button type="button" className="secondary" onClick={() => setMode("import")}><CalendarDays size={18}/> Läs in flera pass</button>
     {sleep && <details className="shift-review">
       <summary>Din sömn och dina pass</summary>
@@ -203,7 +226,7 @@ export function Schedule({ rows, totals, now, initial, close, save }: Props) {
     {!!later.length && <section className="shift-later"><h3>Kommande pass efter veckan</h3>
       {later.map(s => <button type="button" key={keyFor(s)} onClick={() => setFirst(monday(s.day))}>{relativeDay(s.day, today)}<b>{times(s)}</b><ChevronRight size={16}/></button>)}
     </section>}
-    <p className="hint">+1 betyder att passet slutar nästa dag. En tom dag saknar uppgifter. Tiderna följer telefonens klocka. Schemat finns bara på den här enheten och tas bort vid utloggning.</p>
+    <p className="hint">+1 betyder att passet slutar nästa dag. Tiderna följer telefonens klocka. Schemat finns bara på den här enheten och tas bort vid utloggning.</p>
     {!!rows.length && <button type="button" className="quiet" onClick={() => backup(rows)}><Download size={18}/> Spara en kopia av mina tider</button>}
   </Sheet>;
 }

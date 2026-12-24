@@ -5,10 +5,11 @@ import { cleanProfile, makePlan, type Plan, type Profile, type State } from "../
 import { endpoint } from "./backend";
 import { contact } from "./daily";
 import { DayPreferences } from "./DayStart";
-import { exportLink, metricNames } from "./exportLinks";
+import { exportLink, EXPORTS, type ExportKind } from "./exportLinks";
+import { SyncPanel } from "./Sync";
 import { PasswordForm, PlanText, ProfileFields, useProfileForm } from "./Setup";
 import { useStore, type Store } from "./store";
-import { dayOf, kilos, shortDate } from "./time";
+import { dayOf, kilos } from "./time";
 import { Choices, parse } from "./ui";
 
 export type Theme = "skymning" | "skog";
@@ -26,20 +27,12 @@ function CopyRow({ label, value }: { label: string; value: string }) {
 }
 
 function AppleHealth({ store, state }: { store: Store; state: State }) {
-  const { view, today, loading, offline, now } = useStore(store);
+  const { view, offline, now } = useStore(store);
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const { connected, last } = state.apple;
   const [confirm, setConfirm] = useState<"new" | "off" | null>(null);
-  const known = state.dayRow;
-  const fromApple = state.entries.filter(e => e.source === "apple");
   const latest = last && Date.parse(last);
-  const measurements = [
-    ["Sömn", fromApple.some(e => e.kind === "sleep")],
-    ["Steg¹", known?.steps != null], ["Vilopuls", known?.resting_hr != null],
-    ["Energi", known?.active_kcal != null], ["Minuter", known?.exercise_min != null], ["Sträcka", known?.km != null],
-    ["Vatten", fromApple.some(e => e.kind === "drink")], ["Vikt", fromApple.some(e => e.kind === "weight")], ["Pass", fromApple.some(e => e.kind === "workout")],
-  ] as const;
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     try { await action(); } catch (cause) { store.say((cause as Error).message); } finally { setBusy(false); }
@@ -53,14 +46,8 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
       <h2>Apple Hälsa och Apple Watch</h2>
       <p>{key && !connected ? "Nyckeln är skapad." : connected ? contact(state, new Date(now)) : "Hämta värden från iPhone och klockan utan att skriva in dem varje dag."}</p>
       {(connected || key) && <>
-        <h3>Värden för {state.day === today ? "i dag" : shortDate(state.day)}</h3>
-        <div className="import-check">
-          {measurements.map(([title, has]) => <span key={title} className={has ? "received" : ""}>{has ? "✓" : "–"} {title}</span>)}
-        </div>
-        <p className="hint">¹ Steg kan också vara ifyllda för hand. Kontakt visar när nyckeln användes, även om telefonen skickade en tom leverans.</p>
-        {offline ? <p role="status">Utan nät. Visar sparade värden.</p> :
-          !!latest && now - latest > 86_400_000 && <p role="status">Mer än ett dygn sedan kontakt. Kontrollera automatiseringen i telefonen.</p>}
-        <button type="button" className="secondary" disabled={loading || busy} onClick={() => void store.refresh()}>{loading ? "Hämtar…" : "Hämta senaste värden"}</button>
+        {!!latest && now - latest > 86_400_000 && <p role="status">Mer än ett dygn sedan kontakt. Kontrollera automatiseringen i telefonen.</p>}
+        <SyncPanel store={store} state={state} />
       </>}
       {!connected && !key && <>
         <p>Webbappen läser inte Hälsa direkt. Använd Health Auto Export på iPhone eller bygg en egen genväg. Tredjepartsappen kan kräva abonnemang. Du bestämmer vilka värden som skickas.</p>
@@ -68,12 +55,13 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
       </>}
       {key && <div className="guide">
         <h3>Koppla telefonen</h3>
-        <p>Öppna <a href="https://apps.apple.com/se/app/id1115567069" target="_blank" rel="noreferrer">Health Auto Export</a> en gång och tillåt de mätvärden du vill läsa. Tryck sedan på båda knapparna här på din iPhone. Varje knapp skapar en färdig export, och nyckeln följer med.</p>
-        <div className="export-links">
-          <a className="secondary" href={exportLink(endpoint(), false, key)}>1. Koppla hälsomått</a>
-          <a className="secondary" href={exportLink(endpoint(), true, key)}>2. Koppla träningspass</a>
+        <p>Öppna <a href="https://apps.apple.com/se/app/id1115567069" target="_blank" rel="noreferrer">Health Auto Export</a> en gång och slå på alla mätvärden när iPhone frågar. Tryck sedan på knapparna här på din iPhone. Varje knapp skapar en färdig export, och nyckeln följer med.</p>
+        <div className="export-links">{(Object.keys(EXPORTS) as ExportKind[]).map(kind =>
+          <a key={kind} className="secondary" href={exportLink(endpoint(), kind, key)}>{EXPORTS[kind].button}</a>)}
         </div>
-        <p>Välj <b>Kör nu</b> i exporten om inget händer. Gå tillbaka hit och hämta senaste värden. Har du kvar exporter med en äldre nyckel tar du bort dem i Health Auto Export.</p>
+        <p>Ettan och tvåan behövs. Trean hämtar humör som du loggar på klockan, fyran klockans varningar om puls. Har du kvar exporter med en äldre nyckel tar du bort dem i Health Auto Export.</p>
+        <h3>Ta med din historik</h3>
+        <p>Då kan appen jämföra med vad som är vanligt för dig redan i dag. Öppna <b>Hälsa · Min dag</b> i Health Auto Export och välj <b>Manuell uppladdning</b>. Sätt Start tre månader bakåt och tryck <b>Börja exportera</b>.</p>
         <h3>Eller fyll i själv</h3>
         <p>Lägg till HTTP-huvudet <b>Authorization</b> med värdet nedan.</p>
         <CopyRow label="URL" value={endpoint()} />
@@ -91,15 +79,14 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
       </details>
       <details className="apple-help"><summary>Manuell inställning av exporten</summary>
         <p>Välj REST API, JSON version 2 och datumvalet Standard. Använd adressen och Authorization från kopplingen. Kör varje timme.</p>
-        <p>För hälsomått, välj Health Metrics, dagssummering och summerad sömn. Välj de här måtten som du vill använda.</p>
-        <p>{metricNames.join(", ")}</p>
-        <p>Välj Dietary Water om du redan sparar vatten i Hälsa. Använd helst en logg för all dryck. Om båda innehåller värden används den högsta dagssumman för att undvika dubbletter.</p>
+        <p>För hälsomått, välj Health Metrics, alla mått, dagssummering och summerad sömn. Servern sparar kroppens mätvärden. Näring utom vatten och uppgifter om sex, mens och graviditet kastas.</p>
+        <p>Om du redan sparar vatten i Hälsa räknas det med. Använd helst en logg för all dryck. Om båda innehåller värden används den högsta dagssumman för att undvika dubbletter.</p>
         <p>Skapa en andra export för Workouts utan rutter eller extra metadata. Se till att samma pass inte också skrivs in för hand.</p>
         <a href="https://help.healthyapps.dev/sv/health-auto-export/automations/rest-api/" target="_blank" rel="noreferrer">Instruktioner från Health Auto Export</a>
       </details>
       <details className="apple-help"><summary>Utan exportapp via Genvägar</summary>
-        <p>Hämta valda värden med Hitta hälsoprover. Använd en källa per mått för att undvika dubbletter. Summera från midnatt för steg, aktiv energi, träningsminuter och sträcka. Använd senaste mätningen för vikt och vilopuls.</p>
-        <p>Skapa en ordlista med fälten du behöver. <code>steps</code>, <code>active_kcal</code>, <code>exercise_min</code>, <code>km</code>, <code>resting_hr</code>, <code>weight</code> (kg), <code>water_ml</code> (dagssumma) och <code>sleep_min</code> (sovtid utan vaken tid). Datum anges som <code>day</code> i formatet ÅÅÅÅ-MM-DD, annars används dagens datum i Sverige.</p>
+        <p>Hämta valda värden med Hitta hälsoprover. Använd en källa per mått för att undvika dubbletter. Summera från midnatt för steg, aktiv energi, träningsminuter och sträcka. Använd senaste mätningen för vikt, vilopuls och HRV.</p>
+        <p>Skapa en ordlista med fälten du behöver. <code>steps</code>, <code>active_kcal</code>, <code>exercise_min</code>, <code>km</code>, <code>resting_hr</code>, <code>hrv</code>, <code>weight</code> (kg), <code>water_ml</code> (dagssumma) och <code>sleep_min</code> (sovtid utan vaken tid). Datum anges som <code>day</code> i formatet ÅÅÅÅ-MM-DD, annars används dagens datum i Sverige.</p>
         <p>Välj Hämta innehåll från URL. Använd samma URL och Authorization som ovan, metod POST och ordlistan som JSON. Kör när telefonen är upplåst.</p>
       </details>
       {connected && !confirm && <div className="key-actions">
@@ -107,7 +94,7 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
         <button type="button" className="quiet" disabled={busy} onClick={() => setConfirm("off")}>Koppla från</button>
       </div>}
       {confirm && <div className="key-actions">
-        <p>{confirm === "new" ? "Den gamla nyckeln slutar fungera direkt. Ta bort de gamla exporterna i Health Auto Export och tryck sedan på båda knapparna som visas här." : "Nya leveranser stoppas. Dina tidigare värden ligger kvar."}</p>
+        <p>{confirm === "new" ? "Den gamla nyckeln slutar fungera direkt. Ta bort de gamla exporterna i Health Auto Export och tryck sedan på knapparna som visas här." : "Nya leveranser stoppas. Dina tidigare värden ligger kvar."}</p>
         <button type="button" className="secondary" disabled={busy} onClick={confirm === "new" ? connect : disconnect}>{confirm === "new" ? "Skapa ny nyckel" : "Stoppa leveranser"}</button>
         <button type="button" className="quiet" disabled={busy} onClick={() => setConfirm(null)}>Avbryt</button>
       </div>}
@@ -182,8 +169,8 @@ export function Settings({ store, state, weight, theme, onTheme, extra }: { stor
         <Choices hidden label="Utseende" options={[{ value: "skymning", label: "Skymning" }, { value: "skog", label: "Skog" }]} value={theme} onChange={onTheme} />
       </section>
       {features.account && <section className="card wide"><h2>Dina uppgifter</h2>
-        <p>När AI behövs skickas text eller bild via Lovable till Google. Vid vissa träningsfrågor ingår vikt. Loggen sparar en miniatyr av en godkänd matbild. Snabbval och egna portioner tas bort på enheten när du loggar ut.</p>
-        <p>Schemat och ditt lilla steg sparas bara här och rensas vid utloggning. Spara en separat kopia av tiderna i Mitt schema innan du loggar ut eller byter telefon. Ditt mående sparas i din privata hälsologg.</p>
+        <p>När AI behövs skickas text eller bild via Lovable till Google. Din vikt och dina mätvärden följer aldrig med. Loggen sparar en miniatyr av en godkänd matbild. Snabbval och egna portioner tas bort på enheten när du loggar ut.</p>
+        <p>Dina passtider sparas med dina mål på servern. Schemat med datum och ditt lilla steg sparas bara här och rensas vid utloggning. Spara en separat kopia av tiderna i Mitt schema innan du loggar ut eller byter telefon. Ditt mående sparas i din privata hälsologg.</p>
         <details><summary>Byt lösenord</summary>
           <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={password => store.setPassword(password)} />
         </details>

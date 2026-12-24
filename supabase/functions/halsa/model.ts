@@ -1,5 +1,6 @@
 // Hälsa: the data model shared by the server, the phone app and the tests.
-// It imports nothing, so Deno, Vite and Node run the same file.
+// It imports only measures.ts, so Deno, Vite and Node run the same file.
+import { vitalsOf, type Vitals } from "./measures.ts";
 
 export type Kind = "food" | "drink" | "workout" | "weight" | "sleep" | "mood";
 export type Source = "manual" | "ai" | "apple";
@@ -18,6 +19,8 @@ export interface Body extends Partial<Nutrition> {
   alcohol?: boolean;
   minutes?: number;
   km?: number;
+  /** How hard an activity is, as a multiple of the energy used at rest. With it, kcal is what the activity adds. */
+  met?: number;
   kg?: number;
   from?: string;
   to?: string;
@@ -25,6 +28,8 @@ export interface Body extends Partial<Nutrition> {
   rem?: number;
   core?: number;
   awake?: number;
+  /** A nap is counted on top of the night. */
+  nap?: boolean;
   level?: number;
 }
 
@@ -37,8 +42,14 @@ export interface DayRow {
   exercise_min?: number | null;
   resting_hr?: number | null;
   km?: number | null;
+  /** All other measurements from the phone. See measures.ts. */
+  more?: Record<string, number> | null;
 }
 export interface WeightPoint { day: string; kg: number }
+
+/** The start and end of the owner's own day, evening and night shift. */
+export type ShiftName = "day" | "evening" | "night";
+export type Shifts = Partial<Record<ShiftName, [from: string, to: string]>>;
 
 export interface Profile {
   startWeight: number;
@@ -55,6 +66,12 @@ export interface Profile {
   fluid?: number | null;
   steps?: number | null;
   sleep?: number | null;
+  shifts?: Shifts;
+  /** Minutes from waking to the start of a shift, and from its end to sleep. */
+  lead?: number | null;
+  wind?: number | null;
+  /** False leaves movement out of the daily target. */
+  moves?: boolean;
 }
 
 export interface Totals extends Nutrition {
@@ -64,6 +81,7 @@ export interface Totals extends Nutrition {
   steps: number;
   active: number;
   resting?: number | null;
+  vitals?: Vitals;
   workout: number;
   weight: number | null;
   mood: number | null;
@@ -71,7 +89,7 @@ export interface Totals extends Nutrition {
   logged: boolean;
 }
 
-export interface Repeat { key: string; kind: "food" | "drink"; body: Body; count: number }
+export interface Repeat { key: string; kind: "food" | "drink" | "workout"; body: Body; count: number }
 export interface AppleStatus { connected: boolean; last: string | null }
 export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus; hasPassword: boolean }
 export interface State {
@@ -206,8 +224,10 @@ export function cleanBody(kind: Kind, value: unknown): Body {
     body.minutes = minutes;
     const kcal = amount(raw.kcal, 0, 10000);
     const km = amount(raw.km, 0, 500, 2);
+    const met = raw.met ? amount(raw.met, 1, 20, 1) : undefined;
     if (kcal) body.kcal = kcal;
     if (km) body.km = km;
+    if (met) body.met = met;
     body.title ||= "Träning";
   } else if (kind === "weight") {
     const kg = amount(raw.kg, 30, 350, 1);
@@ -220,6 +240,7 @@ export function cleanBody(kind: Kind, value: unknown): Body {
     body.minutes = minutes;
     if (from) body.from = from;
     if (to) body.to = to;
+    if (raw.nap === true) body.nap = true;
     for (const phase of ["deep", "rem", "core", "awake"] as const) {
       const value = amount(raw[phase], 0, 1440);
       if (value) body[phase] = value;
@@ -247,7 +268,12 @@ export function cleanEntry(value: unknown): Entry {
   };
 }
 
-export function cleanDraft(value: unknown): Draft | null {
+/** What an activity adds to the energy the body uses at rest, in whole fives. */
+export const activeEnergy = (met: number, kg: number, minutes: number) => Math.max(0, Math.round((met - 1) * kg * minutes / 60 / 5) * 5);
+/** Where the weight is unknown, the answer says which one it was worked out for. */
+const USUAL_WEIGHT = 75;
+
+export function cleanDraft(value: unknown, weight: number | null = null): Draft | null {
   const raw = record(value);
   const kind = raw.kind as Kind;
   if (!KINDS.includes(kind)) return null;
@@ -262,6 +288,13 @@ export function cleanDraft(value: unknown): Draft | null {
       if (!body.alcohol) Object.assign(body, reconcile(body as Nutrition));
       // No figure at all is not the same as zero.
       if (raw.kcal === undefined && !/vatten/i.test(body.title ?? "")) Object.assign(body, { certainty: "låg", note: "Energin saknas. Fyll i den om drycken har någon." });
+    }
+    if (kind === "workout") {
+      const kg = weight ?? USUAL_WEIGHT, minutes = body.minutes!;
+      // An answer with energy but no effort still tells how hard it was.
+      body.met ??= body.kcal ? round(Math.min(20, Math.max(1, body.kcal * 60 / kg / minutes)), 1) : 4;
+      body.kcal = activeEnergy(body.met, kg, minutes);
+      if (!weight) body.note = [body.note, `Räknat på ${USUAL_WEIGHT} kg.`].filter(Boolean).join(" ");
     }
     const draft: Draft = { kind, body };
     const time = toTime(raw.time);
@@ -289,6 +322,11 @@ export function cleanProfile(value: unknown, today: string): Profile {
   }
   if (!isDay(raw.goalDate) || daysBetween(today, raw.goalDate) < 1) throw new InputError("Välj ett måldatum längre fram.");
   const own = (field: string, min: number, max: number) => raw[field] == null || raw[field] === "" ? null : amount(raw[field], min, max) ?? null;
+  const shifts: Shifts = {};
+  for (const name of ["day", "evening", "night"] as const) {
+    const times = record(raw.shifts)[name];
+    if (Array.isArray(times) && isTime(times[0]) && isTime(times[1]) && times[0] !== times[1]) shifts[name] = [times[0], times[1]];
+  }
   return {
     startWeight: need("startWeight", 35, 350, "Ange din vikt i kilo.", 1),
     startDate: isDay(raw.startDate) ? raw.startDate : today,
@@ -300,6 +338,8 @@ export function cleanProfile(value: unknown, today: string): Profile {
     activity: ([1, 2, 3, 4].includes(Number(raw.activity)) ? Number(raw.activity) : 2) as Profile["activity"],
     kcal: own("kcal", raw.sex === "kvinna" ? 1200 : 1500, 6000), protein: own("protein", 30, 300), fluid: own("fluid", 500, 6000),
     steps: own("steps", 1000, 50000), sleep: own("sleep", 240, 720),
+    ...(Object.keys(shifts).length && { shifts }), lead: own("lead", 15, 300), wind: own("wind", 15, 300),
+    ...(raw.moves === false && { moves: false }),
   };
 }
 
@@ -310,10 +350,30 @@ const zero = (day: string): Totals => ({
   weight: null, mood: null, logged: false,
 });
 
+/** The same run can be typed in and arrive from the watch. Then only the watch's version counts. */
+export function sessions(entries: Entry[]): Entry[] {
+  const all = entries.filter(entry => entry.kind === "workout"), watch = all.filter(entry => entry.source === "apple");
+  const taken = new Set<Entry>();
+  return all.filter(entry => {
+    if (entry.source === "apple") return true;
+    const minutes = entry.body.minutes ?? 0;
+    const twin = watch.find(other => {
+      if (taken.has(other)) return false;
+      const theirs = other.body.minutes ?? 0, apart = Math.abs(minutes - theirs);
+      const sameName = entry.body.title?.toLowerCase() === other.body.title?.toLowerCase();
+      // With another name, the length must fit and the row must be written the same half day.
+      const later = (Date.parse(entry.at) - Date.parse(other.at)) / 3_600_000;
+      return sameName ? apart <= Math.max(5, theirs * 0.25) : apart <= theirs * 0.1 && later > -1 && later < 6;
+    });
+    if (twin) taken.add(twin);
+    return !twin;
+  });
+}
+
 /** Everything the app shows about one day comes from here. */
 export function dayTotals(day: string, entries: Entry[], row?: DayRow | null): Totals {
   const total = zero(day);
-  const sleep = { apple: 0, own: 0 };
+  const sleep = { apple: 0, own: 0, nap: 0 };
   let weighedAt = "", feltAt = "", importedWater = 0;
   for (const { kind, body, source, at } of entries) {
     if (kind === "food" || kind === "drink") {
@@ -322,28 +382,30 @@ export function dayTotals(day: string, entries: Entry[], row?: DayRow | null): T
       if (kind === "food") total.logged = true;
       else if (source === "apple") importedWater = Math.max(importedWater, body.ml ?? 0);
       else if (!body.alcohol) total.fluid += body.ml ?? 0;
-    } else if (kind === "workout") total.workout += body.minutes ?? 0;
-    else if (kind === "sleep") sleep[source === "apple" ? "apple" : "own"] += body.minutes ?? 0;
+    } else if (kind === "sleep") sleep[body.nap ? "nap" : source === "apple" ? "apple" : "own"] += body.minutes ?? 0;
     else if (kind === "weight" && at >= weighedAt) { weighedAt = at; total.weight = body.kg ?? null; }
     else if (kind === "mood" && at >= feltAt) { feltAt = at; total.mood = body.level ?? null; }
   }
   // The same night can be typed in and arrive from the watch. Count it once.
-  total.sleep = Math.max(sleep.apple, sleep.own);
+  total.sleep = Math.max(sleep.apple, sleep.own) + sleep.nap;
+  for (const { body } of sessions(entries)) total.workout += body.minutes ?? 0;
   // A second app may already include the same glasses. A daily sum has no event timestamps.
   total.fluid = Math.max(total.fluid, importedWater);
   total.steps = row?.steps ?? 0;
   total.active = round(Number(row?.active_kcal ?? 0));
   if (row?.resting_hr != null) total.resting = Number(row.resting_hr);
+  const vitals = vitalsOf(row?.more);
+  if (vitals) total.vitals = vitals;
   total.kcal = round(total.kcal);
   for (const key of ["protein", "carbs", "fat", "fiber"] as const) total[key] = round(total[key], 1);
   return total;
 }
 
-/** The meals and drinks logged most in the range, newest version first among equals. */
+/** The meals, drinks and activities logged most in the range, newest version first among equals. */
 export function findRepeats(entries: Entry[], limit = 12): Repeat[] {
   const found = new Map<string, Repeat & { at: string }>();
-  for (const { kind, body, at } of entries) {
-    if ((kind !== "food" && kind !== "drink") || !body.title) continue;
+  for (const { kind, body, at, source } of entries) {
+    if ((kind !== "food" && kind !== "drink" && kind !== "workout") || !body.title || source === "apple") continue;
     if (kind === "drink" && !body.kcal) continue; // Water has its own buttons.
     const key = `${kind}:${body.title.toLowerCase()}`;
     const known = found.get(key);
@@ -381,9 +443,13 @@ export interface Plan {
   tooFast: boolean;
   /** Lowest daily energy the app suggests. */
   floor: number;
+  /** The movement that an ordinary day without training already includes, the way a watch counts it. */
+  everyday: number;
 }
 
 const ACTIVITY = { 1: 1.3, 2: 1.45, 3: 1.6, 4: 1.8 } as const;
+/** About a tenth of the energy goes to digesting food, which a watch does not count as movement. */
+const DIGESTION = 0.1;
 const KCAL_PER_KG = 7700;
 const nearest = (value: number, step: number) => Math.round(value / step) * step;
 
@@ -407,6 +473,7 @@ export function makePlan(profile: Profile, weight: number, today: string): Plan 
     kcal, protein, fat, carbs: Math.max(0, nearest((kcal - protein * 4 - fat * 9) / 4, 5)),
     fluid: profile.fluid ?? (profile.sex === "kvinna" ? 1600 : 2000), steps: profile.steps ?? 8000, sleep: profile.sleep ?? 450,
     burn: nearest(burn, 10), perWeek: round((kcal - burn) * 7 / KCAL_PER_KG, 2), tooFast: wanted > 500 || burn - wanted < floor, floor,
+    everyday: Math.max(0, nearest(burn * (1 - DIGESTION) - resting, 10)),
   };
 }
 
