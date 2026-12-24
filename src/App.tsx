@@ -20,6 +20,7 @@ const AiKartaResultat = lazy(() => import("./pages/AiKartaResultat"));
 import Index from "./pages/Index";
 import Kontakt from "./pages/Kontakt";
 import NotFound from "./pages/NotFound";
+const AiPaket = lazy(() => import("./pages/AiPaket"));
 const Priser = lazy(() => import("./pages/Priser"));
 // Övriga sidor lazy-loadas: huvudbundlen blir betydligt lättare att ladda
 // och parsa på mobil (Core Web Vitals / bounce rate).
@@ -294,6 +295,11 @@ export const seoMap: Record<string, SEOConfig> = {
     description:
       "Se arbeten, projekt och digitala lösningar som Aurora Media har byggt för företag i olika branscher.",
     canonical: "https://auroramedia.se/arbete",
+  },
+  "/ai-paket": {
+    title: "AI-paket för företag – priser och exempel | Aurora Media AB",
+    description: "Välj produkttexter, SEO-koll eller löpande bevakning. Se vad som ingår, jämför priser och be Aurora Media om en offert för ditt företag.",
+    canonical: "https://auroramedia.se/ai-paket",
   },
   "/priser": {
     title: "Priser | Aurora Media AB",
@@ -667,6 +673,7 @@ export const RoutedApp = () => (
               <Route path="/en" element={<EnIndex />} />
               <Route path="/arbete" element={<Arbete />} />
               <Route path="/arbete/:slug" element={<CasePage />} />
+              <Route path="/ai-paket" element={<AiPaket />} />
               <Route path="/priser" element={<Priser />} />
               <Route path="/om" element={<Om />} />
               <Route path="/produkter" element={<Produkter />} />

@@ -46,6 +46,7 @@ const STATIC_ROUTES = [
   { path: "/oppna-siffror", changefreq: "monthly", priority: "0.7" },
   { path: "/produkter", changefreq: "monthly", priority: "0.8" },
   { path: "/process", changefreq: "monthly", priority: "0.8" },
+  { path: "/ai-paket", changefreq: "monthly", priority: "0.85" },
   { path: "/priser", changefreq: "monthly", priority: "0.85" },
   { path: "/om", changefreq: "monthly", priority: "0.75" },
   { path: "/kontakt", changefreq: "monthly", priority: "0.8" },
