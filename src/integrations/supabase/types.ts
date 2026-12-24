@@ -1374,6 +1374,7 @@ export type Database = {
           day: string
           exercise_min: number | null
           km: number | null
+          more: NonNullable<Json>
           resting_hr: number | null
           steps: number | null
           updated_at: string
@@ -1384,6 +1385,7 @@ export type Database = {
           day: string
           exercise_min?: number | null
           km?: number | null
+          more?: NonNullable<Json>
           resting_hr?: number | null
           steps?: number | null
           updated_at?: string
@@ -1393,6 +1395,7 @@ export type Database = {
           day?: string
           exercise_min?: number | null
           km?: number | null
+          more?: NonNullable<Json>
           resting_hr?: number | null
           steps?: number | null
           updated_at?: string
