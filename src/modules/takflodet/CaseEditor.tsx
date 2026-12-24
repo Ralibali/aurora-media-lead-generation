@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Check, Copy, X } from "lucide-react";
 import {
   assistant,
@@ -22,29 +22,77 @@ type Props = {
   today: string;
   close: () => void;
   save: (item: RoofCase) => Promise<void>;
+  verifyContact?: (item: RoofCase) => Promise<boolean>;
 };
 
-function Draft({ text }: { text: string }) {
+function Draft({
+  text,
+  demo,
+  verifyContact,
+}: {
+  text: string;
+  demo?: boolean;
+  verifyContact?: () => Promise<boolean>;
+}) {
   const [message, setMessage] = useState("");
-  const ref = useRef<HTMLTextAreaElement>(null);
+  const [checking, setChecking] = useState(false);
+  const preview = useRef<HTMLTextAreaElement>(null);
+  const active = useRef(false);
+  const copyAvailable = demo || Boolean(verifyContact);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+
   async function copy() {
+    setChecking(true);
+    setMessage("");
     try {
-      await navigator.clipboard.writeText(ref.current!.value);
-      setMessage("Kopierat");
+      if (!demo && !(await verifyContact?.())) {
+        if (active.current) {
+          setMessage("Kunde inte verifiera aktuell kontaktstatus. Uppdatera ärendet och försök igen.");
+        }
+        return;
+      }
+      if (!active.current) return;
+      await navigator.clipboard.writeText(text);
+      if (active.current) setMessage("Kopierat");
     } catch {
-      ref.current?.select();
-      setMessage("Markera och kopiera texten manuellt.");
+      if (!active.current) return;
+      if (demo) {
+        preview.current?.select();
+        setMessage("Markera och kopiera texten manuellt.");
+      } else {
+        setMessage("Kunde inte kopiera. Kontrollera webbläsarens åtkomst till urklippet och försök igen.");
+      }
+    } finally {
+      if (active.current) setChecking(false);
     }
   }
   return (
     <section className="tf-draft">
       <strong>Svarsutkast · granska före användning</strong>
-      <textarea ref={ref} readOnly aria-label="Meddelandeförslag" rows={6} value={text} />
+      {demo ? (
+        <textarea ref={preview} readOnly aria-label="Meddelandeförslag" rows={6} value={text} />
+      ) : (
+        <div
+          className="tf-draft-preview"
+          role="group"
+          aria-label="Meddelandeförslag"
+          onCopy={(event) => event.preventDefault()}
+        >
+          {text}
+        </div>
+      )}
       <div>
-        <button type="button" onClick={copy}>
-          <Copy size={15} /> Kopiera text
+        <button type="button" disabled={checking || !copyAvailable} onClick={copy}>
+          <Copy size={15} /> {checking ? "Kontrollerar…" : "Kopiera text"}
         </button>
-        <small role="status">{message || "Inget skickas automatiskt."}</small>
+        <small role="status">
+          {message || (copyAvailable ? "Inget skickas automatiskt." : "Spara ärendet för att kopiera.")}
+        </small>
       </div>
     </section>
   );
@@ -60,6 +108,7 @@ export default function CaseEditor({
   focusReply,
   stale,
   blockedSinceOpen,
+  verifyContact,
 }: Props) {
   const [item, setItem] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -329,7 +378,14 @@ export default function CaseEditor({
               </div>
             )}
           </section>
-          {!stale && draft && !confirmBlock && <Draft text={draft} key={draft} />}
+          {!stale && draft && !confirmBlock && (
+            <Draft
+              text={draft}
+              key={draft}
+              demo={demo}
+              verifyContact={initial.version > 0 && verifyContact ? () => verifyContact(initial) : undefined}
+            />
+          )}
         </fieldset>
         {!stale && error && <p role="alert">{error}</p>}
         <footer>

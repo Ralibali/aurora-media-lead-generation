@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/integrations/supabase/client";
 import { Worklist } from "./Worklist";
-import type { Board, RoofCase } from "./model";
+import { steps, type Board, type RoofCase } from "./model";
 
 // Password-only pilot. Keep portal credentials separate from the host admin session.
 const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -11,6 +11,69 @@ const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 });
 type CompanyBoard = Board & { company_id: string };
 const noMembership = "Kontot saknar åtkomst till företaget. Kontakta Aurora Media.";
+
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const isoTimestamp =
+  /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:0\d|1[0-5]):[0-5]\d)$/;
+const maxCaseVersion = 2_147_483_647;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && value.length === 36 && uuid.test(value);
+}
+
+function isCalendarDay(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000"))
+    return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function isStoredCase(value: unknown): value is RoofCase {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<RoofCase>;
+  const textFields = [
+    [row.title, 120],
+    [row.customer, 120],
+    [row.phone, 40],
+    [row.email, 254],
+    [row.owner, 80],
+    [row.notes, 3000],
+    [row.reply, 1500],
+  ] as const;
+  return (
+    isUuid(row.id) &&
+    textFields.every(([text, limit]) => typeof text === "string" && Array.from(text).length <= limit) &&
+    Boolean(row.title?.trim()) &&
+    Boolean(row.owner?.trim()) &&
+    isCalendarDay(row.due) &&
+    row.stage !== undefined &&
+    steps.includes(row.stage) &&
+    typeof row.blocked === "boolean" &&
+    (!row.blocked || row.stage === "followed") &&
+    typeof row.version === "number" &&
+    Number.isSafeInteger(row.version) &&
+    row.version > 0 &&
+    row.version <= maxCaseVersion &&
+    typeof row.updated_at === "string" &&
+    isoTimestamp.test(row.updated_at) &&
+    isCalendarDay(row.updated_at.slice(0, 10)) &&
+    Number.isFinite(Date.parse(row.updated_at))
+  );
+}
+
+function isCompanyBoard(value: unknown): value is CompanyBoard {
+  if (!value || typeof value !== "object") return false;
+  const board = value as Partial<CompanyBoard>;
+  return (
+    isUuid(board.company_id) &&
+    typeof board.company === "string" &&
+    Boolean(board.company.trim()) &&
+    Array.from(board.company).length <= 120 &&
+    Array.isArray(board.cases) &&
+    board.cases.every(isStoredCase) &&
+    new Set(board.cases.map((row) => row.id)).size === board.cases.length
+  );
+}
 
 function Login() {
   const [busy, setBusy] = useState(false);
@@ -73,7 +136,7 @@ function Workspace() {
     try {
       const { data, error, status } = await client.rpc("roof_board");
       if (request !== generation.current) return;
-      if (error || !data?.company_id || !Array.isArray(data.cases)) {
+      if (error || !isCompanyBoard(data)) {
         if (status === 401 || status === 403 || error?.message === "no_membership") {
           setBoard(undefined);
           setError(noMembership);
@@ -83,6 +146,7 @@ function Workspace() {
       }
       setBoard(data);
       setError("");
+      return data;
     } catch {
       if (request === generation.current)
         setError("Listan kunde inte uppdateras. Kontrollera anslutningen och försök igen.");
@@ -100,6 +164,14 @@ function Workspace() {
       window.removeEventListener("focus", refresh);
     };
   }, [refresh]);
+
+  async function verifyContact(item: RoofCase) {
+    if (!board || item.version < 1) return false;
+    const fresh = await refresh();
+    if (!fresh || fresh.company_id !== board.company_id) return false;
+    const current = fresh.cases.find((row) => row.id === item.id);
+    return current?.version === item.version && current.blocked === false;
+  }
 
   async function save(item: RoofCase) {
     if (saving.current || !board) throw new Error();
@@ -155,6 +227,7 @@ function Workspace() {
       key={board.company_id}
       board={board}
       save={save}
+      verifyContact={verifyContact}
       reload={refresh}
       logout={logout}
       error={error}

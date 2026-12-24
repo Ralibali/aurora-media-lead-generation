@@ -37,9 +37,17 @@ import path from "node:path";
   });
   const errors = [];
   const denied = new Set();
+  const offline = new Set();
+  const alterBoard = new Map();
   async function start() {
     const p = await br.newPage({ viewport: { width: 390, height: 844 } });
     p.setDefaultTimeout(10000);
+    await p.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText: async (text) => window.roofClipboard.push(text) },
+      });
+      window.roofClipboard = [];
+    });
     p.on("pageerror", (e) => errors.push(String(e)));
     await p.route("**/*", async (r) => {
       const req = r.request(),
@@ -73,6 +81,7 @@ import path from "node:path";
       if (s.startsWith("/rest/v1/rpc/roof_")) {
         const user = req.headers().authorization.substring(7);
         assert.ok(Object.values(users).includes(user));
+        if (offline.has(user) && s.endsWith("roof_board")) return r.abort("failed");
         if (denied.has(user)) return r.fulfill({ status: 403, headers, json: { message: "Forbidden" } });
         const data = req.postDataJSON() || {};
         try {
@@ -88,7 +97,8 @@ import path from "node:path";
               ])
             ).rows[0].r;
           });
-          return r.fulfill({ headers, json: row });
+          const change = s.endsWith("roof_board") && alterBoard.get(user);
+          return r.fulfill({ headers, json: change ? change(row) : row });
         } catch (e) {
           return r.fulfill({ status: 400, headers, json: { code: "P0001", message: e.message } });
         }
@@ -112,6 +122,11 @@ import path from "node:path";
     await a.locator("article").getByText("Formulär från Berg").waitFor();
     await a.locator(".tf-intro button").click();
     await a.getByLabel("Ärende", { exact: true }).fill("Tak i Linköping");
+    await a.locator("dialog select").selectOption("sent");
+    assert.match(await a.getByLabel("Meddelandeförslag").textContent(), /offert för Tak i Linköping/);
+    assert.ok(await a.getByRole("button", { name: "Kopiera text" }).isDisabled());
+    await a.getByText("Spara ärendet för att kopiera.").waitFor();
+    await a.locator("dialog select").selectOption("new");
     await a.getByText("Spara ärende").click();
     await a.locator("article").getByText("Tak i Linköping").waitFor();
     await a.reload();
@@ -139,6 +154,33 @@ import path from "node:path";
     await other.getByLabel("Kundens senaste svar").fill("Ingår hängrännor i priset?");
     await other.getByLabel("Meddelandeförslag").waitFor();
     await other.getByLabel("Intern anteckning").fill("Lokal notering");
+    await other.getByRole("button", { name: "Kopiera text" }).click();
+    await other.getByText("Kopierat", { exact: true }).waitFor();
+    assert.match(await other.evaluate(() => window.roofClipboard.pop()), /hängrännorna/);
+    const invalidBoards = [
+      (row) => { delete row.updated_at; },
+      (row) => { row.updated_at = "2026-02-31T12:00:00+00:00"; },
+      (row) => { row.updated_at = "2026-12-24T12:00:00+16:00"; },
+      (row) => { row.stage = "okänd"; },
+      (row) => { row.phone = null; },
+      (row, board) => { board.cases.push(row); },
+      (row, board) => { board.cases.find((otherCase) => otherCase !== row).version = 2_147_483_648; },
+    ];
+    for (const corrupt of invalidBoards) {
+      alterBoard.set(colleague, (board) => {
+        corrupt(board.cases.find((row) => row.title === "Tak i Linköping"), board);
+        return board;
+      });
+      await other.getByRole("button", { name: "Kopiera text" }).click();
+      await other.getByRole("button", { name: "Kopiera text" }).waitFor();
+      assert.deepEqual(
+        await other.evaluate(() => window.roofClipboard),
+        [],
+        "En ofullständig läsning får inte godkännas",
+      );
+      await other.getByText(/Kunde inte verifiera aktuell kontaktstatus/).waitFor();
+    }
+    alterBoard.delete(colleague);
     const refreshed = other.waitForResponse((response) => response.url().endsWith("/rpc/roof_board"));
     await other.evaluate(() => window.dispatchEvent(new Event("focus")));
     await refreshed;
@@ -154,9 +196,23 @@ import path from "node:path";
     await a.getByRole("checkbox").check();
     await a.getByText("Spara och avsluta").click();
     await a.locator("article").getByText("Kontakt spärrad").waitFor();
-    await other.evaluate(() => window.dispatchEvent(new Event("focus")));
+    // Kollegans flik har fortfarande den gamla ärendeversionen.
+    offline.add(colleague);
+    await other.getByRole("button", { name: "Kopiera text" }).click();
+    const clipboard = () => other.evaluate(() => window.roofClipboard);
+    assert.deepEqual(await clipboard(), [], "Gammalt utkast kopierades vid läsfel");
+    await other.getByText(/Kunde inte verifiera aktuell kontaktstatus/).waitFor();
+    assert.deepEqual(await clipboard(), [], "Läsfel får inte följas av fördröjd kopiering");
+    assert.equal(await other.locator(".tf-draft textarea").count(), 0);
+    assert.equal(
+      await other.getByLabel("Meddelandeförslag").evaluate((preview) => getComputedStyle(preview).userSelect),
+      "none",
+    );
+    offline.delete(colleague);
+    await other.getByRole("button", { name: "Kopiera text" }).click();
     const warning = other.getByRole("alert").filter({ hasText: "Kontakt spärrad" });
     await warning.waitFor();
+    assert.deepEqual(await clipboard(), [], "En bekräftad kontaktspärr måste också stoppa kopiering");
     assert.equal(await other.getByLabel("Intern anteckning").inputValue(), "Lokal notering");
     assert.ok(await warning.evaluate((element) => element === document.activeElement));
     assert.equal(await other.locator(".tf-draft, .tf-advice, input[type=date]").count(), 0);
@@ -169,6 +225,13 @@ import path from "node:path";
     assert.ok(await other.locator("dialog select").isDisabled());
     assert.equal(await other.locator(".tf-draft, input[type=date]").count(), 0);
     await other.getByRole("button", { name: "Avbryt" }).click();
+    await other.locator("article").getByText("Formulär från Berg").click();
+    await other.locator("dialog select").selectOption("sent");
+    await other.getByLabel("Meddelandeförslag").waitFor();
+    await db.query("delete from roof_private.members where user_id = $1", [colleague]);
+    await other.getByRole("button", { name: "Kopiera text" }).click();
+    await other.getByText(/Kontot saknar/).waitFor();
+    assert.deepEqual(await clipboard(), [], "Återkallad åtkomst måste stoppa kopiering");
     denied.add(u);
     await a.getByLabel("Uppdatera ärenden").click();
     await a.getByText(/Kontot saknar/).waitFor();
@@ -188,6 +251,11 @@ import path from "node:path";
     assert.equal(await a.locator("article").count(), 7);
     await a.locator(".tf-intro button").click();
     await a.getByLabel("Ärende", { exact: true }).fill("Demo i Ljungsbro");
+    await a.locator("dialog select").selectOption("sent");
+    await a.getByRole("button", { name: "Kopiera text" }).click();
+    await a.getByText("Kopierat", { exact: true }).waitFor();
+    assert.match(await a.evaluate(() => window.roofClipboard.pop()), /offert för Demo i Ljungsbro/);
+    await a.locator("dialog select").selectOption("new");
     await a.getByText("Spara ärende").click();
     for (const stage of ["new", "visit", "sent", "followed"]) {
       const card = a.locator(".tf-" + stage + " article").filter({ hasText: "Demo i Ljungsbro" });

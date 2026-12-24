@@ -32,6 +32,7 @@ import "./takflodet.css";
 type Props = {
   board: Board;
   save: (row: RoofCase) => Promise<void>;
+  verifyContact?: (row: RoofCase) => Promise<boolean>;
   reset?: () => void;
   logout?: () => void;
   reload?: () => void;
@@ -68,7 +69,7 @@ function dueText(row: RoofCase, today: string) {
   return row.due < today ? "Försenad · " + label : label;
 }
 
-export function Worklist({ board, save, reset, logout, reload, error }: Props) {
+export function Worklist({ board, save, verifyContact, reset, logout, reload, error }: Props) {
   const [today, setToday] = useState(() => stockholmDate());
   const [query, search] = useState("");
   const [owner, filter] = useState("");
@@ -320,6 +321,7 @@ export function Worklist({ board, save, reset, logout, reload, error }: Props) {
           company={board.company}
           close={() => edit(undefined)}
           save={commit}
+          verifyContact={verifyContact}
         />
       )}
       <div role="status" className="tf-notice">

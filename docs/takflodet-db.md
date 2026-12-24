@@ -43,6 +43,8 @@ Den här grenen utökar pilotens ännu ej publicerade grundmigration med `reply`
 
 Kundens senaste svar hålls åtskilt från interna anteckningar. En liten lokal klassificerare jämför svenska ord och ordpar med fiktiva exempel. Datum och kontaktbegränsningar kontrolleras med regler. En fråga ger ett utkast för mänsklig kontroll. Kontrollera alltid den faktiska offerten separat. Medarbetaren granskar och sparar ärendet. Ingen meddelandetjänst är kopplad till utkasten. Kontaktspärren gäller det enskilda ärendet och överlever uppdateringar och äldre klienter. Hantera eventuella bredare kontaktförbud i företagets övriga system. Ingen automatisk återöppning.
 
+I pilotportalen kontrollerar Kopiera text åtkomst, ärendeversion och kontaktspärr vid varje klick. Vid läsfel, återkallad åtkomst eller ny ärendeversion kopieras inget. Pilotens förhandsvisning kan inte markeras för manuell kopiering. Den fiktiva demon använder fortsatt lokal kopiering.
+
 ### Demonstration på två minuter
 
 1. Öppna /portal/takflodet/demo i testbygget. Välj **Prova tre kundsvar**. Fråga vad som ingår i priset. Kontrollera att utkastet lämnar frågan öppen tills någon granskat offerten.

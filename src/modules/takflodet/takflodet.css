@@ -80,7 +80,7 @@
 .tf-line,
 .tf-tools,
 .tf-brand,
-.tf-draft > div {
+.tf-draft > div:not(.tf-draft-preview) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -416,12 +416,18 @@ body:has(.tf-dialog[open]) {
   border-radius: 8px;
   min-width: 0;
 }
-.tf-draft > div {
+.tf-draft > div:not(.tf-draft-preview) {
   margin-top: 10px;
   flex-wrap: wrap;
 }
 .tf .tf-draft textarea {
   font-size: 14px;
+}
+.tf-draft-preview {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  user-select: none;
+  white-space: pre-wrap;
 }
 .tf [role="alert"] {
   padding: 12px;
