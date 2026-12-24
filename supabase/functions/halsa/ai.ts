@@ -1,6 +1,7 @@
 // Hälsa: reads a sentence or a photo and returns rows to confirm. Nothing is saved here.
 import { cleanDraft, type Draft } from "./model.ts";
 
+/** The weight stays here on the server. It turns effort into energy after the AI has answered. */
 export interface AskInput { text: string; image?: string; day: string; time: string; weight: number | null }
 export interface AskResult { drafts: Draft[]; message: string }
 
@@ -15,8 +16,8 @@ Tolka vardagssvenska, talspråk, felskrivningar, antal i ord, decimalkomma, brå
 Dela upp innehållet i rader:
 - food: en rad per måltid. Lägg varje del av måltiden i items med gram som maten äts, alltså tillagad vikt.
 - drink: en rad per dryck med ml, och kcal, protein, carbs och fat för hela mängden. Räkna med mjölk, grädde, socker och alkohol. Bara vatten, lightläsk, svart kaffe och te utan tillbehör har 0 kcal. Sätt alcohol till true för öl, vin och sprit.
-- workout: titel, minutes, km om det framgår, och kcal räknat på personens vikt.
-- weight: kg. sleep: minutes sovtid, samt from och to om klockslag nämns. mood: level 1 (mycket dåligt) till 5 (mycket bra), bara när personen säger hur hen mår.
+- workout: allt personen gjort med kroppen, från idrott och promenader till hushållsarbete, lek och sådant som är privat. Ange en kort saklig titel med personens egna ord, minutes, km om det framgår, och met enligt Compendium of Physical Activities för den ansträngning som beskrivs. Sätt kcal till 0, för appen räknar energin. Saknas längden, anta en vanlig längd och skriv det i note. Kommentera aldrig valet av aktivitet. Arbetspass och stillasittande är vardag och ska inte bli en rad.
+- weight: kg. sleep: minutes sovtid, samt from och to om klockslag nämns. "Gick och la mig 21 och vaknade 07" är sleep med from 21:00, to 07:00 och minutes 600. En tupplur får nap true. mood: level 1 (mycket dåligt) till 5 (mycket bra), bara när personen säger hur hen mår.
 
 Så räknar du mat:
 - Saknas mängd, utgå från en vanlig svensk portion och skriv antagandet i note.
@@ -27,7 +28,7 @@ Så räknar du mat:
 - certainty: hög när både innehåll och mängd är kända, medel vid en rimlig uppskattning, låg när mycket är gissat.
 - note: högst en kort mening om det antagande som påverkar mest. Lämna tom annars.
 
-Tid: sätt time (HH:MM) och days_ago bara när personen själv anger en annan tid eller dag.
+Tid: sätt time (HH:MM) och days_ago bara när personen själv anger en annan tid eller dag. Ett klockslag senare än nu gäller dagen före.
 Titlar är korta, till exempel "Kyckling med ris" eller "Kaffe med mjölk".
 Finns inget att logga, lämna entries tom och skriv i message vad som behövs. Hitta aldrig på något.
 Lämna annars message tom. Skriv aldrig att något är loggat eller sparat, för personen ska först godkänna raderna.
@@ -48,7 +49,7 @@ export const SCHEMA = {
           title: string, note: string, certainty: { type: "string", enum: ["hög", "medel", "låg"] },
           time: string, days_ago: number,
           items: { type: "array", items: { type: "object", properties: { name: string, grams: number, ...nutrition }, required: ["name", "grams", "kcal", "protein", "carbs", "fat"] } },
-          ...nutrition, ml: number, alcohol: { type: "boolean" }, minutes: number, km: number, kg: number, from: string, to: string, level: number,
+          ...nutrition, ml: number, alcohol: { type: "boolean" }, minutes: number, km: number, met: number, kg: number, from: string, to: string, nap: { type: "boolean" }, level: number,
         },
         // Asked for on every row, or the energy in a latte is easily left out.
         required: ["kind", "title", "kcal"],
@@ -60,12 +61,12 @@ export const SCHEMA = {
 };
 
 export const question = (input: AskInput) =>
-  `Datum ${input.day}, klockan ${input.time}. Personens vikt: ${input.weight ? `${input.weight} kg` : "okänd"}.\n` +
+  `Datum ${input.day}, klockan ${input.time}.\n` +
   (input.text ? `Personen skriver: """${input.text}"""` : "Personen skickar bara en bild. Räkna ut det som syns.");
 
-export function cleanAnswer(value: unknown): AskResult {
+export function cleanAnswer(value: unknown, weight: number | null = null): AskResult {
   const raw = value && typeof value === "object" ? value as { entries?: unknown; message?: unknown } : {};
-  const drafts = (Array.isArray(raw.entries) ? raw.entries : []).slice(0, 12).map(cleanDraft).filter((draft): draft is Draft => !!draft);
+  const drafts = (Array.isArray(raw.entries) ? raw.entries : []).slice(0, 12).map(entry => cleanDraft(entry, weight)).filter((draft): draft is Draft => !!draft);
   const message = typeof raw.message === "string" ? raw.message.trim().slice(0, 400) : "";
   // Beside rows to confirm, a message is only small talk, unless it tells where to get help.
   return { drafts, message: drafts.length && !/112|1177|90101/.test(message) ? "" : message };
@@ -108,7 +109,7 @@ export async function ask(input: AskInput, key: string | undefined, send: typeof
       const args = call?.tool_calls?.[0]?.function?.arguments ?? call?.content;
       const parsed = typeof args === "string" ? JSON.parse(args.replace(/^```(?:json)?\s*|\s*```$/g, "")) : args;
       if (parsed && Array.isArray(parsed.entries)) {
-        const answer = cleanAnswer(parsed);
+        const answer = cleanAnswer(parsed, input.weight);
         if (answer.drafts.length || answer.message) return answer;
       }
     } catch { /* An unreadable answer counts as a failed try. */ }

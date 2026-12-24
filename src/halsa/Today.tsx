@@ -1,14 +1,17 @@
 // One day: the bead ring, then a card for each thing that is tracked.
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { addDays, format, type Entry, type Kind, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
+import { addDays, format, sessions, type Entry, type Kind, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { AddSheet, EditSheet, MoodPicker, Rows, toEntry } from "./Editor";
+import { BodyCard } from "./BodyCard";
 import { DayStart } from "./DayStart";
+import type { Movement } from "./movement";
 import { cleanRoster, workDay, type Slot } from "./roster";
 import { Schedule } from "./Schedule";
 import { recall, remember } from "./storage";
 import { Ring } from "./Ring";
 import { useStore, type Store } from "./store";
+import { TargetSheet } from "./Target";
 import { dayName, duration, kilos, litres, longDate, monday, timeOf } from "./time";
 import { parse, Sheet, Stepper } from "./ui";
 
@@ -64,7 +67,11 @@ function StepsSheet({ store, onClose, steps }: { store: Store; onClose: () => vo
 
 const GLASSES = [{ ml: 200, label: "2 dl" }, { ml: 330, label: "33 cl" }, { ml: 500, label: "5 dl" }];
 
-export function Today({ store, state, plan, total, onSettings, onLog }: { store: Store; state: State; plan: Plan; total: Totals; onSettings: () => void; onLog: () => void }) {
+/** `plan` is for this day, with movement. `base` is the same every day. */
+export function Today({ store, state, plan, base, moved, total, onSettings, onLog }: {
+  store: Store; state: State; plan: Plan; base: Plan; moved: Movement; total: Totals; onSettings: () => void; onLog: () => void;
+}) {
+  const [target, setTarget] = useState(false);
   const { view, today, now } = useStore(store);
   const [roster, setRoster] = useState(() => cleanRoster(recall<Slot[]>("roster")));
   const [scheduleDay, schedule] = useState<string | null>(null);
@@ -83,7 +90,7 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
   const [adding, setAdding] = useState<Kind | "steps" | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const of = (kind: Kind) => state.entries.filter(entry => entry.kind === kind);
-  const left = plan.kcal - total.kcal;
+  const left = plan.kcal - total.kcal, counted = new Set(sessions(state.entries).map(entry => entry.id));
   const meals = state.entries.filter(entry => entry.kind === "food" || (entry.kind === "drink" && entry.body.kcal));
   const night = of("sleep").find(entry => entry.body.minutes === total.sleep && entry.source === "apple") ??
     of("sleep").find(entry => entry.body.minutes === total.sleep) ?? of("sleep")[0];
@@ -98,8 +105,9 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
 
   return <>
     <Week store={store} rows={roster} schedule={schedule} />
-    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} totals={quiet ? [] : state.totals} now={new Date(now)} save={save} close={() => schedule(null)}/>}
-    {current && <DayStart key={today} state={state} store={store} plan={plan} total={total}
+    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} totals={quiet ? [] : state.totals} now={new Date(now)} save={save} close={() => schedule(null)}
+      shifts={state.profile?.shifts} onShifts={shifts => store.change({ type: "profile", profile: { ...state.profile!, shifts } })} />}
+    {current && <DayStart key={today} state={state} store={store} plan={plan} base={base} total={total} rows={roster}
       work={workDay(roster, new Date(now))} onSchedule={() => schedule(today)} onFeel={feel} quiet={quiet} toggle={toggle}
       onSettings={onSettings} onLog={onLog} onWater={() => water(200)} />}
     {!quiet && <>
@@ -109,9 +117,13 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
         { tone: "food", value: total.kcal / plan.kcal }, { tone: "fluid", value: total.fluid / plan.fluid },
         { tone: "steps", value: total.steps / plan.steps }, { tone: "sleep", value: total.sleep / plan.sleep },
       ]}>
-      <b className="dots">{format(Math.abs(left))}</b>
-      <span>{left < 0 ? "kcal över dagsmålet" : "kcal kvar"}</span>
+      <button type="button" className="ring-target" onClick={() => setTarget(true)} aria-label={`${format(Math.abs(left))} kcal ${left < 0 ? "över dagsmålet" : "kvar"}${moved.extra ? `, med ${format(moved.extra)} för rörelse` : ""}. Visa hur målet räknas`}>
+        <b className="dots">{format(Math.abs(left))}</b>
+        <span>{left < 0 ? "kcal över dagsmålet" : "kcal kvar"}</span>
+        <small>{moved.extra ? `+${format(moved.extra)} rörelse` : "Så räknas det"}</small>
+      </button>
     </Ring>
+    {target && <TargetSheet store={store} profile={state.profile!} base={base} moved={moved} eaten={total.kcal} onClose={() => setTarget(false)} />}
 
     <div className="cards">
       <section className="card water" aria-label="Vätska">
@@ -126,12 +138,12 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
         </div>
       </section>
 
-      <button type="button" className="card" onClick={() => night ? setEditing(night) : setAdding("sleep")}>
+      <button type="button" className="card" onClick={() => night ? setEditing(night) : onLog()}>
         <span className="card-name tone-sleep">Sömn</span>
         {total.sleep ? <><span className="hours"><b className="dots">{Math.floor(total.sleep / 60)}</b>h<b className="dots">{total.sleep % 60}</b>min</span>
           <span className="card-goal">{night?.body.from && night.body.to && night.body.minutes === total.sleep ? `${night.body.from} till ${night.body.to}` : `av ${duration(plan.sleep)}`}</span>
           {!!phases?.length && <span className="phases" aria-label={`Djup ${duration(night.body.deep ?? 0)}, REM ${duration(night.body.rem ?? 0)}, kärna ${duration(night.body.core ?? 0)}`}>{phases.map(phase => <i key={phase} className={phase} style={{ flexGrow: night.body[phase] }} />)}</span>}
-        </> : <span className="card-empty">{state.apple.connected ? "Inväntar sömn" : "Lägg in sömn"}</span>}
+        </> : <span className="card-empty">{state.apple.connected ? "Inväntar klockan, eller skriv själv" : "Skriv när du sov"}</span>}
       </button>
 
       <button type="button" className="card" onClick={() => setAdding("steps")}>
@@ -150,6 +162,8 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
         <button type="button" className="add" onClick={onLog}><Plus size={18} /> {meals.length ? "Lägg till mer" : "Lägg till dagens första mål"}</button>
       </section>
 
+      <BodyCard state={state} total={total} />
+
       <button type="button" className="card" onClick={() => setAdding("weight")}>
         <span className="card-name">Vikt</span>
         {weight ? <><b className="dots">{format(weight.kg, 1)}</b>
@@ -158,12 +172,12 @@ export function Today({ store, state, plan, total, onSettings, onLog }: { store:
         </> : <span className="card-empty">Väg dig</span>}
       </button>
 
-      <section className="card" aria-label="Träning">
-        <span className="card-name">Träning</span>
+      <section className="card" aria-label="Aktivitet">
+        <span className="card-name">Aktivitet</span>
         <ul className="sessions">
-          {of("workout").map(entry => <li key={entry.id}><button type="button" onClick={() => setEditing(entry)}>{entry.body.title}<small>{format(entry.body.minutes ?? 0)} min{entry.body.km ? `, ${format(entry.body.km, 1)} km` : ""}</small></button></li>)}
+          {of("workout").map(entry => <li key={entry.id}><button type="button" onClick={() => setEditing(entry)}>{entry.body.title}<small>{format(entry.body.minutes ?? 0)} min{entry.body.km ? `, ${format(entry.body.km, 1)} km` : ""}{counted.has(entry.id) ? entry.body.kcal ? `, ${format(entry.body.kcal)} kcal` : "" : ", räknas från klockan"}</small></button></li>)}
         </ul>
-        <button type="button" className="add" onClick={() => setAdding("workout")}><Plus size={18} /> Lägg till pass</button>
+        <button type="button" className="add" onClick={onLog}><Plus size={18} /> Lägg till</button>
       </section>
 
       {!current && <section className="card wide" aria-label="Mående">

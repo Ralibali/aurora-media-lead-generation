@@ -16,7 +16,8 @@ const hour = 3600000;
 function wakeTime(entries: Entry[], now: Date) {
   const day = dayOf(now);
   // A delayed sync may report a future end time. Use only a completed sleep on this date.
-  return entries.filter(e => e.kind === "sleep" && e.day === day && isTime(e.body.to) && e.body.minutes > 0)
+  // A nap is not a new morning.
+  return entries.filter(e => e.kind === "sleep" && !e.body.nap && e.day === day && isTime(e.body.to) && e.body.minutes > 0)
     .map(e => ({ at: +new Date(`${day}T${e.body.to}:00`), source: e.source }))
     .filter(e => e.at <= +now).sort((a, b) => b.at - a.at)[0];
 }

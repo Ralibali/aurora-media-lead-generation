@@ -15,7 +15,20 @@ export const sources = {
   move: ["Folkhälsomyndigheten · Rörelse", "https://www.folkhalsomyndigheten.se/vara-amnesomraden/fysisk-aktivitet-och-stillasittande/om-fysisk-aktivitet-och-stillasittande/riktlinjer-och-rekommendationer-for-fysisk-aktivitet-och-stillasittande/"],
   pause: ["1177 · Återhämtning", "https://www.1177.se/Stockholm/liv--halsa/stresshantering-och-somn/vad-kan-jag-gora-for-att-minska-stress/"],
   watch: ["Apple · Dina hälsodata", "https://support.apple.com/sv-se/108779"],
+  vitals: ["Apple · Vitalparametrar", "https://support.apple.com/sv-se/guide/watch/apd15aa7ed96"],
+  heart: ["Apple · Hälsofunktioner på Apple Watch", "https://support.apple.com/sv-se/guide/watch/apd7941a2f19"],
+  low: ["1177 · Att må dåligt", "https://www.1177.se/liv--halsa/psykisk-halsa/att-ma-daligt/"],
+  shiftSleep: ["Stockholms universitet · Sömn och skiftarbete", "https://www.su.se/enheter/skiftarbetaren---forskningsprojekt/om-projektet/somn-och-trotthet"],
+  schedule: ["Stockholms universitet · Schemats betydelse", "https://www.su.se/enheter/skiftarbetaren---forskningsprojekt/om-projektet/schemats-betydelse"],
+  daylight: ["Stockholms universitet · Dygnsrytm och dagsljus", "https://www.su.se/enheter/skiftarbetaren---forskningsprojekt/om-projektet/dygnsrytmer-och-dagsljus"],
+  firstNight: ["BMJ · Sömn inför nattpass (engelska)", "https://www.bmj.com/content/360/bmj.j5637"],
+  nights: ["NIOSH · Sömn efter nattpass (engelska)", "https://www.cdc.gov/niosh/work-hour-training-for-nurses/longhours/mod9/05.html"],
+  nap: ["NIOSH · Så länge ska du vila (engelska)", "https://www.cdc.gov/niosh/work-hour-training-for-nurses/longhours/mod7/05.html"],
+  drowsy: ["NIOSH · När du är för trött (engelska)", "https://www.cdc.gov/niosh/work-hour-training-for-nurses/longhours/mod2/23.html"],
+  lastNight: ["The Sleep Charity · Skiftarbete (engelska)", "https://thesleepcharity.org.uk/information-support/adults/shift-work/"],
+  coffee: ["Koffein sex timmar före sömnen, Drake m.fl. 2013 (engelska)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3805807"],
 } as const;
+export type SourceKey = keyof typeof sources;
 export type Topic = "sleep" | "water" | "meal" | "move" | "mood" | "watch";
 export type Advice = { topic: Topic; title: string; why: string; tip: string; source: keyof typeof sources };
 export const topics: Record<Topic, string> = { sleep: "Sömn", water: "Dryck", meal: "Mat", move: "Rörelse", mood: "Paus", watch: "Klockan" };

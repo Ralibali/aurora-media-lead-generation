@@ -67,7 +67,7 @@ export function workDay(roster: Slot[], now: Date) {
   const following = active ? visible : showingShift ? all.find(s => startKey(s) > startKey(visible)) : off || justEnded ? visible : undefined;
   const detail = showingShift && tentative && !active ? "Tiden är osäker · ändra när du vill" :
     following ? `Nästa · ${relativeDay(following.day, day)} ${times(following)}` :
-    active || off || justEnded || showingShift ? "Visa mitt schema" : visible ? "Nästa inlagda pass" : "Se hur du jobbar framöver";
+    active || off || justEnded || showingShift ? "Visa mitt schema" : visible ? "Nästa inlagda pass" : "Då får du sovtider efter varje pass";
   return { day, active, next, previous, justEnded, off, main, detail, tentative };
 }
 export type WorkDay = ReturnType<typeof workDay>;

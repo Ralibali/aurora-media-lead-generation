@@ -5,6 +5,7 @@ import { BarChart, WeightChart, type Bar } from "./Charts";
 import { useStore, type Store } from "./store";
 import { clock, dayOf, duration, fullDate, kilos, litres, longDate, shortDate } from "./time";
 import { Choices, MOODS } from "./ui";
+import { BODY, readBody } from "./vitals";
 
 const RANGES = [{ value: 29, label: "30 dagar" }, { value: 90, label: "90 dagar" }, { value: 364, label: "1 år" }];
 
@@ -38,8 +39,8 @@ const COLUMNS: { title: string; value: (day: Totals) => string }[] = [
   { title: "Vikt", value: day => day.weight ? format(day.weight, 1) : "" }, { title: "Kcal", value: day => day.logged ? format(day.kcal) : "" },
   { title: "Protein", value: day => day.logged ? `${format(day.protein)} g` : "" }, { title: "Vätska", value: day => day.fluid ? `${format(day.fluid / 1000, 1)} l` : "" },
   { title: "Sömn", value: day => day.sleep ? clock(day.sleep) : "" }, { title: "Steg", value: day => day.steps ? format(day.steps) : "" },
-  { title: "Vilopuls", value: day => day.resting ? `${day.resting} bpm` : "" },
-  { title: "Pass", value: day => day.workout ? `${format(day.workout)} min` : "" }, { title: "Mående", value: day => MOODS.find(mood => mood.level === day.mood)?.label ?? "" },
+  { title: "Vilopuls", value: day => day.resting ? `${day.resting} bpm` : "" }, { title: "HRV", value: day => day.vitals?.hrv ? `${format(day.vitals.hrv)} ms` : "" },
+  { title: "Aktivitet", value: day => day.workout ? `${format(day.workout)} min` : "" }, { title: "Mående", value: day => MOODS.find(mood => mood.level === day.mood)?.label ?? "" },
 ];
 
 export function Journey({ store, state, plan }: { store: Store; state: State; plan: Plan }) {
@@ -84,13 +85,15 @@ export function Journey({ store, state, plan }: { store: Store; state: State; pl
       <Choices hidden label="Period" options={RANGES} value={range} onChange={value => setRange(value)} />
       <div className={loading && state.from > from ? "charts dim" : "charts"}>
         <section className="card wide"><WeightChart points={shown} goal={profile.goalWeight} from={from} to={today} /></section>
-        <section className="card wide"><BarChart title="Mat" tone="food" goal={plan.kcal} show={value => `${format(value)} kcal`} {...chart(day => day.logged ? day.kcal : null)} /></section>
+        <section className="card wide"><BarChart title="Mat" tone="food" goal={plan.kcal} show={value => `${format(value)} kcal`} {...chart(day => day.logged ? day.kcal : null)} /><p className="hint">Linjen är ditt grundmål. Rörelse läggs till dag för dag under Idag.</p></section>
         <section className="card wide"><BarChart title="Protein" tone="food" goal={plan.protein} show={value => `${format(value)} g`} {...chart(day => day.logged ? day.protein : null)} /></section>
         <section className="card wide"><BarChart title="Sömn" tone="sleep" goal={plan.sleep} show={duration} {...chart(day => day.sleep)} /></section>
         <section className="card wide"><BarChart title="Vätska" tone="fluid" goal={plan.fluid} show={value => `${litres(Math.round(value / 100) * 100)} l`} {...chart(day => day.fluid)} /></section>
         <section className="card wide"><BarChart title="Steg" tone="steps" goal={plan.steps} show={value => format(value)} {...chart(day => day.steps)} /></section>
         {state.totals.some(d => d.resting) && <section className="card wide"><BarChart title="Vilopuls" tone="sleep" show={value => `${format(value)} slag/min`} {...chart(day => day.resting ?? 0)} /></section>}
-        <section className="card wide"><BarChart title="Träning" tone="steps" show={value => `${format(value)} min`} {...chart(day => day.workout)} /></section>
+        {BODY.filter(({ key }) => key !== "resting" && key !== "walkPulse" && totals.some(day => readBody(day, key))).map(({ key, label, unit, decimals }) =>
+          <section key={key} className="card wide"><BarChart title={label} tone={key === "daylight" ? "steps" : "sleep"} show={value => `${format(value, decimals)} ${unit}`} {...chart(day => readBody(day, key) ?? null)} /></section>)}
+        <section className="card wide"><BarChart title="Aktivitet" tone="steps" show={value => `${format(value)} min`} {...chart(day => day.workout)} /></section>
         <section className="card wide"><BarChart title="Mående" tone="mood" show={value => MOODS[Math.round(value) - 1]?.label ?? ""} {...chart(day => day.mood)} /></section>
       </div>
       <details className="card wide">

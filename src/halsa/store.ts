@@ -139,7 +139,7 @@ export class Store {
     clearTimeout(this.timer);
     const pending = this.backend.logout(false);
     this.queue = []; this.server = null; this.seen.clear();
-    forget("queue", "state", "draft", "portions", "meals", "routine", "roster", "companion", "quiet-day", "rhythm");
+    forget("queue", "state", "draft", "portions", "meals", "routine", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed");
     this.set({ signedIn: false, state: null, message: null, loading: false });
     await pending;
   }
@@ -164,6 +164,12 @@ export class Store {
       this.set({ offline: false, now: Date.now() });
     } catch (error) { if (id === this.read) this.fail(error); }
     finally { if (id === this.read) this.set({ loading: false }); }
+  }
+
+  /** Fetches because the owner asked for it. True when the server answered. */
+  async fetchNow() {
+    await this.refresh();
+    return this.snapshot.signedIn && !this.snapshot.offline;
   }
 
   private accept(state: State, view: View) {
@@ -229,7 +235,7 @@ export class Store {
 
   private fail(error: unknown) {
     if (error instanceof BackendError && error.status === 401) {
-      this.server = null; this.seen.clear(); forget("state", "roster", "companion", "quiet-day", "rhythm");
+      this.server = null; this.seen.clear(); forget("state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed");
       this.set({ signedIn: false, state: null, loading: false, message: null });
     }
     else this.set({ offline: true });
