@@ -1,0 +1,542 @@
+[
+  {
+    "slug": "ofakturerade-korningar",
+    "sector": "Transport",
+    "title": "Hitta ofakturerade körningar",
+    "summary": "Stäm av avslutade körningar mot fakturarader och utkast. Se vilka uppdrag som saknar en träff och vilka som behöver granskas separat.",
+    "steps": [
+      "Ta ut avslutade körningar för en kund och en period. Behåll ordernummer och datum för utförd körning.",
+      "Hämta fakturarader och öppna utkast för samma kund, även från följande fakturaperiod. Matcha på exakt ordernummer.",
+      "Dela upp listan i fakturerat, utkast och saknad träff. Kontrollera samlingsfakturor och krediter innan du går vidare."
+    ],
+    "input": "Körningarna K41, K42 och K43 är klara. Faktura F8 innehåller K41. K42 ligger i utkast U3.",
+    "output": "K43 saknar träff. Kontrollera om körningen ingår i en samlingsfaktura. K42 ligger redan i U3 och K41 finns på F8.",
+    "stop": "En saknad träff räcker aldrig som fakturaunderlag. Låt ekonomiavdelningen godkänna varje avvikelse.",
+    "metric": "Antal körningar som ekonomiavdelningen bekräftar saknas på faktura.",
+    "prompt": "Matcha [avslutade körningar] mot [fakturarader och utkast] per kund och ordernummer. Visa referens för varje träff. Särredovisa oklarheter och krediter för granskning. Skapa inga fakturor.",
+    "minutes": 15,
+    "volume": 8
+  },
+  {
+    "slug": "vantetid-vid-lossning",
+    "sector": "Transport",
+    "title": "Kontrollera väntetid vid lossning",
+    "summary": "Jämför tidsstämplar från mottagningen med avtalad fri väntetid. Få ett underlag för samtalet om eventuella tillägg.",
+    "steps": [
+      "Välj ett uppdrag och läs vilken händelse som startar väntetiden enligt just det avtalet.",
+      "Plocka fram bekräftad ankomst och start för lossning. Räkna bort avtalade fria minuter och eventuella avbrott.",
+      "Lägg tidsstämplarna bredvid villkoret och kontrollera om ett väntetillägg redan finns på körordern."
+    ],
+    "input": "Enligt avtal börjar väntan vid incheckning. Incheckning 08.10, lossning 08.55, fri väntetid 30 minuter. Inga avbrott.",
+    "output": "Väntan var 45 minuter. 15 minuter ligger utanför den fria tiden. Kontrollera tilläggsraden på körordern.",
+    "stop": "Saknas kvitterad ankomst eller rätt avtalsversion ska trafikledaren reda ut det först.",
+    "metric": "Antal väntetider som gått att styrka med två tidsstämplar och avtalsvillkor.",
+    "prompt": "Beräkna väntetid ur [tidslogg] enligt [avtalsutdrag]. Visa tidsintervallet, avdragen och återstående minuter. Markera saknade uppgifter. Lämna bedömning av debitering till trafikledaren.",
+    "minutes": 6,
+    "volume": 25
+  },
+  {
+    "slug": "kororder-fran-mejl",
+    "sector": "Transport",
+    "title": "Gör ett körorderutkast av ett mejl",
+    "summary": "Läs ut gods, tidsfönster och lastkrav ur en bokningsförfrågan. Få en kort lista på frågor att lösa innan ni fördelar körningen.",
+    "steps": [
+      "Skapa en mall med platskoder, datum, tider, antal kollin, vikt och krav på lastutrustning.",
+      "Använd en avidentifierad förfrågan och låt varje ifyllt fält följas av motsvarande rad ur texten.",
+      "Granska tomma fält och motsägelser. För över uppgifterna till körordern först när trafikledaren har bekräftat dem."
+    ],
+    "input": "Hämta tre pallar vid depå B den 12 maj före kl. 10. Leverera till depå C samma dag. Bakgavellyft krävs.",
+    "output": "Utkast för 12 maj, depå B till C, tre pallar med bakgavellyft. Hämtning före kl. 10. Vikt och mottagningstid saknas.",
+    "stop": "Tilldela inget fordon innan vikt och mottagningstid har bekräftats.",
+    "metric": "Andel förfrågningar där alla obligatoriska fält är klara före tilldelning.",
+    "prompt": "Använd [bokningsmejl] som underlag för [körordermall]. Ange stöd i texten för varje uppgift. Gör en frågelista för tomma fält. Spara som textutkast här utan att boka eller skicka.",
+    "minutes": 5,
+    "volume": 45
+  },
+  {
+    "slug": "returfrakt",
+    "sector": "Transport",
+    "title": "Matcha returlaster med lediga fordon",
+    "summary": "Hitta en möjlig last till hemresan genom att jämföra destination, lastutrymme och tidsfönster med planerade returresor.",
+    "steps": [
+      "Lista planerade returer med startort, slutort, tidigaste avgång, ledig vikt och antal pallplatser.",
+      "Filtrera bort förfrågningar som kräver fler platser eller högre lastvikt än fordonet medger.",
+      "Jämför återstående hämtningstider med faktisk körtid till lastplatsen. Visa omvägen för trafikledaren."
+    ],
+    "input": "En retur från Örebro till Linköping har fyra pallplatser och 900 kg ledigt. Last A väger 950 kg på tre pallar. B väger 700 kg på fyra.",
+    "output": "B ryms enligt vikt och pallantal. Kontrollera tid till upphämtning. A överskrider ledig vikt med 50 kg.",
+    "stop": "Innan ett uppdrag accepteras behöver trafikledaren kontrollera tidsplan, fordonskrav och förarens arbetstid.",
+    "metric": "Andel hemresor som faktiskt genomförs med returlast.",
+    "prompt": "Jämför [returer] med [lastförfrågningar]. Ange marginal för vikt och pallplatser samt eventuell omväg. Markera okända tider. Föreslå kandidater för manuell planering och boka ingenting.",
+    "minutes": 10,
+    "volume": 10
+  },
+  {
+    "slug": "leveransbevis",
+    "sector": "Transport",
+    "title": "Sortera leveransbevis per stopp",
+    "summary": "Knyt varje kvittens till rätt stopp på körordern och upptäck vilka leveranser som behöver kompletteras innan underlaget arkiveras.",
+    "steps": [
+      "Exportera stoppens ordningsnummer och körorderns id. Använd kopior av kvittenser utan namn eller underskrifter.",
+      "Läs av båda numren och jämför dem med stopplistan. Håll dubbletter skilda från saknade dokument.",
+      "Ge trafikledaren en lista med berörda stopp, dokumentets filnamn och den uppgift som behöver styrkas."
+    ],
+    "input": "Körorder R9 har stopp 1, 2 och 3. Filerna A och B gäller stopp 1. Fil C gäller stopp 3.",
+    "output": "R9 saknar belägg för stopp 2. Stopp 1 har två filer att jämföra. Stopp 3 har en träff i fil C.",
+    "stop": "En oläslig referens kräver manuell kontroll. Behåll båda filerna tills en person jämfört innehållet.",
+    "metric": "Antal stopp med fullständigt leveransbevis vid dagens slut.",
+    "prompt": "Jämför [stopplista] och [avlästa dokumentreferenser] på körorder och stoppnummer. Lista filerna per stopp och markera dubbletter, oläsliga nummer och luckor. Ändra inga dokument.",
+    "minutes": 8,
+    "volume": 18
+  },
+  {
+    "slug": "evenemangsbevakning",
+    "sector": "Boende",
+    "title": "Hitta helger med stora evenemang",
+    "summary": "Jämför arrangörernas datum med bokningskalendern. Välj vilka helger som behöver en egen boendeguide eller en väntelista.",
+    "steps": [
+      "Välj en radie runt boendet. Hämta ort och datum från varje arrangör och spara källan med kontrolldatum.",
+      "Räkna ut vilka nätter en besökare kan behöva, även natten före en tidig start. Kontrollera ledigheten för hela vistelsen.",
+      "Skriv ett kort utkast med avstånd och bokningslänk. Vid fullbeläggning kan värden i stället erbjuda bevakning av återbud."
+    ],
+    "input": "En cup börjar lördag 14 juni kl. 08 och slutar söndag 15 juni. Stuga A är ledig båda nätterna. B är ledig först på lördagen.",
+    "output": "Föreslå Stuga A för ankomst fredag 13 juni och avresa söndag 15 juni. B passar bara en kortare vistelse.",
+    "stop": "Värden behöver bekräfta tävlingsdatum och aktuell ledighet innan guiden publiceras.",
+    "metric": "Antal genomförda bokningar som kan knytas till evenemangsguiden.",
+    "prompt": "Använd [bekräftade evenemang med källor] och [lediga nätter per boende]. Föreslå ankomst och avresa med hänsyn till starttiden. Ange källa och vad värden ska kontrollera. Publicera inget.",
+    "minutes": 20,
+    "volume": 4
+  },
+  {
+    "slug": "aterbud",
+    "sector": "Boende",
+    "title": "Matcha återbud med önskade datum",
+    "summary": "Kontrollera om ett återbud täcker hela det datumintervall som någon bett att få bevaka. Ta hänsyn till gästantal och önskemål.",
+    "steps": [
+      "Använd anonyma bevakningsnummer med datum, antal gäster och obligatoriska krav. Ta bort utgångna bevakningar.",
+      "Jämför varje efterfrågad natt med den lediga enheten. Utcheckningsdagen kräver ingen ytterligare natt.",
+      "Kontrollera minsta vistelse och om samma bevakning redan fått besked om just detta återbud."
+    ],
+    "input": "En stuga för fyra blir ledig 3–5 juli. Bevakning A gäller tre gäster 3–5 juli och B två gäster 3–6 juli.",
+    "output": "A matchar båda nätterna. För B saknas natten mellan 5 och 6 juli.",
+    "stop": "Kontrollera ledigheten på nytt och att gästen fortfarande vill få besked. En träff är ingen reservation.",
+    "metric": "Andel avbokade nätter som bokas på nytt via återbudsbevakningen.",
+    "prompt": "Jämför [återbud] med [aktiva bevakningar]. Kräv sammanhängande nätter, rätt kapacitet och alla angivna villkor. Visa bara bevakningsnummer och skäl. Skicka inga meddelanden.",
+    "minutes": 4,
+    "volume": 12
+  },
+  {
+    "slug": "stadlista",
+    "sector": "Boende",
+    "title": "Planera städning mellan gäster",
+    "summary": "Samla avresor och nya ankomster i en städlista. Se vilka byten som har kortast arbetstid och var det behövs extra hjälp.",
+    "steps": [
+      "Hämta dagens avresor och ankomster per enhet. Ta med bekräftade sena avresor och tidiga ankomster.",
+      "Räkna från avresetid till nästa ankomst och dra av den uppskattade städtiden för varje boende.",
+      "Börja med byten där tiden inte räcker. Kontrollera om samma person behövs på två ställen samtidigt."
+    ],
+    "input": "Sjöboden har avresa kl. 12 och ankomst kl. 13.15. Städet tar 90 minuter. Loftet har tre timmar för motsvarande städ.",
+    "output": "Sjöboden saknar 15 minuter. Loftet har 90 minuters marginal. Kontrollera bemanningen vid Sjöboden först.",
+    "stop": "Låt arbetsledaren lösa tidskrockar innan någon får en ändrad arbetslista.",
+    "metric": "Antal byten där en tidskrock upptäcks före avresedagen.",
+    "prompt": "Räkna ut städfönster per enhet ur [avresor och ankomster] och [tidsåtgång]. Sortera efter minsta marginal. Markera dubbelbokad personal och saknade tider. Gör endast ett planeringsutkast.",
+    "minutes": 12,
+    "volume": 20
+  },
+  {
+    "slug": "bokningsluckor",
+    "sector": "Boende",
+    "title": "Upptäck luckor mellan bokningar",
+    "summary": "Hitta enstaka nätter som står tomma mellan två bokningar och se om minsta tillåtna vistelse gör dem omöjliga att boka.",
+    "steps": [
+      "Läs in en kalender per enhet. Skilj lediga nätter från underhåll, stängda datum och pågående reservationer.",
+      "Räkna sammanhängande lediga nätter mellan avresa och nästa ankomst. Jämför med reglerna som gäller på ankomstdagen.",
+      "Visa värden vilka luckor som blockeras av en regel och vilka som går att boka med nuvarande villkor."
+    ],
+    "input": "Stuga T har avresa 8 juli och nästa ankomst 9 juli. Minst två nätter krävs vid ankomst 8 juli.",
+    "output": "Natten 8–9 juli är ledig men går inte att boka med kravet på två nätter. Värden kan pröva om en kort vistelse är lönsam.",
+    "stop": "Beräkna kostnaden för ännu ett gästbyte innan värden beslutar om en avvikelse.",
+    "metric": "Antal tidigare blockerade mellanliggande nätter som faktiskt säljs.",
+    "prompt": "Identifiera luckor per enhet i [kalender] och jämför med [minsta vistelse per datum]. Uteslut underhåll och spärrade nätter. Visa den regel som blockerar varje lucka. Ändra inga villkor.",
+    "minutes": 10,
+    "volume": 6
+  },
+  {
+    "slug": "gastfragor",
+    "sector": "Boende",
+    "title": "Förbered svar på gästernas frågor",
+    "summary": "Gör ett svarsutkast från aktuella boendevillkor och gästens fråga. Se vilka delar receptionen måste bekräfta före svar.",
+    "steps": [
+      "Välj villkoren för rätt anläggning, säsong och bokningstyp. Märk varje avsnitt med rubrik och giltighetsdatum.",
+      "Dela upp en avidentifierad fråga i delfrågor och koppla varje svar till en rubrik i villkoren.",
+      "Lägg osäkra önskemål i en separat lista för receptionen. Läs igenom utkastet ur gästens perspektiv."
+    ],
+    "input": "Gästen undrar om handdukar och laddplats ingår. Under rubriken Utrustning står att handdukar finns. Parkering nämns utan uppgift om laddare.",
+    "output": "Utkast till gästen – Handdukar ingår i vistelsen. Vi behöver kontrollera möjligheten att ladda bilen.",
+    "stop": "När två villkor motsäger varandra ska receptionen bekräfta vilket som gäller för bokningen.",
+    "metric": "Andel utkast som receptionen kan använda utan faktarättelser.",
+    "prompt": "Besvara [avidentifierad gästfråga] utifrån [gällande villkor]. Skriv ett kort utkast och ange källrubrik för varje svar i en intern lista. Lova inga undantag och skicka inget.",
+    "minutes": 3,
+    "volume": 60
+  },
+  {
+    "slug": "saknat-material",
+    "sector": "Bygg och service",
+    "title": "Stäm av material mot arbetsordern",
+    "summary": "Jämför utlämnat och returnerat material med arbetsordern. Upptäck det som montören har använt men ännu inte registrerat.",
+    "steps": [
+      "Samla följesedlar och returer per arbetsorder. Översätt förpackningar till den enhet som används på ordern.",
+      "Dra av returer och oanvänt material på plats. Jämför nettot per artikelnummer med montörens rapport.",
+      "Be montören gå igenom skillnaderna och markera vad som ingår i ett fast pris."
+    ],
+    "input": "Order B17 har fått tre kartonger med tio beslag i varje. En kartong gick i retur. Montören har registrerat 18 beslag och inget finns kvar.",
+    "output": "20 beslag gick åt enligt underlaget. Två fler än rapporterat behöver förklaras på B17.",
+    "stop": "Bekräfta faktisk åtgång, spill och avtalsform med arbetsledaren före eventuell debitering.",
+    "metric": "Antal materialrader som behöver kompletteras när arbetet är klart.",
+    "prompt": "Stäm av [följesedlar], [returer], [restlager] och [arbetsorder]. Visa enheter och uträkning per artikel. Markera saknade omräkningstal. Lämna avvikelser för godkännande utan att debitera.",
+    "minutes": 8,
+    "volume": 20
+  },
+  {
+    "slug": "platsbesok",
+    "sector": "Bygg och service",
+    "title": "Förbered frågor inför platsbesöket",
+    "summary": "Gå från en kort förfrågan till en lista över mått, åtkomst och praktiska frågor som avgör om ni kan lämna en användbar offert.",
+    "steps": [
+      "Välj en checklista för rätt typ av arbete. Markera vilka uppgifter som måste vara kända för att räkna på jobbet.",
+      "Läs förfrågan och sortera punkterna i besvarat, fråga kunden och mät på plats.",
+      "Ordna frågorna i besöksordning och lyft först sådant som kan kräva särskild utrustning eller fler personer."
+    ],
+    "input": "En kund vill få två innerdörrar utbytta på tredje våningen. Det finns ingen hiss. Dörrmått saknas.",
+    "output": "Bekräfta om karmarna också ska bytas. Mät öppningarna och trappans smalaste passage. Planera hur dörrarna ska bäras upp.",
+    "stop": "En bild utan känd skala ger inga säkra mått. Bekräfta på plats före beställning.",
+    "metric": "Antal offerter som går att färdigställa efter ett enda platsbesök.",
+    "prompt": "Läs [avidentifierad förfrågan] mot [besökschecklista]. Separera kända fakta från frågor och mått att ta på plats. Ange varför varje öppen punkt påverkar planeringen. Skicka inget till kunden.",
+    "minutes": 7,
+    "volume": 12
+  },
+  {
+    "slug": "tillaggsarbeten",
+    "sector": "Bygg och service",
+    "title": "Fånga upp önskemål om extra arbete",
+    "summary": "Jämför daganteckningar med avtalad omfattning. Skilj nya önskemål från redan beställda moment före nästa avstämning.",
+    "steps": [
+      "Numrera momenten i den godkända offerten och lägg till eventuella skriftligt bekräftade ändringar.",
+      "Läs dagens anteckningar. Koppla varje nämnt arbete till en rad i offerten eller markera att koppling saknas.",
+      "Gör ett frågeunderlag med önskemål, möjlig påverkan och vilket beslut som återstår för respektive rad."
+    ],
+    "input": "Offertens rad 4 omfattar målning av väggar. I dagboken står att kunden också frågat om taket. Inga ändringar finns registrerade.",
+    "output": "Väggarna hör till rad 4. Takmålning saknar beställning i underlaget. Stäm av omfattning och pris med kunden.",
+    "stop": "Ett önskemål är inte ett godkännande. Projektledaren behöver kontrollera beställningen före extra arbete.",
+    "metric": "Andel tillägg med dokumenterat beslut innan arbetet påbörjas.",
+    "prompt": "Jämför [arbetsdagbok] mot [offert och godkända ändringar]. Ange radnummer eller saknad träff. Skriv en fråga per oklarhet för projektledarens granskning. Gör inga beställningar.",
+    "minutes": 10,
+    "volume": 15
+  },
+  {
+    "slug": "serviceintervall",
+    "sector": "Bygg och service",
+    "title": "Planera service som snart förfaller",
+    "summary": "Samla servicebehov per anläggning utifrån senaste utförda arbete och rätt intervall. Se vad som kan samordnas under samma besök.",
+    "steps": [
+      "Hämta utrustningsnummer, anläggningskod och senast kvitterad service. Håll planerade besök åtskilda från genomförda.",
+      "Lägg till intervallet för respektive utrustning och välj ut förfallodatum inom kommande månad.",
+      "Gruppera per anläggning och kontrollera om ett redan planerat besök ligger före båda förfallodatumen."
+    ],
+    "input": "På anläggning V utfördes service på pump P den 5 mars och fläkt F den 7 mars. Båda har sex månaders intervall. Ett besök finns den 4 september.",
+    "output": "P förfaller 5 september och F den 7 september. Pröva om besöket den 4 september kan omfatta båda.",
+    "stop": "Saknas kvittering eller bekräftat intervall får ansvarig tekniker bedöma nästa servicedatum.",
+    "metric": "Antal servicebesök där fler än en åtgärd kunnat samordnas.",
+    "prompt": "Räkna nästa datum utifrån [kvitterad service] och [intervall]. Gruppera per anläggning och jämför med [planerade besök]. Markera osäkra datum och be om godkännande före omplanering.",
+    "minutes": 20,
+    "volume": 4
+  },
+  {
+    "slug": "verktygsretur",
+    "sector": "Bygg och service",
+    "title": "Spåra verktyg inför nästa jobb",
+    "summary": "Jämför verktygslistan för nästa uppdrag med registrerade utlån och returer. Ge arbetslaget tid att lösa en saknad maskin.",
+    "steps": [
+      "Gör en packlista med antal och modellkrav för morgondagens uppdrag. Ange när allt måste finnas på plats.",
+      "Matcha maskinernas inventarienummer mot senaste kvittens. Skilj planerade returer från fysiskt återlämnade maskiner.",
+      "Lista vad som finns på hyllan, vad som väntas in och vad som behöver en ersättare."
+    ],
+    "input": "Två borrmaskiner behövs tisdag kl. 07. Maskin 8 är återlämnad. Maskin 9 väntas tillbaka tisdag kl. 10.",
+    "output": "En maskin är tillgänglig. Nummer 9 väntas tre timmar efter start. Be förrådet kontrollera en ersättare.",
+    "stop": "Bekräfta tillgänglighet och skick på plats innan arbetslaget räknar med utrustningen.",
+    "metric": "Antal uppdrag som försenas på grund av saknade verktyg.",
+    "prompt": "Jämför [packlista med starttid] med [inventarier och kvittenser]. Visa antal som är bekräftat tillgängliga och vad som saknas. Räkna varje individ en gång. Reservera eller hyr inget.",
+    "minutes": 6,
+    "volume": 18
+  },
+  {
+    "slug": "konkurrentpriser",
+    "sector": "E-handel",
+    "title": "Upptäck när konkurrenter ändrar pris",
+    "summary": "Jämför två daterade prislistor för exakt samma produkt och förpackning. Se om det är varan eller frakten som blivit billigare.",
+    "steps": [
+      "Välj ett fåtal produkter med samma artikelkod, variant och antal. Spara tillåtna prisuppgifter med datum och källa.",
+      "Jämför ordinarie pris, kampanjvillkor och frakt till samma destination. Använd samma valuta och momsgrund.",
+      "Visa skillnaden i kronor och procent. Markera en ändrad förpackningsstorlek eller ett nytt medlemskrav för separat kontroll."
+    ],
+    "input": "Artikel A7, tvåpack. Måndag kostade varan 250 kr med 49 kr i frakt. Fredag kostade den 230 kr med 69 kr i frakt.",
+    "output": "Varupriset sjönk 20 kr, motsvarande 8 procent. Priset med frakt låg kvar på 299 kr.",
+    "stop": "Kontrollera att det nya priset gäller samma kundgrupp innan någon ändrar den egna prislistan.",
+    "metric": "Antal bekräftade prisförändringar efter kontroll av frakt och villkor.",
+    "prompt": "Jämför [tidigare prislista] med [ny prislista]. Matcha artikel, variant och villkor. Visa förändring för vara och totalpris var för sig. Ange källa och datum. Ändra inga priser.",
+    "minutes": 18,
+    "volume": 4
+  },
+  {
+    "slug": "lagerprognos",
+    "sector": "E-handel",
+    "title": "Se vilka varor som riskerar att ta slut",
+    "summary": "Jämför fritt lager, faktisk försäljning och leveranstid. Hitta artiklar där nästa leverans kan komma efter sista lagervaran.",
+    "steps": [
+      "Räkna bort reserverade exemplar från saldot. Ange bekräftade inleveranser med antal och datum.",
+      "Beräkna genomsnittlig dagsförsäljning för en jämförbar period. Markera kampanjdagar och dagar med tomt lager.",
+      "Jämför hur länge lagret väntas räcka med leveranstiden och lagrets säkerhetsmarginal."
+    ],
+    "input": "Artikel H2 har 34 exemplar, varav fyra är reserverade. Försäljningen är fem per dag. Nästa leverans väntas om åtta dagar.",
+    "output": "30 fria exemplar räcker i sex dagar i samma takt. Det ger ett möjligt glapp på två dagar före leverans.",
+    "stop": "Låt inköparen granska kampanjer, säsong och ändrade leveransbesked innan något beställs.",
+    "metric": "Antal dagar per månad då en bevakad artikel saknar fritt lager.",
+    "prompt": "Beräkna lagertäckning med [saldo och reservationer], [försäljning] och [inkommande leveranser]. Visa antaganden och flagga artiklar utan tillförlitlig historik. Lämna endast inköpsunderlag.",
+    "minutes": 12,
+    "volume": 12
+  },
+  {
+    "slug": "returorsaker",
+    "sector": "E-handel",
+    "title": "Hitta återkommande orsaker till returer",
+    "summary": "Gruppera returkommentarer per variant och jämför med sålda exemplar. Upptäck vilka produkttexter som behöver tydligare mått.",
+    "steps": [
+      "Ta bort personuppgifter ur returtexterna. Behåll variant, orderperiod och en anonym referens per retur.",
+      "Samla synonymer under en orsak och låt otydliga svar ligga för sig. Räkna varje returnerad enhet en gång.",
+      "Jämför returandel för samma försäljningsperiod och kontrollera produktbeskrivningen mot ett fysiskt exemplar."
+    ],
+    "input": "Av 40 sålda förvaringslådor returnerades fyra. Tre köpare nämner att innermåttet är mindre än väntat. En anger ingen orsak.",
+    "output": "Returandelen är 10 procent. Tre av fyra returer berör innermåttet. Kontrollera om sidan bara visar yttermått.",
+    "stop": "Bekräfta måtten och låt en produktansvarig godkänna ändringen före publicering.",
+    "metric": "Andel sålda enheter som returneras med samma orsak före och efter förtydligandet.",
+    "prompt": "Gruppera [avidentifierade returer] per variant och orsak. Relatera till [sålda exemplar] för samma period. Visa antal och andel, håll okända svar separat och föreslå en kontroll av produkttexten.",
+    "minutes": 25,
+    "volume": 4
+  },
+  {
+    "slug": "produktvarianter",
+    "sector": "E-handel",
+    "title": "Kontrollera varianter före import",
+    "summary": "Jämför leverantörens lista med butikens varianter. Fånga dubbla artikelnummer och storlekar som annars kan hamna på fel produkt.",
+    "steps": [
+      "Spara en kopia av produktregistret. Välj stabila nycklar för huvudprodukt, variant och leverantörens artikelnummer.",
+      "Jämför färg och storlek för varje nyckel. Bevara inledande nollor i koder och kontrollera dubbletter inom importfilen.",
+      "Dela upp resultatet i nya varianter, oförändrade rader och konflikter som måste utredas innan import."
+    ],
+    "input": "Butiken har artikel 0042 i blått, storlek M. Importen har två rader med 0042, en blå M och en blå L.",
+    "output": "Artikel 0042 har två storlekar i importen. Håll båda raderna utanför importen tills leverantören bekräftat koden för L.",
+    "stop": "Slå aldrig ihop varianter på enbart produktnamn. Kontrollera varje konflikt mot leverantörens original.",
+    "metric": "Antal felaktiga variantkopplingar som upptäcks före import.",
+    "prompt": "Jämför [butiksregister] med [importfil] per artikelnummer som text. Flagga dubbla nycklar och ändrad storlek eller färg. Ange radnummer och föreslå nästa kontroll. Skriv inget till butiken.",
+    "minutes": 20,
+    "volume": 5
+  },
+  {
+    "slug": "lagerpaket",
+    "sector": "E-handel",
+    "title": "Räkna ut hur många paket ni kan sälja",
+    "summary": "Beräkna antalet kompletta produktpaket från lagret av varje del. Se vilken komponent som begränsar försäljningen just nu.",
+    "steps": [
+      "Lista varje artikel och antal som behövs i ett paket. Markera delar som också säljs separat.",
+      "Dra bort reserverade exemplar och dela det fria antalet med behovet per paket. Avrunda varje kvot nedåt.",
+      "Välj det lägsta antalet och visa vad som behöver fyllas på för att kunna montera ännu ett paket."
+    ],
+    "input": "Ett odlingspaket innehåller en bricka och sex krukor. Det finns nio fria brickor och 44 fria krukor.",
+    "output": "Det går att sätta ihop sju paket. Då återstår två brickor och två krukor. Ytterligare fyra krukor räcker till ett paket till.",
+    "stop": "Stäm av lagret igen vid samtidig lösförsäljning innan du ändrar hur många paket som går att beställa.",
+    "metric": "Antal paketorder som kan skickas kompletta vid första plockningen.",
+    "prompt": "Använd [paketets innehåll] och [fritt lager per artikel]. Räkna ut hela paket, kvarvarande delar och bristen för nästa paket. Flagga delade komponenter. Justera inget lagersaldo.",
+    "minutes": 5,
+    "volume": 16
+  },
+  {
+    "slug": "dubbla-fakturor",
+    "sector": "Ekonomi",
+    "title": "Upptäck möjliga dubbla fakturor",
+    "summary": "Jämför fakturanummer, leverantör och belopp i två underlag. Sortera bort falska träffar från återkommande kostnader och krediter.",
+    "steps": [
+      "Ta fram leverantörs-id, fakturanummer, datum, valuta, belopp och dokumenttyp ur fakturajournal och inkommande fakturor.",
+      "Börja med exakt nummer hos samma leverantör. Visa snarlika nummer separat och behandla kreditnotor för sig.",
+      "Lägg originalraderna bredvid varandra och kontrollera om en fil är en kopia eller gäller en annan period."
+    ],
+    "input": "Leverantör L2 har faktura 801 på 860 kr i journalen. Inkorgen innehåller 801 och 802 från L2, båda på 860 kr.",
+    "output": "Kontrollera 801 mot originalet i journalen. Nummer 802 har samma belopp men ett annat fakturanummer.",
+    "stop": "En ekonom behöver kontrollera original och betalstatus. Spärra aldrig en betalning enbart på grund av en likhet.",
+    "metric": "Antal bekräftade dubbletter bland de rader som föreslagits för kontroll.",
+    "prompt": "Jämför [journal] och [inkommande fakturor] per leverantör, nummer, valuta och belopp. Särredovisa kreditnotor och osäkra träffar. Behåll radreferenserna. Genomför inga betalningar eller spärrar.",
+    "minutes": 12,
+    "volume": 8
+  },
+  {
+    "slug": "abonnemang",
+    "sector": "Ekonomi",
+    "title": "Hitta licenser som står oanvända",
+    "summary": "Samla återkommande avgifter och jämför betalda licenser med faktisk användning inför nästa förnyelse av företagets avtal.",
+    "steps": [
+      "Läs av antal köpta platser, avtalsperiod och sista ändringsdag från avtalet för respektive tjänst.",
+      "Jämför med anonymiserade antal tilldelade och använda licenser. Skilj reservplatser från sådana som saknar ägare.",
+      "Lista de avtal som behöver en genomgång först och ange hur många platser tjänsteansvarig ska bedöma."
+    ],
+    "input": "En tjänst har 20 betalda platser. 14 är aktiva, två reserverade och fyra saknar tilldelning. Sista ändringsdag är 15 mars.",
+    "output": "Granska fyra otilldelade platser före 15 mars. De två reserverade platserna ligger kvar utanför förslaget.",
+    "stop": "Kontrollera minsta avtalade antal och kommande nyanställningar med ansvarig innan en licens tas bort.",
+    "metric": "Antal licenser som faktiskt har kunnat tas bort vid förnyelse.",
+    "prompt": "Matcha [licensavtal] mot [aggregerad användning]. Lista otilldelade platser, undantag och sista ändringsdag per tjänst. Markera saknade avtalsvillkor. Säg inte upp något.",
+    "minutes": 25,
+    "volume": 2
+  },
+  {
+    "slug": "utlagg",
+    "sector": "Ekonomi",
+    "title": "Hitta kvitton som saknas i rapporten",
+    "summary": "Matcha avidentifierade kortköp med kvittorader. Ge den som gör utläggsrapporten en lista över just de underlag som saknas.",
+    "steps": [
+      "Exportera köpdatum, belopp, valuta och anonymt köp-id. Ta bort kortnummer och namn ur underlaget.",
+      "Jämför datum och belopp mot kvittolistan. Om flera köp har samma värden behövs även ett gemensamt referensnummer.",
+      "Visa saknade kvitton och osäkra par var för sig. Låt ett kvitto styrka högst ett köp."
+    ],
+    "input": "Två inköp K8 och K9 gjordes samma dag för 180 kr vardera. Enda kvittot saknar köp-id och visar 180 kr.",
+    "output": "Det går inte att avgöra om kvittot hör till K8 eller K9. Minst ett kvitto saknas. Kontrollera inköpsställe eller referens.",
+    "stop": "Bokför inget från en gissad matchning. Be ansvarig komplettera underlaget.",
+    "metric": "Antal inköp som fortfarande saknar entydig kvittens vid periodens slut.",
+    "prompt": "Para ihop [köplista] och [kvittolista] med köp-id, datum, valuta och belopp. Använd varje kvitto högst en gång. Redovisa tvetydiga par separat och gör inga bokföringsposter.",
+    "minutes": 15,
+    "volume": 4
+  },
+  {
+    "slug": "kostnadsavvikelser",
+    "sector": "Ekonomi",
+    "title": "Förklara vad som drev månadens kostnad",
+    "summary": "Bryt ned en kostnadsökning i ändrad volym och ändrat styckpris. Se vilka inköpsrader som behöver en närmare förklaring.",
+    "steps": [
+      "Välj två jämförbara perioder. Hämta antal och pris per enhet för samma artikel i samma valuta.",
+      "Räkna först på den nya volymen med det gamla priset. Jämför sedan med vad den nya volymen faktiskt kostade.",
+      "Visa båda effekterna och stäm av att summan motsvarar hela skillnaden. Redovisa engångsavgifter separat."
+    ],
+    "input": "I april köptes 100 kartonger för 10 kr styck. I maj köptes 120 kartonger för 12 kr styck.",
+    "output": "Kostnaden ökade från 1 000 till 1 440 kr. Fler kartonger förklarar 200 kr och det nya styckpriset 240 kr.",
+    "stop": "Kontrollera enhet, rabatter och frakt innan skillnaden används i en förhandling.",
+    "metric": "Andel av månadens kostnadsförändring som kan förklaras med verifierade inköpsrader.",
+    "prompt": "Jämför [föregående period] och [aktuell period]. Beräkna volymeffekt vid gammalt pris och priseffekt vid ny volym. Visa varje uträkning och lämna okända skillnader öppna för granskning.",
+    "minutes": 20,
+    "volume": 3
+  },
+  {
+    "slug": "foretagsstod",
+    "sector": "Ekonomi",
+    "title": "Sålla bland utlysningar av företagsstöd",
+    "summary": "Jämför projektets ort, storlek och planerade inköp med publicerade stödvillkor. Prioritera vilka utlysningar ni ska läsa i sin helhet.",
+    "steps": [
+      "Beskriv verksamhet, kommun, projektets startdatum och planerade kostnadsslag utan känsliga uppgifter.",
+      "Hämta aktuella utlysningar från respektive finansiär. Spara källa, sista ansökningsdag och obligatoriska krav.",
+      "Markera vilka krav som har stöd i projektbeskrivningen och vilka som behöver utredas före ett ansökningsbeslut."
+    ],
+    "input": "Ett verkstadsprojekt gäller ny utrustning i område A. En fiktiv utlysning omfattar A och kräver en finansieringsplan. Planen saknas.",
+    "output": "Ort och inköp passar den preliminära kontrollen. Finansieringsplanen återstår innan projektet kan bedömas vidare.",
+    "stop": "Finansiärens gällande villkor och besked avgör. Kontrollera särskilt vad som gäller för redan påbörjade projekt.",
+    "metric": "Antal utlysningar där alla obligatoriska krav har kunnat kontrolleras före ansökan.",
+    "prompt": "Jämför [projektbeskrivning] med [daterade utlysningar och källor]. Visa belägg, möjlig konflikt eller saknad uppgift per krav. Lista tidsfrister. Lova inget stöd och lämna inte in någon ansökan.",
+    "minutes": 30,
+    "volume": 2
+  },
+  {
+    "slug": "offertuppfoljning",
+    "sector": "Försäljning",
+    "title": "Följ upp offerter som saknar svar",
+    "summary": "Jämför skickade offerter med nya svar och avtalade återbesök. Ge säljaren en prioriterad arbetslista utan dubbla påminnelser.",
+    "steps": [
+      "Lista öppna offerter med offertnummer, senaste version, ansvarig och överenskommet datum för nästa kontakt.",
+      "Kontrollera svar och anteckningar från alla berörda kanaler. Sortera bort avböjanden, accepterade förslag och redan bokade samtal.",
+      "Skriv en kort fråga om nästa beslut för varje förfallen uppföljning. Låt säljaren välja om och när den ska skickas."
+    ],
+    "input": "Det är 12 maj. Offert O4 skulle följas upp 10 maj och saknar svar. O5 har ett möte bokat 14 maj. O6 är avslagen.",
+    "output": "Följ upp O4. Förslag till fråga – Behöver ni något mer underlag för att ta ställning till offerten? O5 och O6 lämnas utanför.",
+    "stop": "Om den senaste svarshistoriken saknas ska säljaren kontrollera ärendet innan någon kontakt tas.",
+    "metric": "Antal offerter med ett bekräftat nästa steg efter uppföljning.",
+    "prompt": "Jämför [öppna offerter] med [senaste svar och möten] per [kontrolldatum]. Lista endast förfallna uppföljningar med komplett historik. Ge en fråga per offert som utkast. Skicka ingenting.",
+    "minutes": 6,
+    "volume": 25
+  },
+  {
+    "slug": "upphandlingar",
+    "sector": "Försäljning",
+    "title": "Matcha upphandlingar mot er kapacitet",
+    "summary": "Läs kraven i ett upphandlingsunderlag och jämför med teamets erfarenhet, bemanning och möjliga startdatum innan ni skriver anbud.",
+    "steps": [
+      "Beskriv vilka uppdrag ni kan utföra, ledig kapacitet och vilka referensuppdrag ni kan styrka.",
+      "Plocka ut obligatoriska krav med hänvisning till rätt avsnitt i aktuell version av underlaget. Håll meriter åtskilda från krav.",
+      "Lägg osäkra krav och sista frågedag överst. Bedöm om det finns tid att få fram dokumentationen."
+    ],
+    "input": "Underlag U7 kräver två liknande uppdrag under de senaste tre åren. Ett uppdrag avslutades i fjol och ett för fyra år sedan.",
+    "output": "Ett av två referensuppdrag ryms i perioden. Leta efter ytterligare en dokumenterad referens innan ni lägger tid på anbudet.",
+    "stop": "En anbudsansvarig ska kontrollera originalhandlingar, rättelser och publicerade svar före beslut.",
+    "metric": "Antal timmar som läggs på anbud där ett obligatoriskt krav senare visar sig saknas.",
+    "prompt": "Jämför [upphandlingsunderlag med bilagor] mot [kapacitet och referenser]. Ange avsnitt och belägg per obligatoriskt krav. Redovisa oklarheter, frågedag och sista anbudsdag. Lämna aldrig anbud.",
+    "minutes": 30,
+    "volume": 4
+  },
+  {
+    "slug": "utstallarplatser",
+    "sector": "Försäljning",
+    "title": "Hitta marknader med plats för er monter",
+    "summary": "Sålla bland marknader och festivaler efter produktsortiment, platsbehov och ansökningstid. Se vilka frågor som återstår för arrangören.",
+    "steps": [
+      "Ange hur långt ni kan resa, vilka datum ni kan delta och vilken yta eller elanslutning montern behöver.",
+      "Läs arrangörens aktuella utställarinformation. Spara ort, datum, tillåtna varugrupper, avgifter och sista ansökningsdag.",
+      "Sortera möjliga marknader efter ansökningsdag. Skriv upp vad ni behöver få bekräftat om utrustning och lediga platser."
+    ],
+    "input": "En matvagn behöver fyra meter och el. Marknad A erbjuder tre meter. Marknad B erbjuder fem meter och tar emot matvagnar men saknar eluppgift.",
+    "output": "B är värd att kontrollera. Fråga om elanslutning och om en femmetersplats finns kvar. A är för liten.",
+    "stop": "En öppen ansökan garanterar ingen plats. Invänta besked om avgifter och villkor innan ni bokar.",
+    "metric": "Antal möjliga försäljningstillfällen som hinner bedömas före sista ansökningsdag.",
+    "prompt": "Matcha [monterkrav och lediga datum] mot [arrangörernas utlysningar]. Visa källa, ansökningsdag och obesvarade frågor. Uteslut passerade datum. Kontakta ingen och boka inga platser.",
+    "minutes": 20,
+    "volume": 4
+  },
+  {
+    "slug": "inkommande-forfragningar",
+    "sector": "Försäljning",
+    "title": "Fördela nya förfrågningar i säljteamet",
+    "summary": "Sortera inkommande frågor efter tjänst och ort. Låt teamet se vilka ärenden som saknar ansvarig eller redan har en pågående dialog.",
+    "steps": [
+      "Beskriv vilken tjänst och region varje team ansvarar för och vem som granskar oklara ärenden.",
+      "Jämför nya ärenden med öppna ärenden på exakt ärendereferens. Läs sedan ut tjänst, ort och önskad start.",
+      "Föreslå ett team när bara en regel passar. Lägg överlappande regler och otydliga underlag i en manuell kö."
+    ],
+    "input": "Ärende S8 gäller service i väst. Team V sköter service där. Ärende S9 gäller också service men saknar ort.",
+    "output": "Föreslå team V för S8. Be om ort för S9 innan ärendet fördelas.",
+    "stop": "En befintlig dialog behåller sin ansvariga. Vid tveksam koppling behöver en säljare läsa originalet.",
+    "metric": "Tid från mottagen förfrågan till bekräftad ansvarig.",
+    "prompt": "Jämför [nya ärenden] med [öppna ärenden] och [fördelningsregler]. Ange förslag och matchad regel per ärende. Flagga dubbla träffar och saknade fält. Ändra inga tilldelningar.",
+    "minutes": 4,
+    "volume": 50
+  },
+  {
+    "slug": "samtalsanteckningar",
+    "sector": "Försäljning",
+    "title": "Samla beslut efter kundmötet",
+    "summary": "Gör om mötesanteckningar till en lista med beslut, ansvariga och öppna frågor. Håll önskemål åtskilda från faktiska åtaganden.",
+    "steps": [
+      "Använd rensade anteckningar med roller i stället för namn. Markera vilka punkter som uttryckligen beslutades.",
+      "Plocka ut aktivitet, ansvarig roll och förfallodatum. Låt fält stå öppna där anteckningarna saknar besked.",
+      "Be mötesledaren stämma av ansvar och datum innan några uppgifter läggs in i kundregistret."
+    ],
+    "input": "Säljaren ska visa en prototyp 9 april. Kunden nämnde en möjlig lansering i maj. Inget datum för lansering beslutades.",
+    "output": "Beslut – säljaren visar prototypen 9 april. Öppen fråga – vilken lanseringsvecka passar och vem godkänner den?",
+    "stop": "För aldrig över ett preliminärt datum till en leveransplan utan avstämning.",
+    "metric": "Andel beslut som har både en namngiven ansvarig roll och ett bekräftat datum.",
+    "prompt": "Läs [avidentifierade mötesanteckningar]. Dela upp beslut, förslag och öppna frågor. Visa roll, datum och stöd i texten när det finns. Lämna utkastet för godkännande utan att uppdatera register eller skicka.",
+    "minutes": 8,
+    "volume": 16
+  }
+]

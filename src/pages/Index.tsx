@@ -272,6 +272,12 @@ export default function Index() {
               <p className="af-mono af-muted af-small">Riktpriser. Exakt innehåll, leveranstid och pris lämnas i en skriftlig offert före start.</p>
             </div>
 
+            <div className="af-block">
+              <p className="af-mono">### AI-biblioteket</p>
+              <h3 className="af-h3">Vilken uppgift vill ni slippa göra för hand?</h3>
+              <Link to="/ai-bibliotek" className="af-text-btn">Prova ett arbetsflöde och räkna på tiden <ArrowRight size={17} /></Link>
+            </div>
+
             <div className="af-block af-map">
               <div><p className="af-mono">### gratis ai-karta · 3 steg</p><h3>Var gör automation mest nytta hos er?</h3><p>Beskriv 1–5 återkommande arbetsuppgifter. Få en prioriterad karta, ett uppskattat tidsvärde och förslag på vad ni bör undersöka först.</p></div>
               <div><Link to="/ai-karta/start" className="af-btn af-btn-light" onClick={() => trackEvent("home_ai_karta_section_click")}>Hitta ert första steg <ArrowRight size={17} /></Link><p className="af-mono af-small">Cirka 3–5 minuter · Kostnadsfritt</p></div>

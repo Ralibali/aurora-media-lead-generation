@@ -55,6 +55,7 @@ const AiAutomationForetag = () => {
               <button onClick={() => discuss("AI-genomlysning")} className="btn btn-moss">
                 Boka AI-genomlysning <span className="a"><ArrowRight size={14} /></span>
               </button>
+              <Link to="/ai-bibliotek" className="btn btn-ghost">Prova ett exempel i AI-biblioteket</Link>
               <Link to="/kontakt" className="btn btn-ghost">Berätta vad ni vill effektivisera</Link>
             </div>
           </Reveal>

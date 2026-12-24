@@ -12,7 +12,10 @@ const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 const { indexableCities } = JSON.parse(readFileSync(resolve(ROOT, "src/data/route-policy.json"), "utf8"));
 
+const workflows = JSON.parse(readFileSync(resolve(ROOT, "src/data/automationExamples.json"), "utf8"));
 const STATIC_ROUTES = [
+  { path: "/ai-bibliotek", changefreq: "weekly", priority: "0.85" },
+  ...workflows.map(({ slug }) => ({ path: `/ai-bibliotek/${slug}`, changefreq: "monthly", priority: "0.7" })),
   { path: "/", changefreq: "weekly", priority: "1.0" },
   { path: "/ai-byra-linkoping", changefreq: "weekly", priority: "0.95" },
   { path: "/ai-konsult-sverige", changefreq: "weekly", priority: "0.95" },
