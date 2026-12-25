@@ -5,6 +5,7 @@ import { addDays, dayTotals, type Entry, type Profile, type State } from "../../
 import { BackendError, type Backend, type View } from "./backend";
 import { forget, recall, remember } from "./storage";
 import { dayOf } from "./time";
+import { sleepPending } from "./sleepImport";
 
 export type Change =
   | { type: "save"; entries: Entry[] }
@@ -106,17 +107,32 @@ export class Store {
         void this.refresh();
       }
     };
-    const resume = () => wake();
+    // Health Auto Export can still be uploading when the phone is unlocked. Look
+    // again briefly, then return to the ordinary poll. Never write a sleep estimate.
+    let checks: number[] = [];
+    const cancelChecks = () => { checks.forEach(id => window.clearTimeout(id)); checks = []; };
+    const afterUnlock = () => {
+      cancelChecks();
+      if (document.visibilityState !== "visible") return;
+      const session = this.session;
+      checks = [8_000, 30_000].map(delay => window.setTimeout(() => {
+        const { state, today, view, signedIn, offline, loading, waiting } = this.snapshot;
+        if (session !== this.session || !signedIn || !state || offline || view.day !== today ||
+          document.visibilityState !== "visible" || !state.apple.last || !sleepPending(state, today)) return;
+        if (!loading && !waiting) void this.refresh();
+      }, delay));
+    };
+    const resume = () => { wake(); afterUnlock(); };
     const timer = window.setInterval(() => wake(false), 60_000);
     window.addEventListener("online", resume);
     window.addEventListener("pageshow", resume);
     document.addEventListener("visibilitychange", resume);
-    if (this.snapshot.signedIn) void this.refresh();
+    if (this.snapshot.signedIn) { void this.refresh(); afterUnlock(); }
     return () => {
       window.removeEventListener("online", resume);
       window.removeEventListener("pageshow", resume);
       document.removeEventListener("visibilitychange", resume);
-      window.clearInterval(timer); clearTimeout(this.timer);
+      cancelChecks(); window.clearInterval(timer); clearTimeout(this.timer);
     };
   }
 

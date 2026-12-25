@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { addDays, format, sessions, type Entry, type Kind, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { AddSheet, EditSheet, MoodPicker, Rows, toEntry } from "./Editor";
 import { BodyCard } from "./BodyCard";
+import { SyncSheet } from "./Sync";
 import { DayStart } from "./DayStart";
 import type { Movement } from "./movement";
 import { cleanRoster, workDay, type Slot } from "./roster";
@@ -71,6 +72,7 @@ const GLASSES = [{ ml: 200, label: "2 dl" }, { ml: 330, label: "33 cl" }, { ml: 
 export function Today({ store, state, plan, base, moved, total, onSettings, onLog }: {
   store: Store; state: State; plan: Plan; base: Plan; moved: Movement; total: Totals; onSettings: () => void; onLog: () => void;
 }) {
+  const [sleepSync, setSleepSync] = useState(false);
   const [target, setTarget] = useState(false);
   const { view, today, now } = useStore(store);
   const [roster, setRoster] = useState(() => cleanRoster(recall<Slot[]>("roster")));
@@ -138,12 +140,13 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
         </div>
       </section>
 
-      <button type="button" className="card" onClick={() => night ? setEditing(night) : onLog()}>
+      <button type="button" className="card" onClick={() => night ? setEditing(night) : state.apple.connected ? setSleepSync(true) : onLog()}>
         <span className="card-name tone-sleep">Sömn</span>
         {total.sleep ? <><span className="hours"><b className="dots">{Math.floor(total.sleep / 60)}</b>h<b className="dots">{total.sleep % 60}</b>min</span>
           <span className="card-goal">{night?.body.from && night.body.to && night.body.minutes === total.sleep ? `${night.body.from} till ${night.body.to}` : `av ${duration(plan.sleep)}`}</span>
+          {night?.source === "apple" && <span className="card-goal">Från Apple Hälsa</span>}
           {!!phases?.length && <span className="phases" aria-label={`Djup ${duration(night.body.deep ?? 0)}, REM ${duration(night.body.rem ?? 0)}, kärna ${duration(night.body.core ?? 0)}`}>{phases.map(phase => <i key={phase} className={phase} style={{ flexGrow: night.body[phase] }} />)}</span>}
-        </> : <span className="card-empty">{state.apple.connected ? "Inväntar klockan, eller skriv själv" : "Skriv när du sov"}</span>}
+        </> : <span className="card-empty">{state.apple.connected ? "Kontrollera Apple Hälsa" : "Skriv när du sov"}</span>}
       </button>
 
       <button type="button" className="card" onClick={() => setAdding("steps")}>
@@ -192,6 +195,8 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
       <Rows entries={of("drink")} onOpen={setEditing} />
     </section>}
     </>}
+    {sleepSync && <SyncSheet store={store} state={state} sleepFirst onClose={() => setSleepSync(false)}
+      onSettings={() => { setSleepSync(false); onSettings(); }} onManual={() => { setSleepSync(false); setAdding("sleep"); }} />}
     {adding === "steps" && <StepsSheet store={store} steps={total.steps} onClose={() => setAdding(null)} />}
     {adding && adding !== "steps" && <AddSheet kind={adding} store={store} onClose={() => setAdding(null)} onEdit={entry => { setAdding(null); setEditing(entry); }} />}
     {editing && <EditSheet key={editing.id} entry={editing} store={store} onClose={() => setEditing(null)} />}

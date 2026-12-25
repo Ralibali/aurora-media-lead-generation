@@ -127,6 +127,36 @@ it("updates a linked phone in the foreground without polling hidden pages", asyn
   } finally { visibility.mockRestore(); stop(); }
 });
 
+it("picks up a delayed sleep automatically after unlock and stops extra checks when it arrives", async () => {
+  vi.useRealTimers();
+  vi.useFakeTimers();
+  const { backend, server } = fakeServer();
+  const original = backend.load;
+  backend.load = async view => ({ ...await original(view), apple: { connected: true, last: new Date().toISOString() } });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+  const store = new Store(backend), stop = store.start();
+  try {
+    await settle();
+    const sleep: Entry = { id: "apple", at: new Date().toISOString(), day, source: "apple", kind: "sleep", body: { minutes: 420, to: "06:10" } };
+    expect(server.calls).toBe(1);
+    visibility.mockReturnValue("hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.advanceTimersByTimeAsync(31_000);
+    expect(server.calls).toBe(1);
+    server.rows.set("own", { ...sleep, source: "manual", id: "own" });
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await settle();
+    expect(server.calls).toBe(2);
+    server.rows.set("apple", sleep);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(store.get().state!.entries.some(e => e.source === "apple")).toBe(true);
+    expect(store.get().state!.totals.at(-1)?.sleep).toBe(420);
+    await vi.advanceTimersByTimeAsync(23_000);
+    expect(server.calls).toBe(3);
+  } finally { visibility.mockRestore(); stop(); }
+});
+
 it("changes to today's date on returning after midnight", async () => {
   vi.useRealTimers();
   vi.useFakeTimers();

@@ -1,7 +1,7 @@
 // Hälsa: turns what the iPhone sends into day rows and entries.
 // Two senders work: the app Health Auto Export (JSON), and a flat JSON object from Apple Shortcuts.
 import { BY_NAME, convert, MEASURES } from "./measures.ts";
-import { addDays, isDay, isTime, cleanBody, type Body, type DayRow, type Kind } from "./model.ts";
+import { isDay, isTime, cleanBody, type Body, type DayRow, type Kind } from "./model.ts";
 
 export interface AppleEntry { ref: string; day: string; at: string; kind: Kind; body: Body }
 export interface AppleImport { days: DayRow[]; entries: AppleEntry[] }
@@ -127,36 +127,60 @@ function covered(intervals: [number, number][]): number {
   return total / 60_000;
 }
 
+// A raw delivery may contain several sessions and several overlapping sources.
+// Join stages of a session across midnight. A gap of more than 90 minutes
+// separates sessions for date assignment only. Gaps never count as sleep.
+const GAP = 90 * 60_000;
+type Segment = { stage: string; from: Stamp; to: Stamp };
 function readSleep(rows: Loose[], out: Collector) {
-  const segments: { stage: string; from: Stamp; to: Stamp }[] = [];
+  const asleep: Segment[] = [], awake: Segment[] = [];
   for (const row of rows) {
     const from = stamp(row.startDate) ?? stamp(row.start), to = stamp(row.endDate) ?? stamp(row.end);
-    if (typeof row.value === "string" && from && to && to.ms > from.ms) { segments.push({ stage: row.value.toLowerCase(), from, to }); continue; }
-    // Summarised night, in hours. "asleep" is only filled by sources without stages.
-    const hours = (key: string) => single(row[key]) ?? 0;
-    const asleep = hours("totalSleep") || hours("asleep") + hours("core") + hours("deep") + hours("rem");
-    const start = stamp(row.sleepStart) ?? stamp(row.inBedStart), end = stamp(row.sleepEnd) ?? stamp(row.inBedEnd);
-    const day = end?.day ?? stamp(row.date)?.day;
-    if (!asleep || !day) continue;
-    out.entry(`sleep:${day}`, day, end?.ms ?? stamp(row.date)!.ms, "sleep", {
-      minutes: asleep * 60, deep: hours("deep") * 60, rem: hours("rem") * 60, core: hours("core") * 60, awake: hours("awake") * 60,
+    if (typeof row.value === "string") {
+      const start = from ?? stamp(row.date);
+      if (!start || !to || to.ms <= start.ms || to.ms - start.ms > 86_400_000) continue;
+      const stage = row.value.toLowerCase().replace(/^hkcategoryvaluesleepanalysis/, "").replace(/[ _-]/g, "").replace(/^asleep(.+)$/, "$1");
+      if (stage === "awake") awake.push({ stage, from: start, to });
+      else if (/^(asleep|unspecified|core|deep|rem)$/.test(stage)) asleep.push({ stage, from: start, to });
+      continue;
+    }
+    // A summary is already a day total in hours. Never infer sleep from time in bed.
+    const hours = (key: string) => Math.max(0, single(row[key]) ?? 0);
+    const total = hours("totalSleep") || hours("asleep") + hours("core") + hours("deep") + hours("rem");
+    const start = stamp(row.sleepStart) ?? from, end = stamp(row.sleepEnd) ?? to;
+    const when = end ?? stamp(row.inBedEnd) ?? stamp(row.date);
+    if (!total || !when || (start && end && start.ms >= end.ms)) continue;
+    out.entry(`sleep:${when.day}`, when.day, when.ms, "sleep", {
+      minutes: total * 60, deep: hours("deep") * 60, rem: hours("rem") * 60, core: hours("core") * 60, awake: hours("awake") * 60,
       from: start?.time, to: end?.time,
     });
   }
-  // Single stages: a stage that ends before 15 belongs to that morning, later ones to the next.
-  const nights = new Map<string, typeof segments>();
-  for (const segment of segments) {
-    const day = segment.to.time < "15:00" ? segment.to.day : addDays(segment.to.day, 1);
-    nights.set(day, [...(nights.get(day) ?? []), segment]);
+
+  asleep.sort((a, b) => a.from.ms - b.from.ms);
+  awake.sort((a, b) => a.from.ms - b.from.ms);
+  const days = new Map<string, { first: Stamp; last: Stamp; parts: Segment[]; awake: [number, number][] }>();
+  for (let i = 0, j = 0; i < asleep.length;) {
+    const first = asleep[i].from, begin = i;
+    let last = asleep[i++].to;
+    while (i < asleep.length && asleep[i].from.ms <= last.ms + GAP) {
+      if (asleep[i].to.ms > last.ms) last = asleep[i].to;
+      i++;
+    }
+    const group = days.get(last.day) ?? { first, last, parts: [], awake: [] };
+    group.last = last;
+    for (let index = begin; index < i; index++) group.parts.push(asleep[index]);
+    // Only the time awake inside the sleep session is relevant.
+    while (j < awake.length && awake[j].from.ms < last.ms) {
+      const part = awake[j++];
+      if (part.to.ms > first.ms) group.awake.push([Math.max(first.ms, part.from.ms), Math.min(last.ms, part.to.ms)]);
+    }
+    days.set(last.day, group);
   }
-  for (const [day, parts] of nights) {
-    const minutes = (pattern: RegExp) => covered(parts.filter(part => pattern.test(part.stage)).map(part => [part.from.ms, part.to.ms]));
-    const asleep = parts.filter(part => /asleep|core|deep|rem|unspecified/.test(part.stage)).sort((a, b) => a.from.ms - b.from.ms);
-    if (!asleep.length) continue;
-    const last = asleep.reduce((latest, part) => part.to.ms > latest.to.ms ? part : latest);
-    out.entry(`sleep:${day}`, day, last.to.ms, "sleep", {
-      minutes: minutes(/asleep|core|deep|rem|unspecified/), deep: minutes(/deep/), rem: minutes(/rem/), core: minutes(/core/), awake: minutes(/awake/),
-      from: asleep[0].from.time, to: last.to.time,
+  for (const [day, group] of days) {
+    const minutes = (stage?: string) => covered(group.parts.filter(part => !stage || stage === part.stage).map(part => [part.from.ms, part.to.ms]));
+    out.entry(`sleep:${day}`, day, group.last.ms, "sleep", {
+      minutes: minutes(), deep: minutes("deep"), rem: minutes("rem"), core: minutes("core"), awake: covered(group.awake),
+      from: group.first.time, to: group.last.time,
     });
   }
 }
@@ -181,11 +205,15 @@ function addWater(out: Collector, day: string, ms: number, ml: number) {
   });
 }
 function readExport(data: Loose, out: Collector) {
+  const sleep: Loose[] = [];
   const water = new Map<string, { ms: number; ml: number }>();
   const samples = new Set<string>();
   for (const metric of list(data.metrics)) {
     const name = String(metric.name ?? "").toLowerCase().replace(/ [&+] /g, " ").replace(/[ -]+/g, "_"), unit = metric.units, rows = list(metric.data);
-    if (name === "sleep_analysis") { readSleep(rows, out); continue; }
+    if (/^(?:sleep_analysis|sleepanalysis|sleep|hkcategorytypeidentifiersleepanalysis)$/.test(name)) {
+      for (const row of rows) sleep.push(row);
+      continue;
+    }
     if (PRIVATE.test(name)) continue;
     const measure = BY_NAME.get(name);
     for (const row of rows) {
@@ -227,6 +255,7 @@ function readExport(data: Loose, out: Collector) {
       } else if (!ELSEWHERE.test(name)) out.more(when.day, name, value, "mean");
     }
   }
+  if (sleep.length) readSleep(sleep, out);
   for (const [day, { ms, ml }] of water) addWater(out, day, ms, ml);
   for (const workout of list(data.workouts)) {
     const start = stamp(workout.start), end = stamp(workout.end);

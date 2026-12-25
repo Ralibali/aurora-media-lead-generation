@@ -177,7 +177,7 @@ try {
   await sheet.getByLabel("Räkna in rörelse i dagens mål").check();
   await until(async () => (await rpc("halsa_export")).profile.moves === undefined, "The choice was not saved");
   await button("Stäng", sheet).click();
-  await button(/^Steg/).click();
+  await page.locator("button.card").filter({ hasText: "Steg" }).click();
   await sheet.getByRole("textbox", { name: "Antal steg" }).fill("6400");
   await button("Spara stegen").click();
   await button("Bra").click();
@@ -242,11 +242,15 @@ try {
   await button("Koppla Apple Hälsa").click();
   const header = await page.locator(".copy code").nth(1).innerText();
   assert.match(header, /^Bearer hk_[0-9a-f]{64}$/);
-  for (const name of ["1. Koppla alla hälsomått", "2. Koppla träningspass", "3. Koppla sinnestillstånd", "4. Koppla pulsvarningar"]) {
+  for (const name of ["Koppla enbart sömn", "1. Koppla alla hälsomått", "2. Koppla träningspass", "3. Koppla sinnestillstånd", "4. Koppla pulsvarningar"]) {
     const url = new URL(await page.getByRole("link", { name }).getAttribute("href"));
     assert.equal(url.protocol.toLowerCase(), "com.healthexport:", "The key may only go to the export app on the phone");
     assert.equal(url.searchParams.get("headers"), `Authorization,${header}`);
     assert.equal(url.searchParams.get("enabled"), "true");
+    if (name === "Koppla enbart sömn") {
+      assert.equal(url.searchParams.get("metrics"), "Sleep Analysis");
+      assert.equal(url.searchParams.get("aggregatesleep"), "true");
+    }
   }
   await noOverflow("Settings");
   // Never save an image of the write key, including test keys.
@@ -270,6 +274,30 @@ try {
     ],
     workouts: days.filter((_, i) => i % 3 === 0).map((day, i) => ({ id: `W${i}`, name: i % 2 ? "Outdoor Run" : "Traditional Strength Training", start: `${day} 17:00:00 ${offset}`, end: `${day} 17:45:00 ${offset}`, duration: 2700 })),
   } };
+  // An active export, today's steps and a typed sleep are not a watch sleep.
+  await button("Idag").click();
+  const submitMetrics = metrics => handle(new Request("https://server.test/halsa", { method: "POST", headers: { Authorization: header }, body: JSON.stringify({ data: { metrics } }) }));
+  assert.equal((await submitMetrics([body.data.metrics[0]])).status, 200);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await button("Visa registrerad sömn").click();
+  await sheet.getByText(/Väntar på sömn för/).waitFor();
+  await sheet.getByText(/Du har en egen sömnpost/).waitFor();
+  await noOverflow("Missing sleep");
+  await portrait("somn-vantar");
+  const watchSleep = body.data.metrics.find(m => m.name === "sleep_analysis");
+  const onlySleep = { ...watchSleep, data: watchSleep.data.slice(-1) };
+  for (let i = 0; i < 2; i++) assert.equal((await submitMetrics([onlySleep])).status, 200);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await sheet.getByText("Sömn sparad från Apple Hälsa").waitFor();
+  await sheet.getByText("23:05–06:30", { exact: true }).waitFor();
+  await noOverflow("Received sleep");
+  await portrait("somn-sparad");
+  await button("Stäng", sheet).click();
+  await page.reload();
+  await button("Visa registrerad sömn").click();
+  await sheet.getByText("Sömn sparad från Apple Hälsa").waitFor();
+  assert.equal(await saved("sleep", `source='apple' and day='${today}'`), 1);
+  await button("Stäng", sheet).click();
   const delivery = await handle(new Request("https://server.test/halsa", { method: "POST", headers: { Authorization: header }, body: JSON.stringify(body) }));
   assert.equal(delivery.status, 200);
   // A consistent time of contact in the synthetic morning screenshot.
@@ -664,7 +692,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, verified sleep on return, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;
