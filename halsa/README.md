@@ -87,6 +87,14 @@ Veckovyn visar det kortaste återstående uppehållet under ett dygn inför veck
 
 Schemat sparas på enheten med enbart datum, tider och markeringar för ledighet och preliminära pass. Inget skickas till AI. Hämta en separat kopia i Mitt schema innan du byter enhet eller loggar ut. Behandla kopian som privat. Utloggning tar bort de lokala valen och schemat.
 
+## Mitt 2027
+
+Öppna **Idag → Mitt 2027**. Välj ett till tre områden, formulera mål och steg för olika mycket ork och välj antal dagar för alla mål tillsammans. Under **Året** går det att ändra ett månadssteg. **Balans** visar frivilliga svar för åtta områden månad för månad. Ett tomt svar saknar värde.
+
+Före januari går det att prova. Året börjar räknas den 1 januari 2027 även om veckan började i december. En markering per kalenderdag, måndag som veckostart och inga steg att ta igen. Målen turas om efter antal genomförda dagar och när de senast fick tid. Vid lika läge får månadens fokus gå först. Under och efter nattpass väntar förslaget enligt Min rytm. Ingen sömn eller arbetstid skapas av planen.
+
+Planen, svaren och markeringarna sparas i `halsa.year-2027` i den här webbläsaren. De följer aldrig med till servern eller AI. Vid utloggning och nekad session rensas de. En egen kopia kan sparas som en läsbar JSON-fil. Förvara den privat. Välj **Jag har redan en kopia** när du börjar på en ny enhet. En befintlig plan ersätts först efter bekräftelse.
+
 ## Matbanken
 
 Beskriv maten i vanlig svenska under Skriv här, eller sök på namn under Andra sätt och AI. Kontrollera föreslagna mängder, ändra vid behov och välj Spara. Enheter som bit, glas och portion har uppskattade vikter eller volymer. En angiven vikt har företräde. En ingrediens med okänd vikt kan göra att hela meningen behöver granskas av AI eller anges för hand. Spara vanliga mängder på enheten och ge en hel kombination ett eget namn under Spara som snabbval.
@@ -99,11 +107,21 @@ Beskriv maten i vanlig svenska under Skriv här, eller sök på namn under Andra
 
 En webbapp får inte läsa Apple Hälsa. [Health Auto Export](https://help.healthyapps.dev/sv/health-auto-export/automations/rest-api/) eller en egen genväg på iPhone kan skicka valda värden till funktionen `halsa`. Tredjepartsappen kan kräva abonnemang.
 
-1. Välj Inställningar och Koppla Apple Hälsa.
-2. Tryck på 1. Koppla alla hälsomått och 2. Koppla träningspass. Knapparna 3 och 4 hämtar sinnestillstånd och klockans pulsvarningar. Länkarna använder [Health Auto Exports format](https://help.healthyapps.dev/en/health-auto-export/automations/deep-link/) och skapar färdiga, aktiva exporter utan rutter. Nyckeln följer med i länken. Telefonen öppnar länken själv, så nyckeln skickas inte över nätet förrän exporten lämnar värden.
-3. Använd summerad sömn med sluttid även för dagsömn. Enskilda osummerade sömnstadier kan hamna på nästa dag om de slutar efter kl. 15. Välj Hämta senaste värden och kontrollera varje mätvärde. Senaste kontakt kan avse en tom leverans. iOS styr tidpunkten. Följ guiden i appen för en morgonautomatisering om du vill. Webbsidan hämtar inkomna värden vid öppning, vid återgång till appen och ungefär varannan minut när appen är synlig och kopplad.
+### Om andra värden kommer in men sömn saknas
 
-4. Ta med historiken så att jämförelserna fungerar från början: öppna Hälsa · Min dag i Health Auto Export, välj Manuell uppladdning, sätt Start tre månader bakåt och tryck Börja exportera.
+1. Kontrollera att det finns en registrerad sömn i Apple Hälsa och att Health Auto Export får läsa Sömn under profilbilden och Appar.
+2. Öppna den befintliga exporten Hälsa · Min dag på telefonen. Behåll nyckeln och kontrollera att Sleep Analysis ingår i hälsomåtten, att klockan är tillåten som källa samt att exporten är aktiverad. Använd JSON v2, Standard (i går och i dag), dagssummering och summerad sömn med sluttid.
+3. Kör nu med upplåst iPhone. Gå tillbaka till Idag och tryck på Sömn i den övre raden. Endast en sparad rad för vald dag med källa Apple och positiv sovtid ger bekräftelsen ”Sömn sparad från Apple Hälsa”. En egen logg, ett tryck på Jag vaknade nyss eller senaste kontakt räcker aldrig. Vid frånkoppling kan tidigare sparade uppgifter finnas kvar.
+4. Tillåt bakgrundsuppdatering för Health Auto Export. iOS styr tidpunkten och telefonen måste vara upplåst när mätvärdena läses. När Hälsa öppnas eller blir synlig hämtar den sparade värden. Om en tidigare aktiv koppling fortfarande saknar dagens sömn kontrollerar appen även efter 8 och 30 sekunder. Den vanliga tvåminuterskontrollen fortsätter bara i förgrunden.
+5. Vid behov kan Manuell uppladdning i samma export hämta äldre sömn. Upprepade leveranser använder samma referens per uppvakningsdag. En kortare delleverans ersätter inte en längre sömn. Manuellt redigerade eller borttagna poster är skyddade.
+
+### Första kopplingen
+
+Välj Inställningar och Koppla Apple Hälsa. **Koppla enbart sömn** förbereder en separat aktiv export av endast Sleep Analysis med 30 minuter som önskat intervall. Alternativet **1. Koppla alla hälsomått** omfattar redan sömn om du ger behörighet. Övriga knappar hämtar träning utan rutt, sinnestillstånd eller pulsvarningar. Välj bara det du vill dela. Länkarna använder [Health Auto Exports format](https://help.healthyapps.dev/en/health-auto-export/automations/deep-link/) och visas med skrivnyckeln enbart när den skapas. Byt inte nyckel för att felsöka sömn, eftersom äldre exporter då slutar fungera.
+
+### Sömnfaser
+
+Serverversion `sleep-1` för samman osummerade sömnfaser efter uppvakningsdatum, även efter kl. 15 och över midnatt. Ett uppehåll på mer än 90 minuter skiljer perioder åt för datumvalet. Luckor räknas inte som sömn. Vid överlapp räknas samma minut bara en gång i sovtiden. Tiderna gäller hela leveransen, så använd helst dagssummering om enskilda faser annars skulle delas upp i flera anrop. Använd summerad sömn tills serverversionen är bekräftad. Se [formatet](https://help.healthyapps.dev/en/health-auto-export/export-format/health-metrics/) och [felsökning av uteblivna värden](https://help.healthyapps.dev/en/health-auto-export/troubleshooting/missing-data/).
 
 Hämta senaste värden svarar med klockslag, vad som är nytt, vad som saknas och när telefonen senast skickade något.
 
@@ -142,4 +160,4 @@ npx vitest run src/halsa
 npm run build && node halsa/check.mjs [mapp för bilder]
 ```
 
-`check.mjs` kör hela flödet i en webbläsare i mobilstorlek mot den riktiga servern och den riktiga databaskoden i minnet. Alla värden är syntetiska. Telefonleveransen simuleras och AI-svaren är förberedda. Testet ersätter inte en körning på en upplåst iPhone. Kontrollera även att ett OPTIONS-anrop utan nyckel till funktionen returnerar `X-Halsa-Version` med värdet `daily-2` för den här versionen.
+`check.mjs` kör hela flödet i en webbläsare i mobilstorlek mot den riktiga servern och den riktiga databaskoden i minnet. Alla värden är syntetiska. Telefonleveransen simuleras och AI-svaren är förberedda. Testet ersätter inte en körning på en upplåst iPhone. Kontrollera även att ett OPTIONS-anrop utan nyckel till funktionen returnerar `X-Halsa-Version` med värdet `sleep-1` för den här versionen.

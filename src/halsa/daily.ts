@@ -95,7 +95,7 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
       : onNight ? "Om du vill sova efter jobbet kan du välja något koffeinfritt på den sista rasten."
       : beforeNight && !morning ? "Om du känner dig trött kan du prova att vila en stund innan du börjar. Välj det som passar dig i dag."
       : working ? "När det passar på jobbet, ge dig gärna en lugn stund på rasten."
-      : !total.sleep && state.apple.connected ? "Lås upp telefonen, kör exporten och uppdatera här. Kontrollera sömnbehörigheten om värdet fortfarande saknas."
+      : !total.sleep && state.apple.connected ? "Sömnen sparas när iPhone skickar den. Tryck på Sömn för att kontrollera kopplingen."
       : evening ? "Ge dig en stund att varva ner med dämpat ljus när du ska sova." : short ? "Ta en lugn start och känn efter hur pigg du är. En enskild mätning säger lite om din återhämtning." : "Kom gärna ut en stund i dagsljus om det passar din dygnsrytm.",
     source: onNight ? "caffeine" : windDown || working || (beforeNight && !morning) ? "shift" : !total.sleep && state.apple.connected ? "watch" : "sleep",
   };
@@ -150,7 +150,7 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
   const primary = lowMood ? mood : windDown || onNight || (beforeNight && !morning) ? sleep :
     early || lateShift ? meal : options.drinkTips && !enough && (sweet || alcohol || (late && coffee)) ? water :
     morning && (total.sleep || state.apple.connected) ? sleep : behind ? water : late ? sleep : morning || !total.logged ? meal : afterMovement ? move : !veg ? meal : move;
-  return { greeting, primary, cards, measures, median, morning, behind, timing };
+  return { greeting, primary, cards, measures, median, morning, behind, timing, short };
 }
 
 // The answer comes from a known topic and the user's actual measurements.

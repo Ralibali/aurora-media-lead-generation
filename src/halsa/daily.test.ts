@@ -109,9 +109,16 @@ describe("iPhone", () => {
     // The export app sends every measurement when none is named.
     expect(links.metrics.has("metrics")).toBe(false);
     expect(links.metrics.get("aggregatesleep")).toBe("true");
+    expect(links.sleep.get("metrics")).toBe("Sleep Analysis");
+    expect(links.sleep.get("interval")).toBe("days");
+    expect(links.sleep.get("aggregatesleep")).toBe("true");
+    expect(links.sleep.get("aggregatedata")).toBe("true");
+    expect(links.sleep.get("period")).toBe("none");
+    expect(links.sleep.get("syncinterval")).toBe("minutes");
+    expect(links.sleep.get("syncquantity")).toBe("30");
     expect(links.workouts.get("includeroutes")).toBe("false");
-    expect(Object.values(links).map(params => params.get("datatype"))).toEqual(["healthMetrics", "workouts", "stateOfMind", "heartRateNotification"]);
-    expect(new Set(Object.values(links).map(params => params.get("name"))).size).toBe(4);
+    expect(Object.values(links).map(params => params.get("datatype"))).toEqual(["healthMetrics", "healthMetrics", "workouts", "stateOfMind", "heartRateNotification"]);
+    expect(new Set(Object.values(links).map(params => params.get("name"))).size).toBe(5);
     for (const params of Object.values(links)) {
       expect(params.get("url")).toEqual(url);
       expect(params.get("enabled")).toEqual("true");

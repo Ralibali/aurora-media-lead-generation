@@ -177,7 +177,7 @@ try {
   await sheet.getByLabel("Räkna in rörelse i dagens mål").check();
   await until(async () => (await rpc("halsa_export")).profile.moves === undefined, "The choice was not saved");
   await button("Stäng", sheet).click();
-  await button(/^Steg/).click();
+  await page.locator("button.card").filter({ hasText: "Steg" }).click();
   await sheet.getByRole("textbox", { name: "Antal steg" }).fill("6400");
   await button("Spara stegen").click();
   await button("Bra").click();
@@ -242,11 +242,15 @@ try {
   await button("Koppla Apple Hälsa").click();
   const header = await page.locator(".copy code").nth(1).innerText();
   assert.match(header, /^Bearer hk_[0-9a-f]{64}$/);
-  for (const name of ["1. Koppla alla hälsomått", "2. Koppla träningspass", "3. Koppla sinnestillstånd", "4. Koppla pulsvarningar"]) {
+  for (const name of ["Koppla enbart sömn", "1. Koppla alla hälsomått", "2. Koppla träningspass", "3. Koppla sinnestillstånd", "4. Koppla pulsvarningar"]) {
     const url = new URL(await page.getByRole("link", { name }).getAttribute("href"));
     assert.equal(url.protocol.toLowerCase(), "com.healthexport:", "The key may only go to the export app on the phone");
     assert.equal(url.searchParams.get("headers"), `Authorization,${header}`);
     assert.equal(url.searchParams.get("enabled"), "true");
+    if (name === "Koppla enbart sömn") {
+      assert.equal(url.searchParams.get("metrics"), "Sleep Analysis");
+      assert.equal(url.searchParams.get("aggregatesleep"), "true");
+    }
   }
   await noOverflow("Settings");
   // Never save an image of the write key, including test keys.
@@ -270,6 +274,30 @@ try {
     ],
     workouts: days.filter((_, i) => i % 3 === 0).map((day, i) => ({ id: `W${i}`, name: i % 2 ? "Outdoor Run" : "Traditional Strength Training", start: `${day} 17:00:00 ${offset}`, end: `${day} 17:45:00 ${offset}`, duration: 2700 })),
   } };
+  // An active export, today's steps and a typed sleep are not a watch sleep.
+  await button("Idag").click();
+  const submitMetrics = metrics => handle(new Request("https://server.test/halsa", { method: "POST", headers: { Authorization: header }, body: JSON.stringify({ data: { metrics } }) }));
+  assert.equal((await submitMetrics([body.data.metrics[0]])).status, 200);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await button("Visa registrerad sömn").click();
+  await sheet.getByText(/Väntar på sömn för/).waitFor();
+  await sheet.getByText(/Du har en egen sömnpost/).waitFor();
+  await noOverflow("Missing sleep");
+  await portrait("somn-vantar");
+  const watchSleep = body.data.metrics.find(m => m.name === "sleep_analysis");
+  const onlySleep = { ...watchSleep, data: watchSleep.data.slice(-1) };
+  for (let i = 0; i < 2; i++) assert.equal((await submitMetrics([onlySleep])).status, 200);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await sheet.getByText("Sömn sparad från Apple Hälsa").waitFor();
+  await sheet.getByText("23:05–06:30", { exact: true }).waitFor();
+  await noOverflow("Received sleep");
+  await portrait("somn-sparad");
+  await button("Stäng", sheet).click();
+  await page.reload();
+  await button("Visa registrerad sömn").click();
+  await sheet.getByText("Sömn sparad från Apple Hälsa").waitFor();
+  assert.equal(await saved("sleep", `source='apple' and day='${today}'`), 1);
+  await button("Stäng", sheet).click();
   const delivery = await handle(new Request("https://server.test/halsa", { method: "POST", headers: { Authorization: header }, body: JSON.stringify(body) }));
   assert.equal(delivery.status, 200);
   // A consistent time of contact in the synthetic morning screenshot.
@@ -293,6 +321,69 @@ try {
   await page.getByRole("heading", { name: "God morgon" }).waitFor();
   await page.getByText("56 bpm", { exact: true }).first().waitFor();
   await portrait("morgon");
+  const fits = async name => assert.equal(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 0, name);
+  if (today <= "2027-12-31") {
+    const marker = "Låna en bok på biblioteket";
+    const leaks = [];
+    const ensurePrivate = req => { if ((req.url() + req.postData()).includes(marker)) leaks.push(req.method()); };
+    page.on("request", ensurePrivate);
+    await button("Öppna Mitt 2027").click();
+    assert.ok(await button("Fortsätt", sheet).isDisabled());
+    await button("Glädje", sheet).click();
+    await button("Relationer", sheet).click();
+    await portrait("mina-mal");
+    await button("Fortsätt", sheet).click();
+    await sheet.getByLabel("Ett vanligt steg").first().fill(marker);
+    await button("Fortsätt", sheet).click();
+    await sheet.getByLabel(/Varför är det viktigt/).fill("Jag vill ge läsningen mer tid.");
+    await button("Skapa min plan", sheet).click();
+    await button("Byt mål", sheet).click();
+    await button("Byt mål", sheet).click();
+    await button("Vila i dag", sheet).click();
+    await sheet.getByText("I dag får du vila").waitFor();
+    await button("Ångra för i dag", sheet).click();
+    await button("Året", sheet).click();
+    await button("Januari", sheet).click();
+    await button("Ändra månaden", sheet).click();
+    await sheet.getByLabel("Mitt steg den här månaden").fill("Läs en sida i en bok du gillar");
+    await button("Spara steg", sheet).click();
+    await portrait("mitt-ar");
+    await button("Balans", sheet).click();
+    for (const [area, score] of Object.entries({ Vila: 3, Rörelse: 4, "Mat & dryck": 3, Relationer: 5, "Egen tid": 3, Glädje: 4, Projekt: 2, Vardag: 3 })) {
+      await button(`${area} ${score} av 5`, sheet).click();
+    }
+    await button("Visa mitt livshjul", sheet).click();
+    await sheet.getByText("Skriv ner nästa lilla steg i en mening").waitFor();
+    await portrait("livshjul");
+    for (const tab of ["Balans", "Året", "I dag"]) {
+      await button(tab, sheet).click();
+      for (const width of [320, 430, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await fits(`${tab} at ${width} px`);
+      }
+    }
+    if (await button("Vanligt steg", sheet).isVisible()) await button("Vanligt steg", sheet).click();
+    await portrait("mitt-2027");
+    await button("Det har jag gjort", sheet).click();
+    await sheet.getByText("1 av 3 dagar").waitFor();
+    await sheet.getByText("Spara eller läs in en kopia").click();
+    const [download] = await Promise.all([page.waitForEvent("download"), button("Spara en kopia", sheet).click()]);
+    const copy = await readFile(await download.path());
+    assert.ok(copy.toString().includes(marker));
+    await button("Radera min plan", sheet).click();
+    await button("Ja, radera Mitt 2027", sheet).click();
+    assert.equal(await page.evaluate(() => localStorage.getItem("halsa.year-2027")), null);
+    await button("Öppna Mitt 2027").click();
+    await sheet.getByText("Jag har redan en kopia").click();
+    await sheet.locator('input[type="file"]').setInputFiles({ name: "test.json", mimeType: "application/json", buffer: copy });
+    await button("Använd kopian", sheet).click();
+    await sheet.getByText("1 av 3 dagar").waitFor();
+    await button("Stäng", sheet).click();
+    page.off("request", ensurePrivate);
+    assert.deepEqual(leaks, []);
+    assert.equal(asked.length, localCalls);
+  }
+
   await page.locator(".daily-tip").click();
   await sheet.getByText(/din median/).waitFor();
   await sheet.getByRole("searchbox").fill("Hur mycket har jag druckit idag?");
@@ -422,7 +513,6 @@ try {
   assert.deepEqual(leaked, []);
 
   // Work times are entered and previewed locally. A shift may cross midnight.
-  const fits = async name => assert.equal(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 0, name);
   await button(/Mitt schema/).click();
   for (const width of [320, 430, 390]) {
     await page.setViewportSize({ width, height: 844 });
@@ -484,6 +574,15 @@ try {
   await page.getByRole("heading", { name: "Hej i natten" }).waitFor();
   await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
   await portrait("nattpass");
+  if (today <= "2027-12-31") {
+    await button("Öppna Mitt 2027").click();
+    await button("Ångra för i dag", sheet).click();
+    await sheet.getByRole("heading", { name: "Dina mål kan vänta", exact: true }).waitFor();
+    assert.equal(await button("Det har jag gjort", sheet).count(), 0);
+    await button("Visa ett steg ändå", sheet).click();
+    await button("Det har jag gjort", sheet).click();
+    await button("Stäng", sheet).click();
+  }
   const actualRoster = await page.evaluate(() => localStorage.getItem("halsa.roster"));
   await button(/Min rytm/).click();
   await sheet.getByText(/Om du bytt pass/).waitFor();
@@ -536,10 +635,12 @@ try {
   await page.getByText("Fint att du gav dig den stunden.").waitFor();
   await button("Idag").click();
   await portrait("lugn");
+  if (today <= "2027-12-31") assert.equal(await page.locator(".year-open").innerText(), "Mitt 2027");
   await noOverflow("Quiet day");
   await page.reload();
   await page.getByText("Fint att du gav dig den stunden.").waitFor();
   await button("Visa mål").click();
+  if (today <= "2027-12-31") await page.locator(".year-open").getByText("Du gav ditt mål en stund i dag").waitFor();
   await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
   await button("Toppen").click();
   await until(() => saved("mood", "body->>'level'='5'").then(n => n === 1), "Mood after support");
@@ -622,7 +723,7 @@ try {
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
   await until(async () => Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count) === 0, "Sign-out did not invalidate the device key");
-  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed"].every(k => !localStorage.getItem("halsa." + k))));
+  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027"].every(k => !localStorage.getItem("halsa." + k))));
 
   // Another device: the link and the password are enough.
   const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -664,7 +765,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, verified sleep on return, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, year plan, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;
