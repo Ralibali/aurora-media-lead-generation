@@ -577,7 +577,7 @@ try {
   if (today <= "2027-12-31") {
     await button("Öppna Mitt 2027").click();
     await button("Ångra för i dag", sheet).click();
-    await sheet.getByText("Dina mål kan vänta").waitFor();
+    await sheet.getByRole("heading", { name: "Dina mål kan vänta", exact: true }).waitFor();
     assert.equal(await button("Det har jag gjort", sheet).count(), 0);
     await button("Visa ett steg ändå", sheet).click();
     await button("Det har jag gjort", sheet).click();

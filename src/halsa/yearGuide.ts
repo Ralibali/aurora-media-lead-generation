@@ -98,7 +98,7 @@ export function dayPlan(year: Year, { day, timing, mood, shortSleep }: Context) 
     Number(b.goal.area === month.area) - Number(a.goal.area === month.area));
 
   const pause = timing.afterNight ? "Nu får du landa efter natten. Vi tar nästa steg när du har vaknat." :
-    timing.onNight ? "Nattpasset får ta sin plats. Dina mål kan vänta." :
+    timing.onNight ? "Du jobbar natt. Vi sparar förslaget tills du får en stund för dig själv." :
     timing.resting ? "Du har valt att varva ner. Ditt steg finns kvar senare." : "";
   const gentle = mood !== null && mood <= 2 ? "En tung dag får vara precis så här liten. Det går också fint att vila." :
     shortSleep ? "Sömnloggen visar lite mindre sömn. Vi kan ta den lilla varianten." :

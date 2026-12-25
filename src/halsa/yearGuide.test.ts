@@ -46,11 +46,11 @@ describe("Mitt 2027", () => {
     const night = { day: "2027-01-12", from: "21:30", to: "06:00" };
     function test(time: string, awake = false, tentative = false) {
       const now = new Date(day + "T" + time);
-      const work = workDay([{ ...night, tentative }], now);
+      const work = workDay([tentative ? { ...night, tentative: true } : night], now);
       const timing = rhythm(now, work, [], awake ? { mode: "awake", at: +now } : null);
       return dayPlan(plan, { ...visit(day), timing });
     }
-    expect(test("00:10").pause).toContain("Nattpasset");
+    expect(test("00:10").pause).toContain("Du jobbar natt.");
     expect(test("08:00").pause).toContain("efter natten");
     expect(test("14:30", true).pause).toBe("");
     expect(test("00:10", false, true).pause).toBe("");
