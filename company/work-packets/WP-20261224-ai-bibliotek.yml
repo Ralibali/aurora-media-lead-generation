@@ -1,0 +1,22 @@
+id: WP-20261224-ai-bibliotek
+company: Aurora Media AB
+objective: "Göra ett konkret arbetsflöde till en tydlig offertförfrågan."
+why_now: "Besökaren behöver kunna prova ett eget exempel och se tidsvärdet före en förfrågan."
+evidence:
+  - "VERIFIED FACT · /ai-bibliotek saknade en rutt i 0bd6a3f."
+  - "VERIFIED FACT · src/data/offers.ts och ContactModal har ett befintligt erbjudande för AI-automation."
+  - "HYPOTHESIS · En förifylld, redigerbar beskrivning ger fler relevanta förfrågningar."
+owner: Aurora Media CEO
+skill: site-revenue-experiment
+skill_version: "1.0"
+authority: PREPARE
+usage_level: "Avgränsad kodändring för befintligt erbjudande."
+definition_of_done:
+  - "30 sökbara exempel med egna länkar, instruktioner och fiktiva resultat."
+  - "Validerad lokal kalkyl och förfrågan i befintligt formulär. Ingen automatisk överföring av kalkylvärden."
+  - "Kontroll av statisk HTML, mobil, felsida, sökfilter och vald förfrågan."
+expected_artifact: src/pages/AutomationLibrary.tsx
+measurement:
+  primary: "Kvalificerade förfrågningar med kontexten AI-biblioteket. Följ betalda installationer separat."
+  baseline: "UNKNOWN"
+  window: "7 och 28 hela dagar från bekräftad publicering."

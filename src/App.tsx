@@ -24,6 +24,7 @@ const Priser = lazy(() => import("./pages/Priser"));
 // Övriga sidor lazy-loadas: huvudbundlen blir betydligt lättare att ladda
 // och parsa på mobil (Core Web Vitals / bounce rate).
 const AiSnabbanalys = lazy(() => import("./pages/AiSnabbanalys"));
+const AutomationLibrary = lazy(() => import("./pages/AutomationLibrary"));
 const AiAutomationForetag = lazy(() => import("./pages/AiAutomationForetag"));
 const AiByraLinkoping = lazy(() => import("./pages/AiByraLinkoping"));
 const AiKonsultSverige = lazy(() => import("./pages/AiKonsultSverige"));
@@ -224,6 +225,11 @@ export const seoMap: Record<string, SEOConfig> = {
       "Svenska guiden till Grok Bot: bygg AI-medarbetare och digitala kollegor med Skills, Routines, Groups och owner gates – ett AI-kontor som jobbar åt dig. 199 kr.",
     canonical: "https://auroramedia.se/grok-bot",
     ogImage: "https://auroramedia.se/og-grok-bot.jpg",
+  },
+  "/ai-bibliotek": {
+    title: "AI-biblioteket – konkreta exempel för företag | Aurora Media",
+    description: "Hitta AI-automationer för er bransch. Prova ett arbetsflöde med exempeldata, kopiera en instruktion och räkna på värdet av tiden ni kan frigöra.",
+    canonical: "https://auroramedia.se/ai-bibliotek",
   },
   "/ai-automation-foretag": {
     title: "AI automation för företag | Automatisera Excel, leads och administration",
@@ -595,6 +601,8 @@ function CanonicalRoute({ children }: { children: React.ReactNode }) {
 
 function RouteSEO() {
   const { pathname } = useLocation();
+  // Detail pages validate the slug and supply metadata from the lazy catalogue.
+  if (/^\/ai-bibliotek\/[^/]+$/.test(pathname)) return null;
   const is404 =
     pathname !== "/" &&
     !Object.keys(seoMap).includes(pathname) &&
@@ -662,6 +670,8 @@ export const RoutedApp = () => (
               <Route path="/ai-snabbanalys" element={<AiSnabbanalys />} />
               <Route path="/grok-bot" element={<GrokBot />} />
               <Route path="/aurora-plan" element={<AuroraPlanDemo />} />
+              <Route path="/ai-bibliotek" element={<AutomationLibrary />} />
+              <Route path="/ai-bibliotek/:slug" element={<AutomationLibrary />} />
               <Route path="/ai-automation-foretag" element={<AiAutomationForetag />} />
               <Route path="/ai-konsult-sverige" element={<AiKonsultSverige />} />
               <Route path="/en" element={<EnIndex />} />

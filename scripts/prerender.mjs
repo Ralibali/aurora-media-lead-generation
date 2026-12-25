@@ -41,8 +41,10 @@ for (const route of new Set([...pagePaths, "/404"])) {
     }
     doc.head.append(tags);
     if (route === "/en") doc.documentElement.lang = "en";
-    if (route === "/grok-bot") {
-      for (const css of manifest["src/pages/GrokBot.tsx"]?.css ?? []) {
+    const cssEntry = route === "/grok-bot" ? "src/pages/GrokBot.tsx"
+      : route === "/ai-bibliotek" || route.startsWith("/ai-bibliotek/") ? "src/pages/AutomationLibrary.tsx" : null;
+    if (cssEntry) {
+      for (const css of manifest[cssEntry]?.css ?? []) {
         const link = doc.createElement("link");
         link.rel = "stylesheet"; link.href = "/" + css; doc.head.append(link);
       }

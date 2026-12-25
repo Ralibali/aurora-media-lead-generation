@@ -28,7 +28,7 @@ export type FilmChapterId = (typeof FILM_INDEX)[number]["id"];
 const SITE_LINKS: [string, string][] = [
   ["/ai-byra-linkoping", "AI-byrå i Linköping"], ["/fortnox-integration", "Fortnox-integration"],
   ["/tjanster", "Tjänster"], ["/priser", "Priser & upplägg"], ["/arbete", "Våra projekt"], ["/ai-karta", "Gratis AI-karta"],
-  ["/verktyg", "Gratis verktyg"], ["/blogg", "Guider & insikter"], ["/portal", "Kundportal"], ["/om", "Om Aurora"], ["/kontakt", "Kontakt"],
+  ["/ai-bibliotek", "AI-biblioteket"], ["/verktyg", "Gratis verktyg"], ["/blogg", "Guider & insikter"], ["/portal", "Kundportal"], ["/om", "Om Aurora"], ["/kontakt", "Kontakt"],
 ];
 const OFFER_LINKS: [string, string][] = [
   ["/care", "WordPress-drift"], ["/aurora-watch", "Aurora Watch"], ["/mailguard", "E-postskydd (DMARC)"], ["/merchant-rescue", "Merchant API-migrering"],
