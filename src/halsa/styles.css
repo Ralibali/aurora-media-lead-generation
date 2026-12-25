@@ -575,3 +575,51 @@ details.card { padding-block: 6px; }
 .sleep-receipt ol { gap: 10px; }
 .sleep-receipt .secondary { display: flex; margin: 14px 0; }
 .sleep-receipt.sync-answer { background: color-mix(in srgb, var(--sleep) 20%, var(--lift)); }
+
+/* Mitt 2027 */
+.year-open, .year-heading, .year-spread, .year-links, .year-picks button { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.year-open { width: 100%; padding-block: 12px; border-top: 1px solid var(--edge); min-height: 48px; }
+.year-open > span { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.year-open svg, .year-open b, .year-kicker { color: var(--steps-light); }
+.year-open span span { font-size: 15px; }
+.year-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.year-body { overflow-wrap: anywhere; }
+.year-body h3 { font-size: 25px; font-weight: 650; letter-spacing: -.025em; line-height: 1.15; text-wrap: balance; }
+.year-kicker { display: block; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.year-heading h3 { margin-top: 9px; }
+.year-heading > div { min-width: 0; }
+.year-sun { width: 22%; max-width: 84px; flex: none; }
+.year-panel { border: 1px solid var(--edge); padding: 18px; border-radius: 24px; background: linear-gradient(125deg, var(--lift), transparent 80%), var(--well); }
+.year-picks, .year-tabs, .year-months { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.year-picks button { min-height: 54px; padding: 10px 14px; gap: 3px; border-radius: 16px; border: 1px solid var(--edge); font-weight: 600; background: var(--lift); }
+.year-picks svg { flex: none; }
+.year-stack .actions > :only-child { grid-column: 1 / -1; }
+.year-tabs { gap: 4px; padding: 4px; border-radius: 28px; background: var(--well); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.year-tabs button, .year-months button, .year-rate button { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 4px; border-radius: 24px; font-weight: 600; }
+.year-months { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.year-months button, .year-rate button { background: var(--lift); }
+.year-body button[aria-pressed="true"] { background: var(--steps-light); color: var(--on-snow); border-color: transparent; }
+.year-links { flex-wrap: wrap; gap: 0 10px; }
+.year-links .quiet { font-size: 14px; gap: 4px; }
+.year-spread { gap: 4px 10px; flex-wrap: wrap; }
+.year-meter { display: flex; gap: 5px; }
+.year-meter i { flex: 1; height: 6px; border-radius: 6px; background: var(--lift); }
+.year-meter .filled { background: var(--steps); }
+.year-reason { padding: 2px 0 2px 14px; border-left: 2px solid var(--steps); }
+.year-reason p { margin-top: 4px; font-size: 17px; }
+.year-copy { border-block: 1px solid var(--edge); }
+.year-copy summary { padding-block: 13px; cursor: pointer; font-weight: 600; }
+.year-copy[open] { padding-bottom: 14px; }
+.year-copy .secondary { width: 100%; margin-block: 10px; }
+.year-copy li { padding-block: 6px; }
+.year-wheel { width: 100%; max-width: 370px; justify-self: center; background: radial-gradient(closest-side, var(--lift), transparent); }
+.year-rate { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+.year-rate span { margin-right: auto; font-weight: 600; }
+.year-rate button { width: 44px; flex: none; }
+@media (max-width: 379px) {
+  .year-rate { gap: 3px; }
+  .year-rate button { width: 37px; border-radius: 16px; }
+  .year-body h3 { font-size: 22px; }
+  .year-picks button, .year-panel { padding-inline: 10px; }
+  .year-body .primary { padding-inline: 12px; }
+}

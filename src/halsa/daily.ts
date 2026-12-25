@@ -150,7 +150,7 @@ export function dayGuide(state: State, total: Totals, plan: Plan, now: Date, opt
   const primary = lowMood ? mood : windDown || onNight || (beforeNight && !morning) ? sleep :
     early || lateShift ? meal : options.drinkTips && !enough && (sweet || alcohol || (late && coffee)) ? water :
     morning && (total.sleep || state.apple.connected) ? sleep : behind ? water : late ? sleep : morning || !total.logged ? meal : afterMovement ? move : !veg ? meal : move;
-  return { greeting, primary, cards, measures, median, morning, behind, timing };
+  return { greeting, primary, cards, measures, median, morning, behind, timing, short };
 }
 
 // The answer comes from a known topic and the user's actual measurements.

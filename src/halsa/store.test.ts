@@ -75,10 +75,12 @@ describe("queue", () => {
   it("asks for a new sign-in when the key is gone, without losing the queue", async () => {
     const { server, backend } = fakeServer(), store = new Store(backend), stop = store.start();
     await settle();
+    localStorage.setItem("halsa.year-2027", "1");
     server.fail = new BackendError("Logga in igen.", 401);
     store.save([drink("a", 500)]);
     await settle();
     expect(store.get()).toMatchObject({ signedIn: false, waiting: 1 });
+    expect(localStorage.getItem("halsa.year-2027")).toBeNull();
     stop();
   });
 });
@@ -197,7 +199,7 @@ it("keeps local edits while offline and forgets personal data and cached reads o
   expect(backend.logout).not.toHaveBeenCalled();
   server.fail = null;
   await store.refresh();
-  for (const name of ["meals", "portions", "routine", "roster", "companion", "quiet-day", "rhythm", "draft"]) localStorage.setItem("halsa." + name, "1");
+  for (const name of ["meals", "portions", "routine", "roster", "companion", "quiet-day", "rhythm", "draft", "year-2027"]) localStorage.setItem("halsa." + name, "1");
   const earlier = store.get().state!;
   let release!: () => void;
   backend.load = () => new Promise(resolve => { release = () => resolve(earlier); });
@@ -205,6 +207,6 @@ it("keeps local edits while offline and forgets personal data and cached reads o
   await store.logout();
   release(); await slow;
   expect(store.get()).toMatchObject({ state: null, signedIn: false, waiting: 0 });
-  for (const name of ["state", "queue", "meals", "portions", "routine", "roster", "companion", "quiet-day", "rhythm", "draft"]) expect(localStorage.getItem("halsa." + name)).toBeNull();
+  for (const name of ["state", "queue", "meals", "portions", "routine", "roster", "companion", "quiet-day", "rhythm", "draft", "year-2027"]) expect(localStorage.getItem("halsa." + name)).toBeNull();
   stop();
 });
