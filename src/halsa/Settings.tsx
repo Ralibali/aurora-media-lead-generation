@@ -55,31 +55,33 @@ function AppleHealth({ store, state }: { store: Store; state: State }) {
       </>}
       {key && <div className="guide">
         <h3>Koppla telefonen</h3>
-        <p>Öppna <a href="https://apps.apple.com/se/app/id1115567069" target="_blank" rel="noreferrer">Health Auto Export</a> en gång och slå på alla mätvärden när iPhone frågar. Tryck sedan på knapparna här på din iPhone. Varje knapp skapar en färdig export, och nyckeln följer med.</p>
-        <div className="export-links">{(Object.keys(EXPORTS) as ExportKind[]).map(kind =>
+        <p>Öppna <a href="https://apps.apple.com/se/app/id1115567069" target="_blank" rel="noreferrer">Health Auto Export</a> och tillåt läsning av <b>Sömn</b> i Apple Hälsa. Välj vilka andra mått du vill dela. Välj sedan en export här på din iPhone. Nyckeln följer med.</p>
+        <a className="secondary" href={exportLink(endpoint(), "sleep", key)}>{EXPORTS.sleep.button}</a>
+        <p>För bara sömn väljer du knappen ovan. Vill du ha flera mått kan du välja ettan nedan. Där ingår också sömn om du gett tillstånd.</p>
+        <div className="export-links">{(Object.keys(EXPORTS) as ExportKind[]).filter(kind => kind !== "sleep").map(kind =>
           <a key={kind} className="secondary" href={exportLink(endpoint(), kind, key)}>{EXPORTS[kind].button}</a>)}
         </div>
-        <p>Ettan och tvåan behövs. Trean hämtar humör som du loggar på klockan, fyran klockans varningar om puls. Har du kvar exporter med en äldre nyckel tar du bort dem i Health Auto Export.</p>
+        <p>Spara exporten i Health Auto Export och välj <b>Kör nu</b> med telefonen upplåst. Gå sedan tillbaka hit. När en sömnpost finns i loggen får du en bekräftelse. Övriga exporter är valfria.</p>
         <h3>Ta med din historik</h3>
-        <p>Då kan appen jämföra med vad som är vanligt för dig redan i dag. Öppna <b>Hälsa · Min dag</b> i Health Auto Export och välj <b>Manuell uppladdning</b>. Sätt Start tre månader bakåt och tryck <b>Börja exportera</b>.</p>
+        <p>Då kan appen jämföra med vad som är vanligt för dig redan i dag. Öppna <b>Hälsa · Sömn</b> eller <b>Hälsa · Min dag</b> i Health Auto Export och välj <b>Manuell uppladdning</b>. Sätt Start tre månader bakåt och tryck <b>Börja exportera</b>.</p>
         <h3>Eller fyll i själv</h3>
         <p>Lägg till HTTP-huvudet <b>Authorization</b> med värdet nedan.</p>
         <CopyRow label="URL" value={endpoint()} />
         <CopyRow label="Värde" value={`Bearer ${key}`} />
         <p className="hint">Nyckeln kan lämna värden men inte läsa dem. Den visas bara nu. Dela inte skärmbilder av den.</p>
       </div>}
-      <details className="apple-help"><summary>Så får du värden varje morgon</summary>
+      <details className="apple-help"><summary>När du vaknar, även efter nattpass</summary>
         <ol>
           <li>Kontrollera att värdena finns i Hälsa på iPhone och att klockan registrerar sömn.</li>
           <li>Slå på bakgrundsuppdatering för Health Auto Export. Telefonen behöver vara upplåst när Hälsa läses. iOS kan skjuta upp en körning.</li>
-          <li>För en extra körning efter uppvaknandet kan du i Genvägar välja Automatisering, Tid på dagen och <b>Run Custom Automation</b> för din sparade export. Välj en tid då du brukar ha låst upp telefonen.</li>
+          <li>Vill du starta en extra export när du stänger av ditt alarm? I Genvägar väljer du <b>Automatisering → Alarm → Har stoppats</b>. Välj ditt väckningsalarm, <b>Run Custom Automation</b> och din sparade export. Även då behöver telefonen vara upplåst för att läsa hälsodata.</li>
           <li>När du öppnar Hälsa här hämtas redan levererade värden. Medan appen är öppen uppdateras de ungefär varannan minut. Om något saknas, prova <b>Kör nu</b> i exportappen.</li>
         </ol>
         <a href="https://help.healthyapps.dev/en/health-auto-export/automations/schedule-automations-using-shortcuts/" target="_blank" rel="noreferrer">Guide till morgonkörningen</a>
       </details>
       <details className="apple-help"><summary>Manuell inställning av exporten</summary>
         <p>Välj REST API, JSON version 2 och datumvalet Standard. Använd adressen och Authorization från kopplingen. Kör varje timme.</p>
-        <p>För hälsomått, välj Health Metrics, alla mått, dagssummering och summerad sömn. Servern sparar kroppens mätvärden. Näring utom vatten och uppgifter om sex, mens och graviditet kastas.</p>
+        <p>För sömn väljer du Health Metrics, Sleep Analysis, dagssummering och summerad sömn. Du kan även välja andra mått. Servern sparar kroppens mätvärden. Näring utom vatten och uppgifter om sex, mens och graviditet kastas.</p>
         <p>Om du redan sparar vatten i Hälsa räknas det med. Använd helst en logg för all dryck. Om båda innehåller värden används den högsta dagssumman för att undvika dubbletter.</p>
         <p>Skapa en andra export för Workouts utan rutter eller extra metadata. Se till att samma pass inte också skrivs in för hand.</p>
         <a href="https://help.healthyapps.dev/sv/health-auto-export/automations/rest-api/" target="_blank" rel="noreferrer">Instruktioner från Health Auto Export</a>

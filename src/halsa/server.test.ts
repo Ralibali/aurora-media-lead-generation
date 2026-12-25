@@ -70,7 +70,7 @@ describe("who gets in", () => {
   it("can identify the deployed feature set without accessing health data", async () => {
     const response = await handle(new Request("https://server.test/halsa", { method: "OPTIONS" }));
     expect(response.status).toBe(204);
-    expect(response.headers.get("x-halsa-version")).toBe("daily-2");
+    expect(response.headers.get("x-halsa-version")).toBe("sleep-1");
     expect(await response.text()).toBe("");
   });
   it("keeps the public roles away from every table and function", async () => {
@@ -248,6 +248,31 @@ describe("Apple Health", () => {
     expect(state.entries.find(entry => entry.kind === "workout")!.body).toEqual({ title: "Löpning", minutes: 32, kcal: 350, km: 5.2 });
     expect(state.entries.find(entry => entry.kind === "sleep")!.body).toMatchObject({ from: "23:05", to: "06:30", deep: 72 });
     expect(state.apple.connected).toBe(true);
+  });
+
+  it("registers sleep without a manual save even if the watch sends steps first, then sleep twice", async () => {
+    const target = "2026-12-19";
+    const time = (t: string) => `${target} ${t}:00 +0100`;
+    const load = async () => (await call(app, { action: "load", view: { day: target } })).data as State;
+    const send = async (rows: object[]) => (await call(apple, { data: { metrics: [metric("sleep_analysis", "hr", rows)] } })).data;
+    await call(apple, { day: target, steps: 3500 });
+    await send([{ value: "In Bed", start: time("08:00"), end: time("16:30") }]);
+    expect((await load()).entries).toHaveLength(0);
+    const rows = [
+      { value: "Core", start: time("08:30"), end: time("14:30") },
+      { value: "Awake", start: time("14:30"), end: time("14:50") },
+      { value: "REM", start: time("14:50"), end: time("16:00") },
+    ];
+    await send(rows);
+    await send(rows);
+    await send(rows.slice(0, 1));
+    expect((await load()).entries).toMatchObject([{ kind: "sleep", source: "apple", body: { minutes: 430, from: "08:30", to: "16:00", rem: 70, awake: 20 } }]);
+    const summary = { date: time("00:00"), sleepStart: time("08:30"), sleepEnd: time("16:10"), totalSleep: 7.25 };
+    await send([summary]);
+    await send([summary]);
+    const state = await load();
+    expect(state.entries).toMatchObject([{ kind: "sleep", source: "apple", body: { minutes: 435, to: "16:10" } }]);
+    expect(state.totals.find(t => t.day === target)).toMatchObject({ sleep: 435, steps: 3500 });
   });
 
   it("keeps every other measurement, adds to the day and gives the overview what it compares", async () => {

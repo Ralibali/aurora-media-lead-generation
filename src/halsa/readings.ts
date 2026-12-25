@@ -19,6 +19,7 @@ export function readings(state: State): Reading[] {
 
   const sleep = of("sleep")[0]?.body, weight = of("weight").at(-1)?.body.kg, water = of("drink")[0]?.body.ml, mood = of("mood").at(-1)?.body.level, runs = of("workout");
   add("night", "sleep", "Sömn", sleep?.minutes && duration(sleep.minutes));
+  add("night", "core", "Bassömn", sleep?.core && duration(sleep.core));
   add("night", "deep", "Djupsömn", sleep?.deep && duration(sleep.deep));
   add("night", "rem", "REM-sömn", sleep?.rem && duration(sleep.rem));
   add("night", "awake", "Vaken i sängen", sleep?.awake && duration(sleep.awake));

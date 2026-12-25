@@ -8,6 +8,7 @@ import type { Slot, WorkDay } from "./roster";
 import { signals } from "./signals";
 import { SignalList } from "./SignalList";
 import type { Slept } from "./sleepPlan";
+import { appleSleep } from "./sleepImport";
 import { SleepRow } from "./SleepView";
 import { Support } from "./Support";
 import { SyncSheet } from "./Sync";
@@ -81,7 +82,7 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
   state: State; store: Store; plan: Plan; total: Totals; onSettings: () => void; onLog: () => void; onWater: () => void;
 }) {
   const { offline, now } = useStore(store);
-  const [sync, setSync] = useState(false);
+  const [sync, setSync] = useState<"all" | "sleep" | null>(null);
   const [topic, setTopic] = useState<Topic | null>(null);
   const [question, setQuestion] = useState("");
   const [miss, setMiss] = useState(false);
@@ -104,11 +105,11 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
   const current = guide.cards[topic ?? primary.topic];
   const [name, url] = sources[current.source];
   const pick = (t: Topic | null) => { setTopic(t); setMiss(false); setQuestion(""); };
-  const again = () => { pick(null); setSync(true); };
+  const again = () => { pick(null); setSync("all"); };
+  const showSleep = () => { pick(null); setSync("sleep"); };
   const slept: Slept[] = state.entries.filter(e => e.kind === "sleep" && e.body.to && e.body.minutes)
     .map(e => ({ to: +new Date(`${e.day}T${e.body.to}:00`), minutes: e.body.minutes! }));
-  // "Jag vaknade nyss" counts as a full sleep until the watch says otherwise.
-  if (guide.timing.mode === "awake" && override) slept.push({ to: override.at, minutes: base.sleep });
+  // A tap on "Jag vaknade nyss" changes the greeting. It never proves a full sleep.
   const steps = state.totals.find(t => t.day === addDays(state.day, -1))?.steps;
   const pulse = state.dayRow?.resting_hr;
   const TitleIcon = guide.morning ? Sunrise : HeartPulse;
@@ -149,7 +150,7 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
       </button>
       {quiet ? <p className="quiet-hint">Dagens siffror och mål är undanlagda. Du kan visa dem igen när du vill.</p> : <>
       <div className="reading-strip">
-        <button type="button" aria-label="Visa registrerad sömn" onClick={() => pick("sleep")}><span><Moon size={13}/> Sömn</span><strong>{total.sleep ? duration(total.sleep) : "Saknas"}</strong></button>
+        <button type="button" aria-label="Visa registrerad sömn" onClick={() => state.apple.connected ? showSleep() : pick("sleep")}><span><Moon size={13}/> Sömn</span><strong>{total.sleep ? duration(total.sleep) : state.apple.connected ? "Väntar" : "Saknas"}</strong></button>
         <button type="button" onClick={() => pick("watch")}><span>Vilopuls</span><strong>{pulse ? `${pulse} bpm` : "Saknas"}</strong></button>
         <button type="button" onClick={() => pick(guide.morning ? "move" : "water")}><span>{guide.morning ? "Steg igår" : "Dryck i dag"}</span><strong>{guide.morning ? steps ? format(steps) : "Saknas" : total.fluid ? `${litres(total.fluid)} l` : "Ej loggat"}</strong></button>
       </div>
@@ -159,7 +160,7 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
       </button>
       </>}
     </section>
-    {sync && <SyncSheet store={store} state={state} onClose={() => setSync(false)} onSettings={() => { setSync(false); onSettings(); }} />}
+    {sync && <SyncSheet store={store} state={state} sleepFirst={sync === "sleep"} onClose={() => setSync(null)} onSettings={() => { setSync(null); onSettings(); }} />}
     {rhythmOpen && <RhythmPicker timing={guide.timing} choose={choose} close={() => setRhythmOpen(false)}/>}
     {support && <Support day={state.day} guide={care} choice={choice} save={save} close={() => setSupport(false)}/>}
     {topic && <Sheet title="Min dag" onClose={() => pick(null)} tall>
@@ -183,6 +184,9 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
         <article className="reading" aria-live="polite">
           <h3>{current.title}</h3>
           <p>{current.why}</p>
+          {topic === "sleep" && state.apple.connected && <button type="button" className="secondary" onClick={showSleep}>
+            {appleSleep(state) ? "Visa sömnen från Apple Hälsa" : "Kontrollera sömn från iPhone"}
+          </button>}
           <p className="next-action">{current.tip}</p>
           {topic === "water" && <p className="hint">Behovet varierar. Mat bidrar också med vätska. Följ alltid personliga råd från vården.</p>}
           <a target="_blank" rel="noreferrer" href={url}>{name}</a>

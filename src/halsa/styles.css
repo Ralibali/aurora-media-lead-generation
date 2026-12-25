@@ -566,3 +566,12 @@ details.card { padding-block: 6px; }
   .body-card ul { gap: 12px 10px; }
   .shift-date { grid-template-columns: 50px minmax(0, 1fr) 40px; }
 }
+
+.sleep-receipt { min-width: 0; overflow-wrap: anywhere; }
+.sleep-receipt strong { font-size: 16px; }
+.sleep-receipt strong svg { flex: none; }
+.sleep-receipt b { font-variant-numeric: tabular-nums; }
+.sleep-receipt summary { color: var(--sleep-light); }
+.sleep-receipt ol { gap: 10px; }
+.sleep-receipt .secondary { display: flex; margin: 14px 0; }
+.sleep-receipt.sync-answer { background: color-mix(in srgb, var(--sleep) 20%, var(--lift)); }
