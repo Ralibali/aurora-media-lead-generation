@@ -155,7 +155,7 @@ export class Store {
     clearTimeout(this.timer);
     const pending = this.backend.logout(false);
     this.queue = []; this.server = null; this.seen.clear();
-    forget("queue", "state", "draft", "portions", "meals", "routine", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed");
+    forget("queue", "state", "draft", "portions", "meals", "routine", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027");
     this.set({ signedIn: false, state: null, message: null, loading: false });
     await pending;
   }
@@ -251,7 +251,7 @@ export class Store {
 
   private fail(error: unknown) {
     if (error instanceof BackendError && error.status === 401) {
-      this.server = null; this.seen.clear(); forget("state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed");
+      this.server = null; this.seen.clear(); forget("state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027");
       this.set({ signedIn: false, state: null, loading: false, message: null });
     }
     else this.set({ offline: true });

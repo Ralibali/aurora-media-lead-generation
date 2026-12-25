@@ -87,6 +87,14 @@ Veckovyn visar det kortaste återstående uppehållet under ett dygn inför veck
 
 Schemat sparas på enheten med enbart datum, tider och markeringar för ledighet och preliminära pass. Inget skickas till AI. Hämta en separat kopia i Mitt schema innan du byter enhet eller loggar ut. Behandla kopian som privat. Utloggning tar bort de lokala valen och schemat.
 
+## Mitt 2027
+
+Öppna **Idag → Mitt 2027**. Välj ett till tre områden, formulera mål och steg för olika mycket ork och välj antal dagar för alla mål tillsammans. Under **Året** går det att ändra ett månadssteg. **Balans** visar frivilliga svar för åtta områden månad för månad. Ett tomt svar saknar värde.
+
+Före januari går det att prova. Året börjar räknas den 1 januari 2027 även om veckan började i december. En markering per kalenderdag, måndag som veckostart och inga steg att ta igen. Målen turas om efter antal genomförda dagar och när de senast fick tid. Vid lika läge får månadens fokus gå först. Under och efter nattpass väntar förslaget enligt Min rytm. Ingen sömn eller arbetstid skapas av planen.
+
+Planen, svaren och markeringarna sparas i `halsa.year-2027` i den här webbläsaren. De följer aldrig med till servern eller AI. Vid utloggning och nekad session rensas de. En egen kopia kan sparas som en läsbar JSON-fil. Förvara den privat. Välj **Jag har redan en kopia** när du börjar på en ny enhet. En befintlig plan ersätts först efter bekräftelse.
+
 ## Matbanken
 
 Beskriv maten i vanlig svenska under Skriv här, eller sök på namn under Andra sätt och AI. Kontrollera föreslagna mängder, ändra vid behov och välj Spara. Enheter som bit, glas och portion har uppskattade vikter eller volymer. En angiven vikt har företräde. En ingrediens med okänd vikt kan göra att hela meningen behöver granskas av AI eller anges för hand. Spara vanliga mängder på enheten och ge en hel kombination ett eget namn under Spara som snabbval.

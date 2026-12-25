@@ -17,6 +17,7 @@ import { recall, remember } from "./storage";
 import { useStore, type Store } from "./store";
 import { duration, litres, shortDate, weekday } from "./time";
 import { Sheet } from "./ui";
+import { YearPlan } from "./YearPlan";
 
 export function DayPreferences() {
   const [routine, setRoutine] = useState(() => recall<Routine>("routine") ?? defaults);
@@ -148,6 +149,7 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
       <button type="button" className="rhythm-line" onClick={() => setRhythmOpen(true)}>
         <Clock3 size={17}/><b>Min rytm</b><span>{guide.timing.label}</span><ChevronRight size={16}/>
       </button>
+      <YearPlan day={state.day} quiet={quiet} timing={guide.timing} mood={total.mood} shortSleep={guide.short}/>
       {quiet ? <p className="quiet-hint">Dagens siffror och mål är undanlagda. Du kan visa dem igen när du vill.</p> : <>
       <div className="reading-strip">
         <button type="button" aria-label="Visa registrerad sömn" onClick={() => state.apple.connected ? showSleep() : pick("sleep")}><span><Moon size={13}/> Sömn</span><strong>{total.sleep ? duration(total.sleep) : state.apple.connected ? "Väntar" : "Saknas"}</strong></button>
