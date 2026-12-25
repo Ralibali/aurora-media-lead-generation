@@ -138,6 +138,7 @@ const Priser = () => {
                     Få en exakt offert <ArrowRight size={16} />
                   </button>
                   <a href="#paket" className="vk-btn vk-btn-ghost">Se paket och priser</a>
+                  <a href="/ai-paket" className="vk-btn vk-btn-ghost">AI-paket för vardagsjobb</a>
                 </div>
                 <p className="vk-mono vk-hero-micro">Svar inom 24 h · Ingen bindning · Inga överraskande timmar</p>
               </Reveal>

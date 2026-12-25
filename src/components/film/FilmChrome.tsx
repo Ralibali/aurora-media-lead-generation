@@ -27,7 +27,7 @@ export type FilmChapterId = (typeof FILM_INDEX)[number]["id"];
 
 const SITE_LINKS: [string, string][] = [
   ["/ai-byra-linkoping", "AI-byrå i Linköping"], ["/fortnox-integration", "Fortnox-integration"],
-  ["/tjanster", "Tjänster"], ["/priser", "Priser & upplägg"], ["/arbete", "Våra projekt"], ["/ai-karta", "Gratis AI-karta"],
+  ["/tjanster", "Tjänster"], ["/ai-paket", "AI-paket"], ["/priser", "Priser & upplägg"], ["/arbete", "Våra projekt"], ["/ai-karta", "Gratis AI-karta"],
   ["/verktyg", "Gratis verktyg"], ["/blogg", "Guider & insikter"], ["/portal", "Kundportal"], ["/om", "Om Aurora"], ["/kontakt", "Kontakt"],
 ];
 const OFFER_LINKS: [string, string][] = [
@@ -153,6 +153,7 @@ export function FilmFooter({ cta = true }: { cta?: boolean }) {
             <Link to="/ai-byra-linkoping">AI-byrå i Linköping</Link>
             <Link to="/fortnox-integration">Fortnox-integration</Link>
             <Link to="/tjanster">Alla tjänster</Link>
+            <Link to="/ai-paket">AI-paket för företag</Link>
             <Link to="/tjanster/hemsidor">Hemsidor</Link>
             <Link to="/tjanster/mobilapp">Mobilapp</Link>
             <Link to="/ai-automation-foretag">AI-automation</Link>

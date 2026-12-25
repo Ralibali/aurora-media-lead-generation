@@ -1,3 +1,4 @@
+import { AiPackagePanel } from "./AiPackagePanel";
 import { LeadReviewPanel } from "./LeadReviewPanel";
 import { createSerialTaskQueue } from "@/lib/serialTaskQueue";
 import { LEAD_NOTES_MAX } from "../../../supabase/functions/_shared/leadValidation";
@@ -1070,6 +1071,7 @@ const DetailDrawer = ({
           )}
         </div>
 
+        {!loading && <AiPackagePanel key={lead.id + lead.paket} lead={lead} />}
         {!loading && <LeadReviewPanel lead={lead} processes={processes} />}
 
         {/* Processer */}

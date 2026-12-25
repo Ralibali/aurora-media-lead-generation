@@ -111,3 +111,7 @@ verify_jwt = false
 # Private health log. Its own keys are checked in code on every request.
 [functions.halsa]
 verify_jwt = false
+
+# Same bearer token check as list-leads, enforced inside the function.
+[functions.admin-ai-paket]
+verify_jwt = false
