@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
+import { useContactModal } from "@/components/ContactModal";
 import ServiceGuide from "@/components/ServiceGuide";
 
 export default function FortnoxIntegration() {
+  const { open } = useContactModal();
   return <ServiceGuide path="/fortnox-integration" title="Fortnox-integration för SaaS och interna system"
     description="Koppla order, fakturor och underlag från e-handel, kassa eller SaaS till Fortnox. Se exempel, när API eller SIE passar och hur vi räknar ut priset."
     intro="Skriver ni samma kund, order eller belopp i två system? Aurora Media i Linköping bygger kopplingar mellan Fortnox och de system där arbetet redan görs. Vi börjar med ett riktigt underlag och följer det från den första beställningen till ekonomiansvarigs avstämning."
@@ -26,9 +28,18 @@ export default function FortnoxIntegration() {
         <h3>3. Stäm av och lämna över</h3>
         <p>Inför drift jämför vi antal poster och belopp mellan systemen. Vi bestämmer vem som får veta om något stannar och hur länge verksamheten kan vänta på nästa körning. Vid överlämningen visar vi hur ni hittar ett fel, vilka ändringar som kräver ny testning och hur ni kan återgå till den tidigare rutinen om det behövs.</p>
       </> },
-      { title: "Exempel från Aurora Transport", body: <>
-        <p>I vår egen produkt Aurora Transport går en körorder från planering till ett fakturaunderlag med export för Fortnox. Den första produktversionen lanserades på under två veckor enligt den publicerade projektredovisningen. Den tiden avser transportprodukten som helhet. För en ny koppling beror tidsplanen på era system, vilka uppgifter som ska över och hur de behöver godkännas. <Link to="/arbete/aurora-transport">Se projektet Aurora Transport.</Link></p>
-        <p>En praktisk fråga i det flödet är när en körning får faktureras. Föraren kan vara färdig med uppdraget samtidigt som transportledaren väntar på en referens från beställaren. Att skilja på de två stegen gör att ekonomiansvarig kan se vilka underlag som faktiskt är klara för granskning.</p>
+      { title: "Från körorder till fakturaunderlag", body: <>
+        <p>I <Link to="/arbete/aurora-transport">vår egen produkt Aurora Transport</Link> kan åkeriet exportera fakturaunderlag för Fortnox. Så här kan det gå till med en fiktiv körorder.</p>
+        <ol className="list-decimal pl-5">
+          <li><strong>Föraren avslutar order 1042.</strong> Körningen är klar, men beställarens referens saknas.</li>
+          <li><strong>Trafikledaren stämmer av.</strong> Beställaren bekräftar referensen. Trafikledaren lägger den på order 1042 och kontrollerar körningen mot avtalet.</li>
+          <li><strong>Ekonomiansvarig granskar underlaget.</strong> När ordernummer, referens och belopp stämmer kan åkeriet exportera underlaget för Fortnox.</li>
+        </ol>
+        <p>Var fastnar era order? Beskriv vilket system ni använder och vad ni behöver kontrollera för hand i dag.</p>
+        <button type="button" className="btn btn-moss" onClick={() => open({
+          paket: "Konsult",
+          message: "Vi vill boka ett samtal om hur våra order kan bli fakturaunderlag i Fortnox.",
+        })}>Be om ett samtal om Fortnox</button>
       </> },
       { title: "Pris för en Fortnox-integration", body: <>
         <p>En avgränsad första automation i paketet Aurora AI Ops börjar på 4 900 kronor exklusive moms. Vi lämnar offert för just er integration när vi vet vilka system, bolag och händelser som ingår. Ett filflöde för redovisningen och en löpande koppling för order, returer och återbetalningar behöver olika mycket utveckling och kontroll. Eventuella programlicenser och löpande drift redovisas separat. <Link to="/priser">Se paket och priser.</Link></p>
