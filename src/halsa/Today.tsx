@@ -102,7 +102,8 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
   const water = (ml: number) => store.save([toEntry({ kind: "drink", body: { title: "Vatten", ml, kcal: 0 }, time: view.day === today ? timeOf() : undefined }, view.day, today)], `${GLASSES.find(glass => glass.ml === ml)!.label} vatten`);
   const feel = (level: number) => {
     const known = of("mood").at(-1);
-    const entry = known ? { ...known, body: { level }, source: "manual" as const } : toEntry({ kind: "mood", body: { level } }, view.day, today);
+    // The words the owner wrote stay. A note from the watch or the AI was about the earlier answer.
+    const entry = known ? { ...known, body: { ...known.body, note: undefined, level }, source: "manual" as const } : toEntry({ kind: "mood", body: { level } }, view.day, today);
     store.change({ type: "save", entries: [entry] });
   };
 
