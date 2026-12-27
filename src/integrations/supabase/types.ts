@@ -1508,6 +1508,25 @@ export type Database = {
         }
         Relationships: []
       }
+      halsa_year: {
+        Row: {
+          body: NonNullable<Json>
+          updated_at: string
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          body: NonNullable<Json>
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          body?: NonNullable<Json>
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
       integration_connections: {
         Row: {
           account_label: string | null
@@ -2453,6 +2472,7 @@ export type Database = {
         Returns: undefined
       }
       halsa_export: { Args: Record<PropertyKey, never>; Returns: Json }
+      halsa_get_year: { Args: Record<PropertyKey, never>; Returns: Json }
       halsa_import: { Args: { p_days: Json; p_entries: Json }; Returns: Json }
       halsa_load: {
         Args: { p_day: string; p_from: string; p_to: string }
@@ -2467,6 +2487,10 @@ export type Database = {
       halsa_set_profile: { Args: { p_body: Json }; Returns: undefined }
       halsa_set_steps: {
         Args: { p_day: string; p_steps: number }
+        Returns: undefined
+      }
+      halsa_set_year: {
+        Args: { p_body: Json; p_year: number }
         Returns: undefined
       }
       halsa_try_password: { Args: { p_limit: number }; Returns: string }
