@@ -27,6 +27,6 @@ Den som redan söker SEO-hjälp kan lättare avgöra om den också behöver uppf
 
 ## UNKNOWN: nästa datapunkt
 
-Använd rätt kanoniska Search Console-egendom för `auroramedia.se` och kontrollera att mätningen täcker den innan trafik tolkas. Följ därefter kvalificerade förfrågningar från SEO-sidorna och AI-erbjudandet, med befintlig samtyckesstyrd mätning. Jämför 28 kompletta dagar med föregående period och anteckna publiceringsdatum. En tom rapport från fel egendom bevisar inte att trafiken är noll.
+Läs Search Console i egendomen `https://auroramedia.se/`. Den är verifierad och har sajtkartan inskickad (kontrollerat 2026-12-27). Egendomen med `www` mäter bara en adress som skickar vidare och visar därför noll. Följ därefter kvalificerade förfrågningar från SEO-sidorna och AI-erbjudandet, med befintlig samtyckesstyrd mätning. Jämför 28 kompletta dagar med föregående period och anteckna publiceringsdatum. En tom rapport från fel egendom bevisar inte att trafiken är noll.
 
 Använd [befintliga analyshjälpare](../../src/lib/analytics.ts) och [företagets arbetsflöde](../../company/workflows/revenue-growth.yml). Lägg inte privata leads, kunduppgifter eller trafikrapporter i detta dokument. Granska [PR 245](https://github.com/Ralibali/aurora-media-lead-generation/pull/245) och [PR 246](https://github.com/Ralibali/aurora-media-lead-generation/pull/246) före nya ändringar i de berörda kundcasen.

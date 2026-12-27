@@ -38,6 +38,7 @@ function wordsIn(main) {
 }
 
 for (const route of sitemap) {
+  assert(!read(join(route, "index.html")).includes("\0"), route + ": null character in HTML");
   const dom = documentFor(route);
   const doc = dom.window.document;
   const main = doc.querySelector("main");
@@ -92,6 +93,7 @@ for (const [from, to] of Object.entries(policy.redirects)) {
   assert(!sitemap.has(from) && sitemap.has(to), from + ": incorrect alias destination");
 }
 for (const route of ["/ai-byra-stockholm", "/saas-utveckling-orebro"]) {
+  assert(!read(join(route, "index.html")).includes("\0"), route + ": null character in HTML");
   const dom = documentFor(route);
   assert(!sitemap.has(route) && /noindex/.test(dom.window.document.querySelector('meta[name="robots"]').content), route);
   dom.window.close();

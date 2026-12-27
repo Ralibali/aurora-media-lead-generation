@@ -6,6 +6,7 @@ import {
   getPortfolioBySlug, getRelatedPortfolio, isPortfolioDraft,
   CATEGORY_LABEL, STATUS_LABEL,
 } from "@/data/portfolio";
+import { CASE_SERVICE_LINKS } from "@/data/serviceNotes";
 
 const CasePage = () => {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -17,6 +18,7 @@ const CasePage = () => {
 
   const path = "/arbete/" + project.slug;
   const related = getRelatedPortfolio(project.slug, 3);
+  const service = CASE_SERVICE_LINKS[project.slug];
 
   return (
     <NordicLayout>
@@ -206,6 +208,7 @@ const CasePage = () => {
             <Link to="/kontakt" className="btn btn-moss">
               Begär offert <span className="a">→</span>
             </Link>
+            {service && <p style={{ marginTop: 22 }}><Link to={service.to} className="text-link">{service.label}</Link></p>}
           </div>
         </section>
       </div>
