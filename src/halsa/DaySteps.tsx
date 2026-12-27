@@ -94,8 +94,8 @@ export function DaySteps({ store, state, year, plan, rows, onYear }: { store: St
   const note = !live ? "" : low ? "En tung dag räcker det med något litet. Eller ingenting alls."
     : kind === "after" ? "Du kommer av natten. Den lilla varianten räcker." : kind === "between" ? "Mellan två nätter räcker den lilla varianten."
     : short ? "Du har sovit lite. Den lilla varianten räcker i dag." : "";
-  const tick = ({ task, done: was, light }: Step, small = light && !!task.small) => {
-    const entry = tickEntry(task, day, today, was ? was === "small" : small);
+  const tick = ({ task, goal, done: was, light }: Step, small = light && !!task.small) => {
+    const entry = tickEntry(task, goal.id, day, today, was ? was === "small" : small);
     store.change(was ? { type: "remove", entry, restore: false } : { type: "save", entries: [entry] });
   };
   const skip = (task: Task) => { const next = { day: today, tasks: [...(skips?.day === today ? skips.tasks : []), task.id] }; setSkips(next); remember("skips", next); setOpen(null); };

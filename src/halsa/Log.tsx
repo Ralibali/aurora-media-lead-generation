@@ -57,7 +57,7 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
   const field = useRef<HTMLTextAreaElement>(null);
   const weight = state?.weights.at(-1)?.kg ?? state?.profile?.startWeight ?? 80;
   // Steps that the log ticks by itself need no words of their own.
-  const steps = state?.year?.goals.filter(goal => !goal.done).flatMap(goal => goal.tasks.filter(task => !task.auto)) ?? [];
+  const steps = state?.year?.goals.filter(goal => !goal.done).flatMap(goal => goal.tasks.filter(task => !task.auto).map(task => ({ ...task, goal: goal.id }))) ?? [];
   // A bedtime from last night waits here until the owner writes when he woke up.
   const [bed] = useState(() => { const kept = recall<number>("bed"); return kept && Date.now() - kept < 16 * 3_600_000 ? kept : null; });
 
@@ -139,7 +139,7 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
       updateQuick([{ name, meals: drafts.map(({ kind, body }) => ({ kind, body })) }, ...quick.filter(q => q.name.toLowerCase() !== name.toLowerCase())].slice(0, 20));
     }
     const firstMeal = drafts!.findIndex(isMeal);
-    const rows = drafts!.map((draft, i) => draft.kind === "task" ? tickEntry({ id: draft.body.task!, title: draft.body.title! }, view.day, today) : toEntry(draft, view.day, today, i === firstMeal ? photo?.thumb : null, aiRows[i] ? "ai" : "manual"));
+    const rows = drafts!.map((draft, i) => draft.kind === "task" ? tickEntry({ id: draft.body.task!, title: draft.body.title! }, draft.body.goal!, view.day, today) : toEntry(draft, view.day, today, i === firstMeal ? photo?.thumb : null, aiRows[i] ? "ai" : "manual"));
     const elsewhere = [...new Set(rows.map(row => row.day))].filter(day => day !== view.day);
     const heavy = drafts!.some(({ kind, body }) => kind === "mood" && body.level! <= 2);
     store.save(rows, heavy ? "Sparat. Fint att du skrev det." : elsewhere.length ? `Sparat på ${dayName(elsewhere[0], today).toLowerCase()}` : undefined);

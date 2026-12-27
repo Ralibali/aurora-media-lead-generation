@@ -238,7 +238,7 @@ describe("the year plan", () => {
   const goals = [{ id: "milen", area: "health", title: "Springa milen", milestones: [{ id: "five", title: "5 km", due: "2027-03-31" }], tasks: [{ id: "run01", title: "Löpning 30 min", small: "Promenad 10 min", times: 2, auto: "workout" }] }];
   const plan = { year: 2027, since: "2026-12-23", vision: "Jag orkar mer", stages: [], goals, wheel: { months: { "2026-12": { health: 4 } }, want: { health: 7 } }, weeks: {}, secret: "nej" };
   it("is empty until it is saved, and then comes with every day", async () => {
-    expect((await call(app, { action: "load" })).data).toMatchObject({ year: null, ticks: [], trained: 0 });
+    expect((await call(app, { action: "load" })).data).toMatchObject({ year: null, ticks: [], trained: 0, ticked: {} });
     const saved = (await call(app, { action: "year", year: 2027, plan })).data as State;
     expect(saved.year).toMatchObject({ year: 2027, vision: "Jag orkar mer", goals, wheel: { want: { health: 7 } } });
     expect(saved.year).not.toHaveProperty("secret");
@@ -247,9 +247,13 @@ describe("the year plan", () => {
     expect((await db.query("select year from public.halsa_year")).rows).toEqual([{ year: 2027 }]);
   });
   it("takes a ticked step, takes it back and lets it be ticked again", async () => {
-    const step = row(70, "task", { task: "run01", title: "Löpning 30 min", small: true });
-    expect((await call(app, { action: "save", entries: [step] })).data.ticks).toEqual([{ day: "2026-12-23", task: "run01", small: true }]);
-    expect((await call(app, { action: "remove", id: step.id })).data.ticks).toEqual([]);
+    const step = row(70, "task", { task: "run01", goal: "milen", title: "Löpning 30 min", small: true });
+    expect((await call(app, { action: "save", entries: [step] })).data).toMatchObject({ ticks: [{ day: "2026-12-23", task: "run01", small: true }], ticked: { milen: 1 } });
+    // Over the whole year, also outside the days that are shown. A step ticked before the plan began is not part of it.
+    await call(app, { action: "save", entries: [row(76, "task", { task: "run01", goal: "milen" }, "2027-06-01"), row(77, "task", { task: "run01", goal: "milen" }, "2026-12-01")] });
+    expect((await call(app, { action: "load", view: { day: "2026-12-20" } })).data.ticked).toEqual({ milen: 2 });
+    for (const n of [76, 77]) await call(app, { action: "remove", id: id(n) });
+    expect((await call(app, { action: "remove", id: step.id })).data).toMatchObject({ ticks: [], ticked: {} });
     expect((await call(app, { action: "save", entries: [{ ...step, body: { ...step.body, small: false } }] })).data.ticks).toEqual([{ day: "2026-12-23", task: "run01" }]);
     expect((await call(app, { action: "save", entries: [row(71, "task", { task: "" })] })).status).toBe(400);
   });

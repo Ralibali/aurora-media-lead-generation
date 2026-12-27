@@ -11,7 +11,7 @@ const amount = (value: number) => format(value, value % 1 ? 1 : 0);
 /** What there is to measure, before anything has happened. */
 export function aim({ measure, due }: Pick<Goal, "measure" | "due">): string {
   const to = !measure ? "" : measure.kind === "count" ? `${measure.from ? `Från ${amount(measure.from)} till` : "Mål"} ${amount(measure.to)}${measure.unit ? ` ${measure.unit}` : ""}`
-    : measure.kind === "trained" ? `${amount(measure.to)} dagar med träning` : measure.kind === "sleep" ? `${duration(measure.to)} sömn` : measure.kind === "steps" ? `${amount(measure.to)} steg om dagen`
+    : measure.kind === "ticked" ? `Mål ${amount(measure.to)} ${measure.unit}` : measure.kind === "trained" ? `${amount(measure.to)} dagar med träning` : measure.kind === "sleep" ? `${duration(measure.to)} sömn` : measure.kind === "steps" ? `${amount(measure.to)} steg om dagen`
     : measure.kind === "pulse" ? `Vilopuls ${amount(measure.to)}` : measure.kind === "weight" ? "Följer din vikt" : "Följer hur du mår";
   return [to, due && `klart ${longDate(due)}`].filter(Boolean).join(" · ");
 }

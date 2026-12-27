@@ -31,11 +31,18 @@ export interface Snapshot {
 
 /** The server's latest answer with the queued changes laid on top. */
 export function applyChanges(state: State, changes: Change[]): State {
-  let { entries, dayRow, profile, weights, year, ticks = [] } = state;
-  const untick = ({ kind, day, body }: Entry) => { if (kind === "task") ticks = ticks.filter(tick => tick.day !== day || tick.task !== body.task); };
+  let { entries, dayRow, profile, weights, year, ticks = [], ticked = {} } = state;
+  const count = ({ goal }: Entry["body"], n: number) => { if (goal && n) ticked = { ...ticked, [goal]: (ticked[goal] ?? 0) + n }; };
+  const untick = ({ kind, day, body }: Entry) => {
+    if (kind !== "task") return;
+    const left = ticks.filter(tick => tick.day !== day || tick.task !== body.task);
+    count(body, left.length - ticks.length);
+    ticks = left;
+  };
   const put = (entry: Entry) => {
     untick(entry);
     ticks = [...ticks, ...ticksOf([entry])];
+    if (entry.kind === "task") count(entry.body, 1);
     entries = entries.filter(row => row.id !== entry.id);
     if (entry.day === state.day) entries = [...entries, entry];
     if (entry.kind === "weight" && entry.body.kg) {
@@ -59,7 +66,7 @@ export function applyChanges(state: State, changes: Change[]): State {
   }
   entries = [...entries].sort((a, b) => a.at.localeCompare(b.at));
   const total = dayTotals(state.day, entries, dayRow);
-  return { ...state, entries, dayRow, profile, weights, year, ticks, totals: state.totals.map(day => day.day === state.day ? total : day) };
+  return { ...state, entries, dayRow, profile, weights, year, ticks, ticked, totals: state.totals.map(day => day.day === state.day ? total : day) };
 }
 
 const RANGE = 34;

@@ -43,7 +43,7 @@ function YearRing({ year, today, facts }: { year: YearPlan; today: string; facts
         {due.map(({ week, done }, i) => { const [x, y] = spot(week, 151 + 9 * due.slice(0, i).filter(other => other.week === week).length); return <circle key={i} cx={x} cy={y} r="2.6" className={done ? "mark on" : "mark"} />; })}
       </svg>
       <div className="ring-center">{left ? <><b className="dots">{days}</b><span>{days === 1 ? "dag kvar till start" : "dagar kvar till start"}</span></>
-        : now < 0 ? <><b className="dots">{year.goals.filter(goal => goal.done).length}</b><span>mål i hamn</span></>
+        : now < 0 ? <><b className="dots">{year.goals.filter(goal => goal.done).length}</b><span>{year.goals.filter(goal => goal.done).length === 1 ? "mål klart" : "mål klara"}</span></>
         : <><p><b className="dots">{Math.round(shareOf(score) * 100)}</b> %</p><span>av veckans plan</span><small>Vecka {now + 1} av {mondays.length}</small></>}</div>
     </div>
   );
@@ -81,7 +81,7 @@ function GoalSheet({ goal, year, progress, today, onSave, onRemove, onClose }: {
       {goal.tasks.length > 0 && <section className="sheet-list"><h3>Varje vecka</h3><Weekly tasks={goal.tasks} small /></section>}
       <div className="stack">
         <button type="button" className="secondary" onClick={() => setEditing(true)}><Pencil size={17} /> Ändra målet</button>
-        {goal.measure?.kind !== "weight" && <button type="button" className={progress.reached && !goal.done ? "primary" : "quiet"} onClick={() => { onSave({ ...goal, done: goal.done ? undefined : today }, goal.done ? undefined : "Målet är nått. Vilken resa."); onClose(); }}>{goal.done ? <><RotateCcw size={17} /> Öppna målet igen</> : <><Check size={18} /> Målet är nått</>}</button>}
+        {goal.measure?.kind !== "weight" && <button type="button" className={progress.reached && !goal.done ? "primary" : "quiet"} onClick={() => { onSave({ ...goal, done: goal.done ? undefined : today }, goal.done ? undefined : "Målet är nått. Bra jobbat."); onClose(); }}>{goal.done ? <><RotateCcw size={17} /> Öppna målet igen</> : <><Check size={18} /> Målet är nått</>}</button>}
       </div>
     </Sheet>
   );

@@ -98,7 +98,7 @@ En intervju blir en plan för året, och planen blir en kort lista för varje da
 
 **Intervjun.** Fyra frågor: vad du är glad över på nyårsafton, hur livet känns i dag (livshjulet, åtta områden från 1 till 10), vad du vill lyfta och vad som brukar komma i vägen. Sedan ställer AI högst tre följdfrågor och föreslår en plan. Du ändrar och godkänner den. Inget sparas i loggen före det. Svaren väntar på telefonen om du slutar halvvägs. Utan AI gör telefonen en enklare plan av dina ord (`src/halsa/yearLocal.ts`). I december gäller planen nästa år.
 
-**Planen.** Högst sex mål. Ett mål kan ha något att mäta, delmål med datum och en till fyra saker att göra så många dagar i veckan. Varje sak har en mindre variant för dagar med låg ork. Viktmålet hämtas från appens eget mål, och AI får aldrig skapa mål om vikt eller mat. Antalet saker per vecka hålls under det som du har tid med.
+**Planen.** Högst sex mål. Ett mål kan ha något att mäta, delmål med datum och en till fyra saker att göra så många dagar i veckan. Varje sak har en mindre variant för dagar med låg ork. Vikt, sömn, steg, puls, mående och träningsdagar följer loggen. `40 stunder` räknas när uppgiften bockas av. Böcker och kilometer fyller du i själv. Viktmålet hämtas från appens eget mål, och AI får aldrig skapa mål om vikt eller mat. Antalet saker per vecka hålls under det som du har tid med.
 
 **Dagens plan.** `src/halsa/yearDay.ts` lägger ut veckan runt passen i Mitt schema. En ledig dag rymmer tre saker, en arbetsdag två och dagen runt ett nattpass en. Efter en natt, efter kort sömn och på en tung dag visas den mindre varianten. En tung dag visar en enda sak. Det som inte blev av sparas aldrig till nästa dag. Inte i dag flyttar en sak till en annan dag i veckan om det finns plats.
 

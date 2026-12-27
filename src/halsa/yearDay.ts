@@ -148,7 +148,7 @@ const latest = (totals: Totals[], read: (total: Totals) => number | null | undef
   totals.map(read).filter((value): value is number => typeof value === "number" && value > 0).slice(-most);
 const share = (value: number) => Math.max(0, Math.min(1, value));
 
-export function progressOf(goal: Goal, state: Pick<State, "totals" | "weights" | "trained">, profile: Profile): Progress {
+export function progressOf(goal: Goal, state: Pick<State, "totals" | "weights" | "trained" | "ticked">, profile: Profile): Progress {
   const { measure } = goal, done = !!goal.done;
   const steps = goal.milestones.length, taken = goal.milestones.filter(row => row.done).length;
   if (!measure) return { share: done ? 1 : steps ? taken / steps : null, text: steps ? `${taken} av ${steps} delmål` : "", reached: done };
@@ -161,9 +161,9 @@ export function progressOf(goal: Goal, state: Pick<State, "totals" | "weights" |
     return { share: done ? 1 : value, text: `${number(now)} av ${number(to)}${unit ? ` ${unit}` : ""}`, reached: done || value >= 1 };
   }
   const { to } = measure;
-  if (measure.kind === "trained") {
-    const count = state.trained ?? 0;
-    return { share: done ? 1 : share(count / to), text: `${count} av ${to} dagar med träning`, reached: done || count >= to };
+  if (measure.kind === "trained" || measure.kind === "ticked") {
+    const count = measure.kind === "trained" ? state.trained ?? 0 : state.ticked?.[goal.id] ?? 0;
+    return { share: done ? 1 : share(count / to), text: `${count} av ${to} ${measure.kind === "ticked" ? measure.unit : "dagar med träning"}`, reached: done || count >= to };
   }
   const now = measure.kind === "sleep" ? average(latest(state.totals, day => day.sleep, 7)) : measure.kind === "steps" ? average(latest(state.totals, day => day.steps, 7))
     : measure.kind === "mood" ? average(latest(state.totals, day => day.mood, 14)) : average(latest(state.totals, day => day.resting, 7));

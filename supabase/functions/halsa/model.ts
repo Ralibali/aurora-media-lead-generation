@@ -32,8 +32,9 @@ export interface Body extends Partial<Nutrition> {
   /** A nap is counted on top of the night. */
   nap?: boolean;
   level?: number;
-  /** A step from the year plan that was done this day. See year.ts. */
+  /** A step from the year plan that was done this day, and the goal it belongs to. See year.ts. */
   task?: string;
+  goal?: string;
   /** The smaller version was done. */
   small?: boolean;
 }
@@ -100,7 +101,7 @@ export interface Repeat { key: string; kind: "food" | "drink" | "workout"; body:
 export interface AppleStatus { connected: boolean; last: string | null }
 /** A step from the year plan, done on a day. */
 export interface Tick { day: string; task: string; small?: true }
-export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus; hasPassword: boolean; year?: YearPlan | null; trained?: number }
+export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus; hasPassword: boolean; year?: YearPlan | null; trained?: number; ticked?: Record<string, number> }
 export interface State {
   day: string;
   from: string;
@@ -114,10 +115,12 @@ export interface State {
   apple: AppleStatus;
   /** False until the owner has chosen a password of his own. */
   hasPassword: boolean;
-  /** The plan for the year, the steps done in the range and the days with training. Absent in a copy from an older version. */
+  /** The plan for the year, the steps done in the range, the days with training and the steps done for each goal,
+   * both over the whole year. Absent in a copy from an older version. */
   year?: YearPlan | null;
   ticks?: Tick[];
   trained?: number;
+  ticked?: Record<string, number>;
 }
 
 export class InputError extends Error {}
@@ -262,6 +265,7 @@ export function cleanBody(kind: Kind, value: unknown): Body {
   } else if (kind === "task") {
     if (!isTaskId(raw.task)) throw new InputError("Det finns inte i din plan.");
     body.task = raw.task;
+    if (isTaskId(raw.goal)) body.goal = raw.goal;
     if (raw.small === true) body.small = true;
     body.title ||= "På planen";
   } else {
@@ -453,7 +457,7 @@ export function buildState(raw: RawRows, day: string, from: string, to: string):
   return {
     day, from, to, profile: raw.profile, entries: byDay.get(day) ?? [], dayRow: rows.get(day) ?? null, totals,
     weights: raw.weights, repeats: findRepeats(entries.filter(entry => entry.day > addDays(to, -45))), apple: raw.apple, hasPassword: raw.hasPassword,
-    year: raw.year ?? null, ticks: ticksOf(entries), trained: raw.trained ?? 0,
+    year: raw.year ?? null, ticks: ticksOf(entries), trained: raw.trained ?? 0, ticked: raw.ticked ?? {},
   };
 }
 

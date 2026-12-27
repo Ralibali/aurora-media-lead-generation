@@ -307,7 +307,7 @@ function scale(segment: string): Draft | null {
 
 // ---------- a step from the year plan ----------
 
-export interface Sayable { id: string; title: string; small?: string }
+export interface Sayable { id: string; title: string; small?: string; goal?: string }
 /** "Skrev" is the past of "skriv". Most verbs only get a longer ending, and need no row here. */
 const PAST: Record<string, string> = { skrev: "skriv", skrivit: "skriv", drack: "drick", druckit: "drick", sjöng: "sjung", sjungit: "sjung", bjöd: "bjud", bjudit: "bjud", gjorde: "gör", gjort: "gör", lade: "lägg", lagt: "lägg", satte: "sätt", höll: "håll", hållit: "håll", tagit: "ta", gav: "ge", gett: "ge" };
 /** They begin many steps and tell nothing alone, so the next word must fit too. */
@@ -324,7 +324,7 @@ function stepIn(segment: string, steps: Sayable[]): Draft | null {
   if (UNSURE.test(segment)) return null;
   const said = stems(segment);
   const found = steps.find(({ title, small = "" }) => [title, small].some(text => { const [first, second] = stems(text); return alike(said[0], first) && (!WEAK.has(first) || alike(said[1], second)); }));
-  return found ? { kind: "task", body: { title: found.title, task: found.id } } : null;
+  return found ? { kind: "task", body: { title: found.title, task: found.id, goal: found.goal } } : null;
 }
 
 /** Words that say nothing alone: what is left of a night, or the start of "gick och handlade". */

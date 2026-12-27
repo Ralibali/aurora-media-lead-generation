@@ -109,14 +109,15 @@ it("lays a new weight and a removed one on top of the server's answer", () => {
 it("lays the year plan and its ticked steps on top of the server's answer", () => {
   const base = buildState({ profile: null, entries: [], days: [], weights: [], apple: { connected: false, last: null }, hasPassword: true }, day, day, day);
   const plan = cleanYear({ year: 2027, since: day, goals: [{ title: "Läsa mer", tasks: [{ id: "read1", title: "Läs 20 min", times: 3 }] }] });
-  const step = (small: boolean) => tickEntry(plan.goals[0].tasks[0], day, day, small);
+  const step = (small: boolean) => tickEntry(plan.goals[0].tasks[0], plan.goals[0].id, day, day, small);
   const ticked = applyChanges(base, [{ type: "year", year: 2027, plan }, { type: "save", entries: [step(true)] }, { type: "save", entries: [step(false)] }]);
   expect(ticked).toMatchObject({ year: { goals: [{ title: "Läsa mer" }] }, ticks: [{ day, task: "read1" }] });
   expect(ticked.ticks).toHaveLength(1);
+  expect(ticked.ticked).toEqual({ [plan.goals[0].id]: 1 });
   // Food and sleep are untouched by it.
   expect(ticked.totals).toEqual(base.totals);
   const undone = applyChanges(ticked, [{ type: "remove", entry: step(false), restore: false }, { type: "year", year: 2027, plan: null }]);
-  expect(undone).toMatchObject({ year: null, ticks: [] });
+  expect(undone).toMatchObject({ year: null, ticks: [], ticked: { [plan.goals[0].id]: 0 } });
   expect(applyChanges(undone, [{ type: "remove", entry: step(false), restore: true }]).ticks).toHaveLength(1);
 });
 it("updates a linked phone in the foreground without polling hidden pages", async () => {

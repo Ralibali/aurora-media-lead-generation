@@ -56,15 +56,20 @@ describe("what may be saved", () => {
     expect(clean.letter).toHaveLength(1200);
     expect(Object.keys(clean.weeks)).toEqual([MONDAY]);
   });
+  it("lets a goal count its ticked steps only when there is a step to tick by hand", () => {
+    const [own, watch] = [task("read1", "Läs 20 min", 3), task("run01", "Löpning 30 min", 2, { auto: "workout" })].map(step => cleanYear({ year: 2027, goals: [goal("a", "Mål", [step], { measure: { kind: "ticked", unit: "", to: 40 } })] }).goals[0].measure);
+    expect(own).toEqual({ kind: "ticked", unit: "gånger", to: 40 });
+    expect(watch).toBeUndefined();
+  });
   it("refuses a plan without a year or a goal", () => {
     expect(() => cleanYear({ goals: [goal("a", "Springa", [run])] })).toThrow("saknar år");
     expect(() => cleanYear({ year: 2027, goals: [{ title: "" }] })).toThrow("minst ett mål");
   });
   it("accepts a ticked step in the log, and nothing that is not one", () => {
-    const row = tickEntry(run, MONDAY, MONDAY, true);
-    expect(cleanEntry(row).body).toEqual({ title: "Löpning 30 min", task: "run", small: true });
-    expect(tickEntry(run, MONDAY, MONDAY).id).toBe(row.id);
-    expect(tickEntry(run, addDays(MONDAY, 1), MONDAY).id).not.toBe(row.id);
+    const row = tickEntry(run, "milen", MONDAY, MONDAY, true);
+    expect(cleanEntry(row).body).toEqual({ title: "Löpning 30 min", task: "run", goal: "milen", small: true });
+    expect(tickEntry(run, "milen", MONDAY, MONDAY).id).toBe(row.id);
+    expect(tickEntry(run, "milen", addDays(MONDAY, 1), MONDAY).id).not.toBe(row.id);
     expect(() => cleanEntry({ ...row, body: { task: "a'; drop" } })).toThrow("finns inte");
   });
 });
@@ -237,10 +242,11 @@ describe("how it goes", () => {
     expect(changesFor(year({ since: MONDAY }), MONDAY, facts(rows))).toEqual([]);
   });
   it("follows each kind of goal", () => {
-    const state = { totals: [dayTotals(MONDAY, [entry(MONDAY, "sleep", { minutes: 420 }), entry(MONDAY, "mood", { level: 4 })], { day: MONDAY, steps: 6000, active_kcal: null, exercise_min: null, resting_hr: 60, km: null })], weights: [{ day: "2027-01-01", kg: 92 }, { day: MONDAY, kg: 89 }], trained: 12 } as Pick<State, "totals" | "weights" | "trained">;
+    const state = { totals: [dayTotals(MONDAY, [entry(MONDAY, "sleep", { minutes: 420 }), entry(MONDAY, "mood", { level: 4 })], { day: MONDAY, steps: 6000, active_kcal: null, exercise_min: null, resting_hr: 60, km: null })], weights: [{ day: "2027-01-01", kg: 92 }, { day: MONDAY, kg: 89 }], trained: 12, ticked: { g: 3 } } as Pick<State, "totals" | "weights" | "trained" | "ticked">;
     const of = (measure: Goal["measure"], more: Partial<Goal> = {}) => progressOf(goal("g", "Mål", [], { measure, ...more }), state, profile);
     expect(of({ kind: "count", unit: "km", from: 0, to: 10, now: 3 })).toEqual({ share: 0.3, text: "3 av 10 km", reached: false });
     expect(of({ kind: "trained", to: 100 })).toMatchObject({ share: 0.12, text: "12 av 100 dagar med träning" });
+    expect(of({ kind: "ticked", unit: "stunder", to: 12 })).toEqual({ share: 0.25, text: "3 av 12 stunder", reached: false });
     expect(of({ kind: "sleep", to: 450 }).text).toBe("7 h i snitt, mål 7 h 30 min");
     expect(of({ kind: "steps", to: 5000 })).toMatchObject({ share: 1, reached: true });
     expect(of({ kind: "pulse", to: 55 }).reached).toBe(false);

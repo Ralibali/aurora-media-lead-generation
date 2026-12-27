@@ -14,11 +14,11 @@ export const FIRST_STEPS: Record<Area, Omit<Task, "id">> = {
   friends: step("Hör av dig till en vän", "Skicka ett kort hej", 1, 10),
   work: step("Jobba på målet i 30 min", "Skriv ner nästa steg", 2, 30),
   money: step("Gå igenom veckans utgifter", "Titta på kontot", 1, 15),
-  joy: step("En halvtimme för det du gillar", "Tio minuter räcker", 2, 30),
+  joy: step("En halvtimme för det du gillar", "Tio minuter med det du gillar", 2, 30),
 };
 const SPECIAL: [RegExp, Omit<Task, "id">][] = [
   [/spring|sprung|löp|milen|maraton|jogg/, step("Löpning 30 min", "Promenad 10 min", 2, 30, "workout")],
-  [/styrk|gym|stark/, step("Styrketräning 45 min", "Tio minuter hemma", 2, 45, "workout")],
+  [/styrk|gym|stark/, step("Styrketräning 45 min", "Tio minuter styrka hemma", 2, 45, "workout")],
   [/sov|sömn|sova/, step("Sov enligt ditt mål", "Lägg undan skärmen tidigt", 5, 0, "sleep")],
   [/böcker|läs/, step("Läs 20 min", "Läs en sida", 4, 20)],
   [/spara|buffert/, step("Sätt undan en slant", "Titta på kontot", 1, 5)],
@@ -51,13 +51,14 @@ function measureOf(wish: string): Measure | undefined {
   const found = /(\d[\d ]*(?:,\d)?) ?([a-zåäö]+)/.exec(low), to = found && Number(found[1].replace(/ /g, "").replace(",", "."));
   if (!found || !to || /kilo|kg/.test(found[2])) return undefined;
   if (/^(?:pass|träningspass)$/.test(found[2])) return { kind: "trained", to };
+  if (/^(?:gånger|ggr|stunder|träffar|kvällar)$/.test(found[2])) return { kind: "ticked", unit: found[2] === "ggr" ? "gånger" : found[2], to };
   return { kind: "count", unit: found[2] === "kr" || found[2] === "kronor" ? "kr" : found[2], from: 0, to, now: 0 };
 }
 
 /** A quarter of the way at a time, for goals that can be counted. */
 function quarters(measure: Measure | undefined, year: number, today: string): Milestone[] {
-  if (measure?.kind !== "count" && measure?.kind !== "trained") return [];
-  const from = measure.kind === "count" ? measure.from : 0, unit = measure.kind === "count" ? measure.unit : "dagar med träning";
+  if (measure?.kind !== "count" && measure?.kind !== "trained" && measure?.kind !== "ticked") return [];
+  const from = measure.kind === "count" ? measure.from : 0, unit = "unit" in measure ? measure.unit : "dagar med träning";
   return ["03-31", "06-30", "09-30"].map((day, i) => ({ id: shortId(), due: `${year}-${day}`, title: `${new Intl.NumberFormat("sv-SE").format(Math.round(from + (measure.to - from) * (i + 1) / 4))} ${unit}`.trim() })).filter(row => row.due > today);
 }
 
@@ -147,7 +148,7 @@ export function fromFirstVersion(value: unknown, today: string): { plan: YearPla
   const entries = days.flatMap(([day, action]): Entry[] => {
     const goal = goals.find(({ from }) => from === record(action).area);
     if (!goal || Math.abs(daysBetween(day, today)) > 60) return [];
-    return [tickEntry({ id: goal.tasks[0].id, title: text(record(action).text, 90) || goal.tasks[0].title }, day, today, record(action).text === goal.tasks[0].small)];
+    return [tickEntry({ id: goal.tasks[0].id, title: text(record(action).text, 90) || goal.tasks[0].title }, goal.id, day, today, record(action).text === goal.tasks[0].small)];
   });
   return { plan, entries };
 }
@@ -164,8 +165,8 @@ function tickId(task: string, day: string) {
   const hex = [a, b, c, d].map(part => (part >>> 0).toString(16).padStart(8, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
 }
-export function tickEntry(task: Pick<Task, "id" | "title">, day: string, today: string, small = false): Entry {
-  return { id: tickId(task.id, day), day, at: new Date(day === today ? Date.now() : `${day}T12:00:00`).toISOString(), kind: "task", source: "manual", body: { title: task.title, task: task.id, ...(small && { small: true }) }, thumb: null };
+export function tickEntry(task: Pick<Task, "id" | "title">, goal: string, day: string, today: string, small = false): Entry {
+  return { id: tickId(task.id, day), day, at: new Date(day === today ? Date.now() : `${day}T12:00:00`).toISOString(), kind: "task", source: "manual", body: { title: task.title, task: task.id, goal, ...(small && { small: true }) }, thumb: null };
 }
 
 /** "I dag", "i morgon" or "30 april". */

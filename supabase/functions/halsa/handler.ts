@@ -45,11 +45,11 @@ export function createHandler(deps: Deps) {
       deps.rpc("halsa_load", { p_day: day, p_from: from, p_to: to }) as Promise<RawRows>,
       deps.rpc("halsa_get_year"),
     ]);
-    const { plan, trained } = record(kept);
+    const { plan, trained, ticked } = record(kept);
     let year = null;
     // A plan that cannot be read must never keep the rest of the log from opening.
     try { year = plan ? cleanYear(plan) : null; } catch { console.error("[halsa] year plan is unreadable"); }
-    return buildState({ ...rows, year, trained: Number(trained) || 0 }, day, from, to);
+    return buildState({ ...rows, year, trained: Number(trained) || 0, ticked: record(ticked) as Record<string, number> }, day, from, to);
   }
 
   /** Shared by the log and the interview, so that a fault can never run up a bill. */

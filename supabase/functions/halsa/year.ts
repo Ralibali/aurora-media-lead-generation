@@ -22,6 +22,8 @@ export type Measure =
   /** The weight goal lives in the profile, so there is only one of it. */
   | { kind: "weight" }
   | { kind: Measured; to: number }
+  /** Counts itself: how many times the goal's own steps were ticked this year. */
+  | { kind: "ticked"; unit: string; to: number }
   | { kind: "count"; unit: string; from: number; to: number; now: number };
 
 export interface Milestone { id: string; title: string; due?: string; done?: string }
@@ -87,6 +89,10 @@ function cleanMeasure(value: unknown): Measure | undefined {
     const kind = raw.kind as Measured, [min, max, decimals] = RANGES[kind], to = amount(raw.to, min, max, decimals);
     return to === undefined ? undefined : { kind, to };
   }
+  if (raw.kind === "ticked") {
+    const to = amount(raw.to, 2, 2600);
+    return to === undefined ? undefined : { kind: "ticked", unit: text(raw.unit, 20) || "gånger", to };
+  }
   if (raw.kind !== "count") return undefined;
   const from = amount(raw.from, 0, 1e8, 1) ?? 0, to = amount(raw.to, 0, 1e8, 1);
   return to === undefined || to === from ? undefined : { kind: "count", unit: text(raw.unit, 20), from, to, now: amount(raw.now, 0, 1e8, 1) ?? from };
@@ -101,15 +107,18 @@ export function cleanScores(value: unknown): Scores {
 function cleanGoal(raw: Record<string, unknown>, year: number, idOf: (value: unknown) => string): Goal | null {
   const title = text(raw.title, 80), day = (value: unknown) => isDay(value) && value >= `${year - 1}-12-01` && value <= `${year}-12-31` ? value : undefined;
   if (!title) return null;
+  const id = idOf(raw.id), tasks = list(raw.tasks, MOST.tasks).map(row => ({
+    id: idOf(row.id), title: text(row.title, 70), times: amount(row.times, 1, 7) ?? 1,
+    ...optional({ small: text(row.small, 70), minutes: row.minutes ? amount(row.minutes, 1, 600) : undefined, auto: AUTOS.includes(row.auto as Auto) ? row.auto as Auto : undefined }),
+  })).filter(row => row.title);
+  const measure = cleanMeasure(raw.measure);
   return {
-    id: idOf(raw.id), area: AREA_KEYS.includes(raw.area as Area) ? raw.area as Area : "joy", title,
-    ...optional({ measure: cleanMeasure(raw.measure), due: day(raw.due), done: day(raw.done) }),
+    id, area: AREA_KEYS.includes(raw.area as Area) ? raw.area as Area : "joy", title,
+    // Steps that tick themselves leave no row to count.
+    ...optional({ measure: measure?.kind === "ticked" && tasks.every(({ auto }) => auto) ? undefined : measure, due: day(raw.due), done: day(raw.done) }),
     milestones: list(raw.milestones, MOST.milestones).map(row => ({ id: idOf(row.id), title: text(row.title, 80), ...optional({ due: day(row.due), done: day(row.done) }) }))
       .filter(row => row.title).sort((a, b) => (a.due ?? "9").localeCompare(b.due ?? "9")),
-    tasks: list(raw.tasks, MOST.tasks).map(row => ({
-      id: idOf(row.id), title: text(row.title, 70), times: amount(row.times, 1, 7) ?? 1,
-      ...optional({ small: text(row.small, 70), minutes: row.minutes ? amount(row.minutes, 1, 600) : undefined, auto: AUTOS.includes(row.auto as Auto) ? row.auto as Auto : undefined }),
-    })).filter(row => row.title),
+    tasks,
   };
 }
 

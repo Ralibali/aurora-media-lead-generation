@@ -46,7 +46,8 @@ const coachAnswers = {
     { question: "Vad vill du helst läsa mer av?", options: ["Romaner", "Fackböcker", "Det jag har hemma"] }] },
   plan: { message: "", vision: "Jag orkar mer, springer milen och har tid för en bra bok.", stages: ["Kom i gång mjukt", "Bygg på", "Håll i över sommaren", "Gå i mål"], goals: [
     { id: "milen", area: "health", title: "Springa milen", due: `${thisYear}-12-15`, measure: { kind: "count", unit: "km", from: 0, to: 10 }, milestones: [{ id: "five", title: "5 km i lugn takt", due: `${thisYear}-12-01` }], tasks: [{ id: "run01", title: "Löpning 30 min", small: "Promenad 10 min", times: 2, minutes: 30, auto: "workout" }] },
-    { id: "books", area: "joy", title: "Läsa 12 böcker", measure: { kind: "count", unit: "böcker", from: 0, to: 12 }, milestones: [{ id: "book3", title: "3 böcker lästa", due: `${thisYear}-12-10` }], tasks: [{ id: "read1", title: "Läs 20 min", small: "Läs en sida", times: 5, minutes: 20 }] }] },
+    { id: "books", area: "joy", title: "Läsa 12 böcker", measure: { kind: "count", unit: "böcker", from: 0, to: 12 }, milestones: [{ id: "book3", title: "3 böcker lästa", due: `${thisYear}-12-10` }], tasks: [{ id: "read1", title: "Läs 20 min", small: "Läs en sida", times: 5, minutes: 20 }] },
+    { id: "close", area: "friends", title: "Träffa vännerna oftare", measure: { kind: "ticked", unit: "träffar", to: 20 }, milestones: [], tasks: [{ id: "meet1", title: "Träffa en vän", small: "Skicka ett kort hej", times: 1, minutes: 60 }] }] },
 };
 const handle = createHandler({
   coach: async input => { coached.push(input); await new Promise(done => setTimeout(done, 300)); return cleanCoach(input.step, structuredClone(coachAnswers[input.step === "questions" ? "questions" : "plan"]), input); },
@@ -403,9 +404,9 @@ try {
   await button("Klart", sheet).click();
   assert.equal(await yearly(), null, "Nothing is saved before the plan is approved");
   await button("Spara min plan", sheet).click();
-  await until(async () => (await yearly())?.goals.length === 3, "The plan was not saved");
+  await until(async () => (await yearly())?.goals.length === 4, "The plan was not saved");
   const made = await yearly();
-  assert.deepEqual(made.goals.map(({ title }) => title), ["Väg 86 kg", "Springa milen", "Läsa 12 böcker"]);
+  assert.deepEqual(made.goals.map(({ title }) => title), ["Väg 86 kg", "Springa milen", "Läsa 12 böcker", "Träffa vännerna oftare"]);
   assert.deepEqual(made.wheel.want.joy, 6);
   await page.locator(".year-ring").waitFor();
   await page.locator(".messages .message").waitFor({ state: "detached" });
@@ -443,12 +444,16 @@ try {
   }
   const before = asked.length;
   await button("Skriv här…").click();
-  await sheet.getByLabel("Beskriv med egna ord").fill("läste 20 min");
+  await sheet.getByLabel("Beskriv med egna ord").fill("läste 20 min och träffade en vän");
   await button("Räkna ut").click();
-  await sheet.getByRole("region", { name: "Läs 20 min" }).getByText("Klart").waitFor();
+  for (const name of ["Läs 20 min", "Träffa en vän"]) await sheet.getByRole("region", { name }).getByText("Klart").waitFor();
   await button("Spara", sheet).click();
   await until(() => saved("task", "body->>'task'='read1'").then(n => n === 1), "The sentence did not tick the step");
   assert.equal(asked.length, before, "Steps are read on the phone");
+  await button("Resan").click();
+  await page.locator(".goal-row", { hasText: "Träffa vännerna oftare" }).getByText("1 av 20 träffar").waitFor();
+  assert.equal((await rpc("halsa_get_year")).ticked.close, 1, "A goal must count its own steps");
+  await button("Idag").click();
   await page.evaluate(() => scrollTo(0, 0));
   await page.locator(".messages .message").waitFor({ state: "detached" });
   await portrait("idag-med-steg");
