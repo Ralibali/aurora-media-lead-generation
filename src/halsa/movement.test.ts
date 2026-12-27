@@ -83,6 +83,15 @@ describe("signals", () => {
     expect(signal.care).toMatch(/112.*90101/);
     expect(found(build({}, { mood: [2, 1] }))).toEqual([]);
   });
+  it("says when the watch has been silent for two days, though the phone still counts steps", () => {
+    const worn = (last: number, connected = true): State => buildState({ profile, entries: [], weights: [], apple: { connected, last: null }, hasPassword: true,
+      days: Array.from({ length: 12 }, (_, i) => i >= last ? { ...ordinary, steps: 6000, day: addDays(day, -i) } : { day: addDays(day, -i), steps: 6000 }) }, day, addDays(day, -34), day);
+    expect(found(worn(0))).toEqual([]);
+    expect(found(worn(1))).toEqual([]);
+    expect(found(worn(2))).toMatchObject([{ id: "watch", level: 1, title: "Klockan har varit tyst i två dagar" }]);
+    expect(found(worn(8))).toEqual([]);
+    expect(found(worn(2, false))).toEqual([]);
+  });
   it("sees a short rest between shifts and too many nights in a row", () => {
     const shift = (offset: number, from: string, to: string) => ({ day: addDays(day, offset), from, to });
     expect(found(build(), [shift(0, "14:00", "22:00"), shift(1, "07:00", "15:30")])).toMatchObject([{ level: 1, title: "9 h mellan två pass" }]);

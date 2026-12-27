@@ -1,10 +1,10 @@
 // What in the log is worth a second look. It compares the owner with himself, says what it has seen and what
 // can be done now. It never names an illness, and it stays quiet until there is enough to go on.
-import { addDays, advise, format, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
+import { addDays, advise, daysBetween, format, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import type { SourceKey } from "./daily";
 import type { Slot } from "./roster";
 import { gapText, nextShortGap, nightsInRow } from "./sleepPlan";
-import { duration } from "./time";
+import { duration, longDate, weekday } from "./time";
 import { usual } from "./vitals";
 
 export const LEVELS = { 1: "Bra att veta", 2: "Ta det lugnt", 3: "Kolla upp" } as const;
@@ -89,6 +89,13 @@ export function signals({ state, total, plan, rows, now }: { state: State; total
     id: "mood", level: 2, title: "Flera tunga dagar", seen: [`Du har markerat Tungt eller Segt ${heavy.length} av de senaste sju dagarna.`],
     act: "Berätta för någon du litar på hur du har det. Under En stund för mig finns ord att låna.",
     care: "Vårdcentralen kan hjälpa dig, också innan det blir värre. Har du tankar på att ta ditt liv, ring 112. Självmordslinjen svarar på 90101 dygnet runt.", source: "low",
+  });
+
+  // The phone counts steps on its own. These come from the watch alone.
+  const worn = history.filter(t => t.active || t.resting || t.vitals?.hrv || t.vitals?.pulse).at(-1)?.day, silent = worn ? daysBetween(worn, day) : 0;
+  if (state.apple.connected && silent >= 2 && silent <= 7) found.push({
+    id: "watch", level: 1, title: `Klockan har varit tyst i ${["två", "tre", "fyra", "fem", "sex", "sju"][silent - 2]} dagar`, seen: [`De senaste värdena kom ${weekday(worn!).toLowerCase()} ${longDate(worn!)}.`],
+    act: "Ladda den och ha den på dig när du sover, så kommer sömn, vilopuls och HRV tillbaka.", source: "watch",
   });
 
   const gap = nextShortGap(rows, now);

@@ -2,6 +2,7 @@
 // verify_jwt is off in config.toml: the handler checks its own keys on every request.
 import { authorizeAdminToken } from "../_shared/adminAuthorization.ts";
 import { ask } from "./ai.ts";
+import { coach } from "./coach.ts";
 import { createHandler } from "./handler.ts";
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: (request: Request) => Promise<Response>): void };
@@ -30,5 +31,6 @@ Deno.serve(createHandler({
   rpc,
   isAdmin: authorizeAdminToken,
   ask: input => ask(input, Deno.env.get("LOVABLE_API_KEY")),
+  coach: input => coach(input, Deno.env.get("LOVABLE_API_KEY")),
   now: () => new Date(),
 }));

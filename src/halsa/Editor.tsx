@@ -198,6 +198,7 @@ export function rowText({ kind, body }: Pick<Entry, "kind" | "body">): { title: 
   if (kind === "workout") return { title: body.title ?? "Aktivitet", value: `${format(body.minutes ?? 0)} min` };
   if (kind === "mood") return { title: MOODS.find(mood => mood.level === body.level)?.label ?? "Mående", value: "" };
   if (kind === "drink") return { title: body.title ?? "Dryck", value: `${format(body.ml ?? 0)} ml` };
+  if (kind === "task") return { title: body.title ?? "På planen", value: "Klart" };
   return { title: body.title ?? "Mat", value: `${format(body.kcal ?? 0)} kcal` };
 }
 
@@ -230,14 +231,16 @@ export function Rows({ entries, onOpen, energy = false }: { entries: Entry[]; on
   );
 }
 
-const NEW: Record<Kind, { title: string; button: string }> = {
+/** A step from the year plan is ticked where it stands, never typed in here. */
+type Typed = Exclude<Kind, "task">;
+const NEW: Record<Typed, { title: string; button: string }> = {
   food: { title: "Lägg in mat för hand", button: "Spara maten" }, drink: { title: "Dryck", button: "Lägg till" },
   workout: { title: "Aktivitet", button: "Spara aktiviteten" }, weight: { title: "Vikt", button: "Spara vikten" },
   sleep: { title: "Sömn", button: "Spara sömnen" }, mood: { title: "Mående", button: "Spara" },
 };
 
 /** Add a row by hand, with the day's other rows of the same kind underneath. */
-export function AddSheet({ kind, store, onClose, onEdit }: { kind: Kind; store: Store; onClose: () => void; onEdit: (entry: Entry) => void }) {
+export function AddSheet({ kind, store, onClose, onEdit }: { kind: Typed; store: Store; onClose: () => void; onEdit: (entry: Entry) => void }) {
   const { state, view, today } = useStore(store);
   const weight = state?.weights.at(-1)?.kg ?? state?.profile?.startWeight ?? 80;
   const [draft, setDraft] = useState<Draft>(() => {

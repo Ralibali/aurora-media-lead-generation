@@ -31,6 +31,14 @@ function Contact() {
   </>;
 }
 
+/** Open day and night. The numbers can be called with one tap. */
+export function HelpNote() {
+  return <div className="notice help-note" role="alert">
+    <p>Det du skriver låter väldigt tungt. Du behöver inte bära det själv.</p>
+    <p>Är det fara för ditt liv, ring <a href="tel:112">112</a>. Självmordslinjen svarar dygnet runt på <a href="tel:90101">90101</a>. På <a href="tel:1177">1177</a> får du hjälp att hitta vård.</p>
+  </div>;
+}
+
 export function Support({ guide, choice, day, save, close }: {
   guide: Encouragement; choice: Choice | null; day: string; save: (c: Choice | null) => void; close: () => void;
 }) {

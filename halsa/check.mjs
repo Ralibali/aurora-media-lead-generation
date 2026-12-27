@@ -7,8 +7,10 @@ import { createServer } from "node:http";
 import { extname, resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { chromium } from "playwright";
+import { cleanCoach } from "../supabase/functions/halsa/coach.ts";
 import { createHandler } from "../supabase/functions/halsa/handler.ts";
 import { addDays } from "../supabase/functions/halsa/model.ts";
+import { mondayOf } from "../supabase/functions/halsa/year.ts";
 
 const shots = process.argv[2] && resolve(process.argv[2]);
 if (shots) await mkdir(shots, { recursive: true });
@@ -20,7 +22,7 @@ const today = local(new Date());
 // ---------- server ----------
 const db = new PGlite();
 await db.exec("create role anon; create role authenticated; create role service_role bypassrls;");
-for (const name of ["20261223_halsa", "20261223_halsa_link", "20261224_halsa_more"]) await db.exec(await readFile(new URL(`./migrations/${name}.sql`, import.meta.url), "utf8"));
+for (const name of ["20261223_halsa", "20261223_halsa_link", "20261224_halsa_more", "20261227_halsa_year"]) await db.exec(await readFile(new URL(`./migrations/${name}.sql`, import.meta.url), "utf8"));
 const rpc = async (name, args = {}) => {
   const names = Object.keys(args), values = names.map(key => args[key] && typeof args[key] === "object" ? JSON.stringify(args[key]) : args[key]);
   return (await db.query(`select public.${name}(${names.map((key, i) => `${key} => $${i + 1}`).join(", ")}) as r`, values)).rows[0]?.r ?? null;
@@ -36,7 +38,18 @@ const answers = {
   workout: { message: "", drafts: [{ kind: "workout", body: { title: "Längdskidor", minutes: 40, met: 6.8, kcal: 355 } }] },
   nothing: { message: "Skriv vad du åt och ungefär hur mycket.", drafts: [] },
 };
+// The interview: two questions to follow up on, and then a plan.
+const coached = [], thisYear = Number(today.slice(0, 4)) + (today.slice(5, 7) === "12" ? 1 : 0);
+const coachAnswers = {
+  questions: { message: "", questions: [
+    { question: "Hur långt springer du i dag utan att stanna?", options: ["Inte alls", "Ett par kilometer", "Fem kilometer"] },
+    { question: "Vad vill du helst läsa mer av?", options: ["Romaner", "Fackböcker", "Det jag har hemma"] }] },
+  plan: { message: "", vision: "Jag orkar mer, springer milen och har tid för en bra bok.", stages: ["Kom i gång mjukt", "Bygg på", "Håll i över sommaren", "Gå i mål"], goals: [
+    { id: "milen", area: "health", title: "Springa milen", due: `${thisYear}-12-15`, measure: { kind: "count", unit: "km", from: 0, to: 10 }, milestones: [{ id: "five", title: "5 km i lugn takt", due: `${thisYear}-12-01` }], tasks: [{ id: "run01", title: "Löpning 30 min", small: "Promenad 10 min", times: 2, minutes: 30, auto: "workout" }] },
+    { id: "books", area: "joy", title: "Läsa 12 böcker", measure: { kind: "count", unit: "böcker", from: 0, to: 12 }, milestones: [{ id: "book3", title: "3 böcker lästa", due: `${thisYear}-12-10` }], tasks: [{ id: "read1", title: "Läs 20 min", small: "Läs en sida", times: 5, minutes: 20 }] }] },
+};
 const handle = createHandler({
+  coach: async input => { coached.push(input); await new Promise(done => setTimeout(done, 300)); return cleanCoach(input.step, structuredClone(coachAnswers[input.step === "questions" ? "questions" : "plan"]), input); },
   rpc, isAdmin: async token => token === PASSWORD, now: () => new Date(),
   ask: async input => { asked.push(input); await new Promise(done => setTimeout(done, 350)); return structuredClone(input.image ? answers.photo : /längdskid/i.test(input.text) ? answers.workout : /smörgås/i.test(input.text) ? answers.text : answers.nothing); },
 });
@@ -79,6 +92,8 @@ const button = (name, scope = page) => scope.getByRole("button", { name, exact: 
 const sheet = page.locator("dialog[open]");
 const saved = async (kind, where = "true") => Number((await db.query(`select count(*) from public.halsa_entries where kind='${kind}' and removed_at is null and ${where}`)).rows[0].count);
 const until = async (check, message) => { for (let i = 0; i < 60; i++) { if (await check()) return; await page.waitForTimeout(50); } assert.fail(message); };
+/** Once it is answered, the question about mood folds to one row. */
+const feel = async name => { const felt = button(/^Det känns/); if (await felt.isVisible()) await felt.click(); await button(name).click(); };
 const noOverflow = async name => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0, `${name} is wider than the phone`);
 
 try {
@@ -182,7 +197,7 @@ try {
   await button("Spara stegen").click();
   await button("Bra").click();
   await until(() => saved("mood").then(count => count === 1), "The mood was not saved");
-  await button("Toppen").click();
+  await feel("Toppen");
   await until(() => saved("mood", "body->>'level'='5'").then(count => count === 1), "Changing the mood should replace it");
   assert.equal(await saved("mood"), 1);
 
@@ -322,67 +337,135 @@ try {
   await page.getByText("56 bpm", { exact: true }).first().waitFor();
   await portrait("morgon");
   const fits = async name => assert.equal(await sheet.evaluate(el => el.scrollWidth - el.clientWidth), 0, name);
-  if (today <= "2027-12-31") {
-    const marker = "Låna en bok på biblioteket";
-    const leaks = [];
-    const ensurePrivate = req => { if ((req.url() + req.postData()).includes(marker)) leaks.push(req.method()); };
-    page.on("request", ensurePrivate);
-    await button("Öppna Mitt 2027").click();
-    assert.ok(await button("Fortsätt", sheet).isDisabled());
-    await button("Glädje", sheet).click();
-    await button("Relationer", sheet).click();
-    await portrait("mina-mal");
-    await button("Fortsätt", sheet).click();
-    await sheet.getByLabel("Ett vanligt steg").first().fill(marker);
-    await button("Fortsätt", sheet).click();
-    await sheet.getByLabel(/Varför är det viktigt/).fill("Jag vill ge läsningen mer tid.");
-    await button("Skapa min plan", sheet).click();
-    await button("Byt mål", sheet).click();
-    await button("Byt mål", sheet).click();
-    await button("Vila i dag", sheet).click();
-    await sheet.getByText("I dag får du vila").waitFor();
-    await button("Ångra för i dag", sheet).click();
-    await button("Året", sheet).click();
-    await button("Januari", sheet).click();
-    await button("Ändra månaden", sheet).click();
-    await sheet.getByLabel("Mitt steg den här månaden").fill("Läs en sida i en bok du gillar");
-    await button("Spara steg", sheet).click();
-    await portrait("mitt-ar");
-    await button("Balans", sheet).click();
-    for (const [area, score] of Object.entries({ Vila: 3, Rörelse: 4, "Mat & dryck": 3, Relationer: 5, "Egen tid": 3, Glädje: 4, Projekt: 2, Vardag: 3 })) {
-      await button(`${area} ${score} av 5`, sheet).click();
+  const atWidths = async (name, picture) => {
+    for (const width of [320, 430, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      if (await sheet.count()) await fits(`${name} at ${width} px`);
+      await noOverflow(`${name} at ${width} px`);
     }
-    await button("Visa mitt livshjul", sheet).click();
-    await sheet.getByText("Skriv ner nästa lilla steg i en mening").waitFor();
-    await portrait("livshjul");
-    for (const tab of ["Balans", "Året", "I dag"]) {
-      await button(tab, sheet).click();
-      for (const width of [320, 430, 390]) {
-        await page.setViewportSize({ width, height: 844 });
-        await fits(`${tab} at ${width} px`);
-      }
-    }
-    if (await button("Vanligt steg", sheet).isVisible()) await button("Vanligt steg", sheet).click();
-    await portrait("mitt-2027");
-    await button("Det har jag gjort", sheet).click();
-    await sheet.getByText("1 av 3 dagar").waitFor();
-    await sheet.getByText("Spara eller läs in en kopia").click();
-    const [download] = await Promise.all([page.waitForEvent("download"), button("Spara en kopia", sheet).click()]);
-    const copy = await readFile(await download.path());
-    assert.ok(copy.toString().includes(marker));
-    await button("Radera min plan", sheet).click();
-    await button("Ja, radera Mitt 2027", sheet).click();
-    assert.equal(await page.evaluate(() => localStorage.getItem("halsa.year-2027")), null);
-    await button("Öppna Mitt 2027").click();
-    await sheet.getByText("Jag har redan en kopia").click();
-    await sheet.locator('input[type="file"]').setInputFiles({ name: "test.json", mimeType: "application/json", buffer: copy });
-    await button("Använd kopian", sheet).click();
-    await sheet.getByText("1 av 3 dagar").waitFor();
-    await button("Stäng", sheet).click();
-    page.off("request", ensurePrivate);
-    assert.deepEqual(leaks, []);
-    assert.equal(asked.length, localCalls);
+    if (picture) await portrait(picture);
+  };
+  const yearly = async () => (await rpc("halsa_get_year"))?.plan ?? null;
+
+  // The first version of the year plan lived in the browser. It comes along only when the owner says so.
+  await page.evaluate(() => localStorage.setItem("halsa.year-2027", JSON.stringify({ goals: [{ area: "play", wish: "Jag vill läsa mer", step: "Läs en stund", small: "Läs en sida" }], reason: "Mer lugn", pace: 3, focus: {}, days: {}, balance: {} })));
+  await page.reload();
+  const invite = page.getByRole("region", { name: `Mitt ${thisYear}` });
+  await invite.getByText("ett mål").waitFor();
+  assert.equal(await yearly(), null, "Nothing is sent before the owner has chosen");
+  await button("Ta med den som den är", invite).click();
+  await until(async () => (await yearly())?.goals[0].title === "Läsa mer", "The first plan did not come along");
+  assert.equal(await page.evaluate(() => localStorage.getItem("halsa.year-2027")), null);
+  await page.getByRole("region", { name: "Dagens plan" }).getByRole("checkbox", { name: /Läs en/ }).waitFor();
+  await button("Resan").click();
+  await button("Ta bort planen").click();
+  await button("Ja, ta bort planen").click();
+  await until(async () => await yearly() === null, "The plan was not removed");
+
+  // The interview: four questions, two more from the AI, and a plan to change and approve.
+  await button("Börja").click();
+  assert.ok(await button("Fortsätt", sheet).isDisabled());
+  await sheet.getByRole("textbox").fill("Jag orkar mer, har sprungit milen och läst 12 böcker");
+  await atWidths("The first question", "intervju");
+  await button("Fortsätt", sheet).click();
+  for (const [area, score] of Object.entries({ Hälsa: 4, Mående: 5, Familj: 7, Kärlek: 7, Vänner: 4, Jobb: 6, Ekonomi: 5, Fritid: 3 })) await sheet.getByRole("radio", { name: `${area} ${score} av 10` }).check();
+  await sheet.evaluate(el => el.scrollTo(0, 0));
+  await atWidths("The wheel", "livshjul");
+  // The answers wait on the phone if the owner stops halfway.
+  await button("Stäng", sheet).click();
+  await page.reload();
+  await button("Fortsätt där du var").click();
+  await button("Fortsätt", sheet).click();
+  await button(/^Fritid/, sheet).click();
+  await sheet.getByRole("radio", { name: "3–6 timmar" }).check();
+  await atWidths("What to lift");
+  await button("Fortsätt", sheet).click();
+  await button("Oregelbundna pass", sheet).click();
+  await sheet.getByLabel("Något annat").fill("Jag ångrar mig");
+  await atWidths("What gets in the way");
+  assert.equal(coached.length, 0, "The AI is not asked before the owner goes on");
+  await button("Fortsätt", sheet).click();
+  await sheet.getByRole("heading", { name: /Hur långt springer du/ }).waitFor();
+  await atWidths("A follow-up question", "foljdfraga");
+  await button("Ett par kilometer", sheet).click();
+  await sheet.getByRole("heading", { name: /läsa mer av/ }).waitFor();
+  await sheet.getByLabel("Eller skriv själv").fill("Deckare");
+  await button("Fortsätt med mitt svar", sheet).click();
+  await sheet.getByRole("heading", { name: "Din plan", exact: true }).waitFor();
+  assert.deepEqual(coached.map(({ step }) => step), ["questions", "plan"]);
+  assert.deepEqual(coached[1].told.replies.map(({ answer }) => answer), ["Ett par kilometer", "Deckare"]);
+  assert.deepEqual(coached[1].told.hinders, ["Oregelbundna pass", "Jag ångrar mig"]);
+  assert.ok(!/"weight"|kcal|kg/.test(JSON.stringify(coached)), "Weight and measurements never go to the AI");
+  await atWidths("The plan", "plan");
+  await button("Ändra Läsa 12 böcker", sheet).click();
+  await sheet.getByLabel("Att göra 1").fill("Läs en kvart");
+  await atWidths("Changing a goal");
+  await button("Klart", sheet).click();
+  assert.equal(await yearly(), null, "Nothing is saved before the plan is approved");
+  await button("Spara min plan", sheet).click();
+  await until(async () => (await yearly())?.goals.length === 3, "The plan was not saved");
+  const made = await yearly();
+  assert.deepEqual(made.goals.map(({ title }) => title), ["Väg 86 kg", "Springa milen", "Läsa 12 böcker"]);
+  assert.deepEqual(made.wheel.want.joy, 6);
+  await page.locator(".year-ring").waitFor();
+  await page.locator(".messages .message").waitFor({ state: "detached" });
+  await atWidths("The year", "mitt-ar");
+  if (shots) await shot("mitt-ar-hela", true);
+
+  // A goal is followed by hand, a milestone is ticked and the wheel is answered again.
+  await page.locator(".goal-row", { hasText: "Läsa 12 böcker" }).click();
+  await button("Öka hur långt har du kommit?", sheet).click();
+  await button("Spara", sheet).click();
+  await sheet.getByRole("checkbox", { name: "3 böcker lästa" }).click();
+  await atWidths("A goal");
+  await until(async () => { const { measure, milestones } = (await yearly()).goals[2]; return measure.now === 1 && !!milestones[0].done; }, "The goal did not move");
+  await button("Stäng", sheet).click();
+  await button("Ändra med egna ord").click();
+  await sheet.getByRole("textbox").fill("Mindre löpning");
+  await button("Gör ett förslag", sheet).click();
+  await button("Använd", sheet).click();
+  await until(async () => (await yearly()).goals[2].tasks[0].title === "Läs 20 min", "The changed plan was not saved");
+  const changed = await yearly();
+  assert.ok(changed.goals[2].measure.now === 1 && changed.goals[2].milestones[0].done && changed.goals[0].measure.kind === "weight", "A changed plan must keep what is done");
+
+  // The day's steps: a tap ticks one, a sentence ticks another, and the log ticks the run by itself.
+  await button("Idag").click();
+  const steps = page.getByRole("region", { name: "Dagens plan" });
+  await steps.scrollIntoViewIfNeeded();
+  await atWidths("Today with steps");
+  await until(async () => await steps.getByRole("checkbox", { name: "Löpning 30 min", checked: true }).count() === 1, "The run from this morning should tick the step");
+  const reading = steps.getByRole("checkbox", { name: /Läs/ });
+  if (await reading.count()) {
+    await reading.click();
+    await until(() => saved("task").then(n => n === 1), "The step was not saved");
+    await reading.click();
+    await until(() => saved("task").then(n => n === 0), "The step was not taken back");
   }
+  const before = asked.length;
+  await button("Skriv här…").click();
+  await sheet.getByLabel("Beskriv med egna ord").fill("läste 20 min");
+  await button("Räkna ut").click();
+  await sheet.getByRole("region", { name: "Läs 20 min" }).getByText("Klart").waitFor();
+  await button("Spara", sheet).click();
+  await until(() => saved("task", "body->>'task'='read1'").then(n => n === 1), "The sentence did not tick the step");
+  assert.equal(asked.length, before, "Steps are read on the phone");
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.locator(".messages .message").waitFor({ state: "detached" });
+  await portrait("idag-med-steg");
+
+  // On Sunday afternoon the week is looked back at.
+  const week = addDays(mondayOf(today), 7);
+  await page.clock.setFixedTime(new Date(`${addDays(week, 6)}T17:10:00`));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await button(/Veckan som gick/).click();
+  await sheet.getByLabel("Vad gick bra?").fill("Läsningen");
+  await atWidths("The week in review", "veckan-som-gick");
+  await button("Spara och börja en ny vecka", sheet).click();
+  await until(async () => (await yearly()).weeks[week]?.good === "Läsningen", "The week was not saved");
+  await button(/Veckan som gick/).waitFor({ state: "detached" });
+  await page.clock.setFixedTime(new Date(`${today}T08:15:00`));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.getByRole("heading", { name: "God morgon" }).waitFor();
 
   await page.locator(".daily-tip").click();
   await sheet.getByText(/din median/).waitFor();
@@ -574,15 +657,6 @@ try {
   await page.getByRole("heading", { name: "Hej i natten" }).waitFor();
   await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
   await portrait("nattpass");
-  if (today <= "2027-12-31") {
-    await button("Öppna Mitt 2027").click();
-    await button("Ångra för i dag", sheet).click();
-    await sheet.getByRole("heading", { name: "Dina mål kan vänta", exact: true }).waitFor();
-    assert.equal(await button("Det har jag gjort", sheet).count(), 0);
-    await button("Visa ett steg ändå", sheet).click();
-    await button("Det har jag gjort", sheet).click();
-    await button("Stäng", sheet).click();
-  }
   const actualRoster = await page.evaluate(() => localStorage.getItem("halsa.roster"));
   await button(/Min rytm/).click();
   await sheet.getByText(/Om du bytt pass/).waitFor();
@@ -606,10 +680,12 @@ try {
   assert.equal(asked.length, localCalls, "Rhythm changes are always local");
 
   // A low check-in is immediately reflected in the greeting. Statistics can be put away.
-  await button("Tungt").click();
+  await feel("Tungt");
+  await page.getByText("En tung dag räcker det med något litet.").waitFor();
+  assert.ok(await page.locator(".day-steps .steps li:not(.done)").count() <= 1, "A heavy day asks for one small step at most");
   await page.locator(".daily-tip").getByText("Gör det lite lättare i dag").waitFor();
   await button("Lugn vy").click();
-  assert.equal(await page.locator(".ring, .reading-strip, .cards").count(), 0);
+  assert.equal(await page.locator(".ring, .reading-strip, .cards, .day-steps").count(), 0);
   await button("En stund för mig").click();
   await button("Landa", sheet).click();
   await button("Nästa när jag vill", sheet).click();
@@ -635,14 +711,12 @@ try {
   await page.getByText("Fint att du gav dig den stunden.").waitFor();
   await button("Idag").click();
   await portrait("lugn");
-  if (today <= "2027-12-31") assert.equal(await page.locator(".year-open").innerText(), "Mitt 2027");
   await noOverflow("Quiet day");
   await page.reload();
   await page.getByText("Fint att du gav dig den stunden.").waitFor();
   await button("Visa mål").click();
-  if (today <= "2027-12-31") await page.locator(".year-open").getByText("Du gav ditt mål en stund i dag").waitFor();
   await page.locator(".my-shift").getByText(/till 07:00 imorgon/).waitFor();
-  await button("Toppen").click();
+  await feel("Toppen");
   await until(() => saved("mood", "body->>'level'='5'").then(n => n === 1), "Mood after support");
   assert.equal(asked.length, localCalls, "Private work times and support must not call AI");
   await page.clock.setFixedTime(new Date());
@@ -692,6 +766,8 @@ try {
   await button("Stäng", sheet).click();
   assert.equal(asked.length, localCalls, "Reference data, local advice and saved meals must never call AI");
   await button("Resan").click();
+  await page.getByRole("radio", { name: "Kurvor" }).check();
+  await button("Visa fler kurvor").click();
   await page.getByText(/omkring/).waitFor();
   await noOverflow("Journey");
   await shot("10-resan"); await shot("11-resan-hela", true);
@@ -723,7 +799,7 @@ try {
   await button("Logga ut").click();
   await page.getByLabel("Lösenord").waitFor();
   await until(async () => Number((await db.query("select count(*) from public.halsa_keys where scope='app'")).rows[0].count) === 0, "Sign-out did not invalidate the device key");
-  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027"].every(k => !localStorage.getItem("halsa." + k))));
+  assert.ok(await page.evaluate(() => ["key", "draft", "meals", "portions", "state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027", "skips", "year-later", "interview"].every(k => !localStorage.getItem("halsa." + k))));
 
   // Another device: the link and the password are enough.
   const other = await open({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false });
@@ -765,7 +841,7 @@ try {
   await installed.context().setOffline(true);
   await installed.goto(`${site}/halsa`);
   await installed.getByRole("heading", { name: "Hälsa" }).waitFor();
-  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, verified sleep on return, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, year plan, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
+  console.log(`Hälsa OK. Sign-in, own password, another device, one-time link, goal, movement in the target, one field for food and activity, photo, water, sleep, steps, mood, repeat, offline queue, Apple Health, verified sleep on return, answer to a fetch, signals, shift times, sleep plan, morning, flexible shifts, wake time, support, quiet mode, interview, year plan, daily steps, week in review, meal bank, privacy, history, undo and offline start.${shots ? ` Pictures in ${shots}.` : ""}`);
 } catch (error) {
   if (shots) await page.screenshot({ path: `${shots}/fel.png` }).catch(() => {});
   throw error;

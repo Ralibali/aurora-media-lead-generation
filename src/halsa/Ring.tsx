@@ -3,6 +3,13 @@ import { memo, useEffect, useRef, type ReactNode } from "react";
 
 export interface RingValue { tone: "food" | "fluid" | "steps" | "sleep"; value: number }
 
+/** The light on a bead. Fill a shape with `url(#bead-…)`. */
+export const Shine = ({ tone }: { tone: RingValue["tone"] | "goal" }) => (
+  <radialGradient id={`bead-${tone}`} cx="0.36" cy="0.3" r="0.85" className={`tone-${tone}`}>
+    <stop offset="0" className="shine" /><stop offset="0.42" className="body" /><stop offset="1" className="edge" />
+  </radialGradient>
+);
+
 const SIZE = 320, BEAD = 5.7, SPACING = 13.4;
 const RADII = [150, 131, 112, 93];
 const strings = RADII.map(radius => {
@@ -38,11 +45,7 @@ export function Ring({ values, label, children }: { values: RingValue[]; label: 
     <div className="ring">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} role="img" aria-label={label}>
         <defs>
-          {values.map(({ tone }) => (
-            <radialGradient key={tone} id={`bead-${tone}`} cx="0.36" cy="0.3" r="0.85" className={`tone-${tone}`}>
-              <stop offset="0" className="shine" /><stop offset="0.42" className="body" /><stop offset="1" className="edge" />
-            </radialGradient>
-          ))}
+          {values.map(({ tone }) => <Shine key={tone} tone={tone} />)}
         </defs>
         <path d={EMPTY} className="bead-empty" />
         {values.map(({ tone, value }, index) => <Beads key={tone} index={index} tone={tone} value={value} />)}

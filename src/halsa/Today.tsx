@@ -6,6 +6,7 @@ import { AddSheet, EditSheet, MoodPicker, Rows, toEntry } from "./Editor";
 import { BodyCard } from "./BodyCard";
 import { SyncSheet } from "./Sync";
 import { DayStart } from "./DayStart";
+import { DaySteps, YearInvite } from "./DaySteps";
 import type { Movement } from "./movement";
 import { cleanRoster, workDay, type Slot } from "./roster";
 import { Schedule } from "./Schedule";
@@ -69,8 +70,8 @@ function StepsSheet({ store, onClose, steps }: { store: Store; onClose: () => vo
 const GLASSES = [{ ml: 200, label: "2 dl" }, { ml: 330, label: "33 cl" }, { ml: 500, label: "5 dl" }];
 
 /** `plan` is for this day, with movement. `base` is the same every day. */
-export function Today({ store, state, plan, base, moved, total, onSettings, onLog }: {
-  store: Store; state: State; plan: Plan; base: Plan; moved: Movement; total: Totals; onSettings: () => void; onLog: () => void;
+export function Today({ store, state, plan, base, moved, total, onSettings, onLog, onYear, onInterview }: {
+  store: Store; state: State; plan: Plan; base: Plan; moved: Movement; total: Totals; onSettings: () => void; onLog: () => void; onYear: () => void; onInterview: (letter?: string) => void;
 }) {
   const [sleepSync, setSleepSync] = useState(false);
   const [target, setTarget] = useState(false);
@@ -89,7 +90,7 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
     if (!remember("roster", next)) return false;
     setRoster(next); return true;
   };
-  const [adding, setAdding] = useState<Kind | "steps" | null>(null);
+  const [adding, setAdding] = useState<Exclude<Kind, "task"> | "steps" | null>(null);
   const [editing, setEditing] = useState<Entry | null>(null);
   const of = (kind: Kind) => state.entries.filter(entry => entry.kind === kind);
   const left = plan.kcal - total.kcal, counted = new Set(sessions(state.entries).map(entry => entry.id));
@@ -101,18 +102,11 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
   const water = (ml: number) => store.save([toEntry({ kind: "drink", body: { title: "Vatten", ml, kcal: 0 }, time: view.day === today ? timeOf() : undefined }, view.day, today)], `${GLASSES.find(glass => glass.ml === ml)!.label} vatten`);
   const feel = (level: number) => {
     const known = of("mood").at(-1);
-    const entry = known ? { ...known, body: { ...known.body, level }, source: "manual" as const } : toEntry({ kind: "mood", body: { level } }, view.day, today);
+    const entry = known ? { ...known, body: { level }, source: "manual" as const } : toEntry({ kind: "mood", body: { level } }, view.day, today);
     store.change({ type: "save", entries: [entry] });
   };
 
-  return <>
-    <Week store={store} rows={roster} schedule={schedule} />
-    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} totals={quiet ? [] : state.totals} now={new Date(now)} save={save} close={() => schedule(null)}
-      shifts={state.profile?.shifts} onShifts={shifts => store.change({ type: "profile", profile: { ...state.profile!, shifts } })} />}
-    {current && <DayStart key={today} state={state} store={store} plan={plan} base={base} total={total} rows={roster}
-      work={workDay(roster, new Date(now))} onSchedule={() => schedule(today)} onFeel={feel} quiet={quiet} toggle={toggle}
-      onSettings={onSettings} onLog={onLog} onWater={() => water(200)} />}
-    {!quiet && <>
+  const ring = (
     <Ring
       label={`Mat ${format(total.kcal)} av ${format(plan.kcal)} kcal. Vätska ${litres(total.fluid)} av ${litres(plan.fluid)} liter. ${format(total.steps)} av ${format(plan.steps)} steg. Sömn ${duration(total.sleep)} av ${duration(plan.sleep)}.`}
       values={[
@@ -125,8 +119,10 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
         <small>{moved.extra ? `+${format(moved.extra)} rörelse` : "Så räknas det"}</small>
       </button>
     </Ring>
-    {target && <TargetSheet store={store} profile={state.profile!} base={base} moved={moved} eaten={total.kcal} onClose={() => setTarget(false)} />}
-
+  );
+  const steps = state.year ? <DaySteps store={store} state={state} year={state.year} plan={base} rows={roster} onYear={onYear} />
+    : current && <YearInvite store={store} onStart={onInterview} />;
+  const cards = <>
     <div className="cards">
       <section className="card water" aria-label="Vätska">
         <i className="level" style={{ height: `${Math.min(100, total.fluid / plan.fluid * 100)}%` }} aria-hidden="true" />
@@ -188,13 +184,22 @@ export function Today({ store, state, plan, base, moved, total, onSettings, onLo
         <MoodPicker value={total.mood} onPick={feel} />
       </section>}
     </div>
-
     {!!of("drink").length && <section className="drink-history">
       <h2>Dagens dryck</h2>
       {of("drink").some(e => e.source === "apple") && <p className="hint">Vatten från Apple Hälsa är en dagssumma. Den jämförs med alkoholfri dryck loggad här. Den högsta summan räknas. Logga helst i en och samma app.</p>}
       <Rows entries={of("drink")} onOpen={setEditing} />
     </section>}
-    </>}
+  </>;
+  const first = <>{ring}{steps && <div className="cards">{steps}</div>}</>;
+
+  return <>
+    <Week store={store} rows={roster} schedule={schedule} />
+    {scheduleDay && <Schedule initial={scheduleDay} rows={roster} totals={quiet ? [] : state.totals} now={new Date(now)} save={save} close={() => schedule(null)}
+      shifts={state.profile?.shifts} onShifts={shifts => store.change({ type: "profile", profile: { ...state.profile!, shifts } })} />}
+    {current ? <DayStart key={today} state={state} store={store} plan={plan} base={base} total={total} rows={roster}
+      work={workDay(roster, new Date(now))} onSchedule={() => schedule(today)} onFeel={feel} quiet={quiet} toggle={toggle}
+      onSettings={onSettings} onLog={onLog} onWater={() => water(200)} first={first}>{cards}</DayStart> : <>{first}{cards}</>}
+    {target && <TargetSheet store={store} profile={state.profile!} base={base} moved={moved} eaten={total.kcal} onClose={() => setTarget(false)} />}
     {sleepSync && <SyncSheet store={store} state={state} sleepFirst onClose={() => setSleepSync(false)}
       onSettings={() => { setSleepSync(false); onSettings(); }} onManual={() => { setSleepSync(false); setAdding("sleep"); }} />}
     {adding === "steps" && <StepsSheet store={store} steps={total.steps} onClose={() => setAdding(null)} />}

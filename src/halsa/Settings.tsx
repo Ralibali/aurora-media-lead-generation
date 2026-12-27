@@ -171,8 +171,8 @@ export function Settings({ store, state, weight, theme, onTheme, extra }: { stor
         <Choices hidden label="Utseende" options={[{ value: "skymning", label: "Skymning" }, { value: "skog", label: "Skog" }]} value={theme} onChange={onTheme} />
       </section>
       {features.account && <section className="card wide"><h2>Dina uppgifter</h2>
-        <p>När AI behövs skickas text eller bild via Lovable till Google. Din vikt och dina mätvärden följer aldrig med. Loggen sparar en miniatyr av en godkänd matbild. Snabbval och egna portioner tas bort på enheten när du loggar ut.</p>
-        <p>Dina passtider sparas med dina mål på servern. Schemat med datum, Mitt 2027 och ditt lilla steg sparas bara här och rensas vid utloggning. Spara egna kopior i Mitt schema och Mitt 2027 innan du loggar ut eller byter telefon. Ditt mående sparas i din privata hälsologg.</p>
+        <p>När AI behövs skickas text eller bild via Lovable till Google, också dina svar i intervjun om året. Din vikt och dina mätvärden följer aldrig med. Loggen sparar en miniatyr av en godkänd matbild. Snabbval och egna portioner tas bort på enheten när du loggar ut.</p>
+        <p>Dina passtider och planen för året sparas på servern. Schemat med datum, Mitt 2027 och ditt lilla steg sparas bara här och rensas vid utloggning. Spara egna kopior i Mitt schema och Mitt 2027 innan du loggar ut eller byter telefon. Ditt mående sparas i din privata hälsologg.</p>
         <details><summary>Byt lösenord</summary>
           <PasswordForm fresh label="Nytt lösenord" action="Spara lösenordet" busyText="Sparar…" onSend={password => store.setPassword(password)} />
         </details>

@@ -6,6 +6,8 @@ Privat logg för mat, dryck, sömn, steg, vikt, träning och mående. Appen ligg
 
 ![Ett fält för allt, en natt i ord, mat och rörelse, dagens mål, svar vid hämtning, en signal, schemat och sömn inför ett pass. Siffrorna är påhittade.](smartare.jpg)
 
+![Mitt 2027: en fråga, livshjulet, en följdfråga, planen, dagen, året, ett mål och veckan som gick. Uppgifterna är påhittade.](mitt-2027.jpg)
+
 | Plats | Innehåll |
 | --- | --- |
 | `src/halsa/` | Appen |
@@ -17,15 +19,15 @@ Appen byggs för sig, efter sajten, till `dist/halsa/`. `src/main.tsx` skickar `
 
 ## Installera
 
-1. Lägg in filerna i `migrations/` i datumordning i Lovable som nya spårade migrationer efter `0002`. De två första skapar sex tabeller och tretton funktioner. `20261224_halsa_more.sql` lägger till en kolumn för alla mätvärden från telefonen. Appen och funktionen fungerar också utan den, men då sparas bara steg, energi, minuter, sträcka och vilopuls.
-2. Driftsätt funktionen `halsa`. Den använder `ADMIN_SECRET` och `LOVABLE_API_KEY`, som redan finns i projektet.
+1. Lägg in filerna i `migrations/` i datumordning i Lovable som nya spårade migrationer efter `0002`. De två första skapar sex tabeller och tretton funktioner. `20261224_halsa_more.sql` lägger till en kolumn för alla mätvärden från telefonen. `20261227_halsa_year.sql` lägger till tabellen för årsplanen, två funktioner och radtypen `task`.
+2. Driftsätt funktionen `halsa` när migrationerna är på plats. Den läser årsplanen vid varje anrop och fungerar inte utan `20261227_halsa_year.sql`. Den använder `ADMIN_SECRET` och `LOVABLE_API_KEY`, som redan finns i projektet.
 3. Publicera sajten.
 4. Öppna `https://auroramedia.se/halsa` i Safari. Tryck på Dela och välj Lägg till på hemskärmen.
 5. Öppna appen från hemskärmen och logga in med administratörslösenordet. Appen ber dig då att välja ett eget lösenord. Med adressen och det lösenordet loggar du in på alla enheter.
 
 ## Ett fält för allt
 
-Tryck på Skriv här och skriv som du pratar: `gick och la mig 21 och vaknade 07, åt två ägg och gick 30 min`. Samma fält tar mat, dryck, rörelse, sömn, tupplur och vikt. `src/halsa/activities.ts` läser raden på telefonen. Den känner igen ett sextiotal aktiviteter, längd i ord och siffror, sträcka och klockslag, också `halv tio`. Ord som den inte känner till blir en egen aktivitet med dina ord, om du har skrivit hur länge den varade. Hela raden måste gå att förstå. Annars tar AI vid, eller så säger appen till.
+Tryck på Skriv här och skriv som du pratar: `gick och la mig 21 och vaknade 07, åt två ägg och gick 30 min`. Samma fält tar mat, dryck, rörelse, sömn, tupplur, vikt och det som står på dagens plan: `läste 20 min` bockar av `Läs en kvart`. `src/halsa/activities.ts` läser raden på telefonen. Den känner igen ett sextiotal aktiviteter, längd i ord och siffror, sträcka och klockslag, också `halv tio`. Ord som den inte känner till blir en egen aktivitet med dina ord, om du har skrivit hur länge den varade. Hela raden måste gå att förstå. Annars tar AI vid, eller så säger appen till.
 
 Skriv `la mig 22` när du lägger dig och `vaknade nu` på morgonen, så sätter appen ihop natten. Läggdagen väntar på telefonen så länge. Ett klockslag senare än nu hamnar på dagen före, och granskningen visar vilken dag det blir.
 
@@ -56,6 +58,7 @@ Tillägget avrundas nedåt till hela tiotal. Det går att stänga av i samma rut
 | Flera tunga dagar | Tungt eller Segt tre av sju dagar |
 | Kort tid mellan pass | Under elva timmar de närmaste två dagarna |
 | Många nätter | Fler än tre nattpass i följd |
+| Klockan har varit tyst | Inget från klockan på två till sju dagar, fast telefonen fortfarande skickar |
 
 Elva timmar och tre nätter kommer från Stockholms universitets råd om skiftarbete. De andra gränserna är appens egna val. Två värden måste avvika, så att ett enstaka mätfel inte ger en signal. Signalerna visas när du öppnar appen. Inga notiser skickas.
 
@@ -66,6 +69,8 @@ Ställ in dina tider för dag, kväll och natt en gång under Mina passtider. De
 `src/halsa/sleepPlan.ts` räknar fram när du kan sova före och efter varje pass, mellan nattpass och efter den sista natten, och när det är dags för sista kaffet. Den utgår från ditt sömnmål, 75 minuter från uppvaknande till pass och 75 minuter från pass till säng. Det går att ändra under Anpassa efter din resväg. En registrerad sömn tar bort det du redan har sovit. Har du sovit kort mellan två nätter föreslår appen en vila före nästa pass. Källorna visas i appen.
 
 ## Min dag
+
+Idag börjar med hälsningen, hur det känns, ringen och dagens plan. Sedan kommer schemat och sömnen, korten och sist råden. När måendet är satt blir frågan en rad. En tung dag ligger En stund för mig högst upp.
 
 Morgonvyn utgår från det senast registrerade uppvaknandet i dag, även på eftermiddagen. En fast reservtid kan väljas under Din dygnsrytm. Utan en känd starttid väntar appen med tidsstyrda dryckesråd. En personlig jämförelse kräver minst tre tidigare registrerade värden under de sju senaste avslutade dagarna. Den visar medianen. Dagar utan värden fylls aldrig i med gissningar. Öppna kortet för att se varför ett råd valts, följa utvecklingen, byta ämne eller logga något direkt.
 
@@ -89,11 +94,25 @@ Schemat sparas på enheten med enbart datum, tider och markeringar för ledighet
 
 ## Mitt 2027
 
-Öppna **Idag → Mitt 2027**. Välj ett till tre områden, formulera mål och steg för olika mycket ork och välj antal dagar för alla mål tillsammans. Under **Året** går det att ändra ett månadssteg. **Balans** visar frivilliga svar för åtta områden månad för månad. Ett tomt svar saknar värde.
+En intervju blir en plan för året, och planen blir en kort lista för varje dag.
 
-Före januari går det att prova. Året börjar räknas den 1 januari 2027 även om veckan började i december. En markering per kalenderdag, måndag som veckostart och inga steg att ta igen. Målen turas om efter antal genomförda dagar och när de senast fick tid. Vid lika läge får månadens fokus gå först. Under och efter nattpass väntar förslaget enligt Min rytm. Ingen sömn eller arbetstid skapas av planen.
+**Intervjun.** Fyra frågor: vad du är glad över på nyårsafton, hur livet känns i dag (livshjulet, åtta områden från 1 till 10), vad du vill lyfta och vad som brukar komma i vägen. Sedan ställer AI högst tre följdfrågor och föreslår en plan. Du ändrar och godkänner den. Inget sparas i loggen före det. Svaren väntar på telefonen om du slutar halvvägs. Utan AI gör telefonen en enklare plan av dina ord (`src/halsa/yearLocal.ts`). I december gäller planen nästa år.
 
-Planen, svaren och markeringarna sparas i `halsa.year-2027` i den här webbläsaren. De följer aldrig med till servern eller AI. Vid utloggning och nekad session rensas de. En egen kopia kan sparas som en läsbar JSON-fil. Förvara den privat. Välj **Jag har redan en kopia** när du börjar på en ny enhet. En befintlig plan ersätts först efter bekräftelse.
+**Planen.** Högst sex mål. Ett mål kan ha något att mäta, delmål med datum och en till fyra saker att göra så många dagar i veckan. Varje sak har en mindre variant för dagar med låg ork. Viktmålet hämtas från appens eget mål, och AI får aldrig skapa mål om vikt eller mat. Antalet saker per vecka hålls under det som du har tid med.
+
+**Dagens plan.** `src/halsa/yearDay.ts` lägger ut veckan runt passen i Mitt schema. En ledig dag rymmer tre saker, en arbetsdag två och dagen runt ett nattpass en. Efter en natt, efter kort sömn och på en tung dag visas den mindre varianten. En tung dag visar en enda sak. Det som inte blev av sparas aldrig till nästa dag. Inte i dag flyttar en sak till en annan dag i veckan om det finns plats.
+
+**Bockar av sig själv.** Träning, vägning, matlogg, steg, sömn, vätska och protein bockas från loggen eller klockan. `Löpning 30 min` kräver en löprunda, `Träna 30 min` nöjer sig med vilket pass som helst på minst en kvart. Ett pass bockar aldrig två saker.
+
+**Året.** Resan har två sidor, Mitt 2027 och Kurvor. Årets veckor är pärlor i fyra delar. Varje del har tolv veckor och en vecka för att se tillbaka. Pärlan växer med veckans resultat, och prickarna utanför är delmål. Första veckan är den som innehåller den 4 januari. Dessförinnan är det uppvärmning.
+
+**Veckan som gick.** Från söndag klockan 15 till tisdag kan du se tillbaka. Har något blivit av högst hälften så ofta som planerat två veckor i rad föreslår appen färre dagar. Har allt blivit av föreslår den en dag till. Veckans resultat skrivs ner, så att en ändrad plan inte skriver om det.
+
+**Ändra med egna ord.** AI skriver om planen, och du ser förslaget före. Det som är klart ligger kvar.
+
+Planen sparas i `halsa_year`, en rad per år, och det som är gjort som rader av typen `task` i `halsa_entries`. Det du skriver i intervjun, siffrorna i livshjulet och målen går till Googles modell genom Lovables AI-tjänst. Vikt och mätvärden gör det aldrig. Skriver du något som tyder på att du mår mycket dåligt visar telefonen direkt 112, Självmordslinjen 90101 och 1177.
+
+En plan från den första versionen låg bara i webbläsaren. Appen frågar om den ska följa med innan något skickas.
 
 ## Matbanken
 
@@ -121,7 +140,7 @@ Välj Inställningar och Koppla Apple Hälsa. **Koppla enbart sömn** förberede
 
 ### Sömnfaser
 
-Serverversion `sleep-1` för samman osummerade sömnfaser efter uppvakningsdatum, även efter kl. 15 och över midnatt. Ett uppehåll på mer än 90 minuter skiljer perioder åt för datumvalet. Luckor räknas inte som sömn. Vid överlapp räknas samma minut bara en gång i sovtiden. Tiderna gäller hela leveransen, så använd helst dagssummering om enskilda faser annars skulle delas upp i flera anrop. Använd summerad sömn tills serverversionen är bekräftad. Se [formatet](https://help.healthyapps.dev/en/health-auto-export/export-format/health-metrics/) och [felsökning av uteblivna värden](https://help.healthyapps.dev/en/health-auto-export/troubleshooting/missing-data/).
+Servern för samman osummerade sömnfaser efter uppvakningsdatum, även efter kl. 15 och över midnatt. Det gäller från version `sleep-1`. Ett uppehåll på mer än 90 minuter skiljer perioder åt för datumvalet. Luckor räknas inte som sömn. Vid överlapp räknas samma minut bara en gång i sovtiden. Tiderna gäller hela leveransen, så använd helst dagssummering om enskilda faser annars skulle delas upp i flera anrop. Använd summerad sömn tills serverversionen är bekräftad. Se [formatet](https://help.healthyapps.dev/en/health-auto-export/export-format/health-metrics/) och [felsökning av uteblivna värden](https://help.healthyapps.dev/en/health-auto-export/troubleshooting/missing-data/).
 
 Hämta senaste värden svarar med klockslag, vad som är nytt, vad som saknas och när telefonen senast skickade något.
 
@@ -160,4 +179,4 @@ npx vitest run src/halsa
 npm run build && node halsa/check.mjs [mapp för bilder]
 ```
 
-`check.mjs` kör hela flödet i en webbläsare i mobilstorlek mot den riktiga servern och den riktiga databaskoden i minnet. Alla värden är syntetiska. Telefonleveransen simuleras och AI-svaren är förberedda. Testet ersätter inte en körning på en upplåst iPhone. Kontrollera även att ett OPTIONS-anrop utan nyckel till funktionen returnerar `X-Halsa-Version` med värdet `sleep-1` för den här versionen.
+`check.mjs` kör hela flödet i en webbläsare i mobilstorlek mot den riktiga servern och den riktiga databaskoden i minnet. Alla värden är syntetiska. Telefonleveransen simuleras och AI-svaren är förberedda. Testet ersätter inte en körning på en upplåst iPhone. Kontrollera även att ett OPTIONS-anrop utan nyckel till funktionen returnerar `X-Halsa-Version` med värdet `year-1` för den här versionen.

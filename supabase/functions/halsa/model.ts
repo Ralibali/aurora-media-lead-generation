@@ -1,8 +1,9 @@
 // Hälsa: the data model shared by the server, the phone app and the tests.
 // It imports only measures.ts, so Deno, Vite and Node run the same file.
 import { vitalsOf, type Vitals } from "./measures.ts";
+import type { YearPlan } from "./year.ts";
 
-export type Kind = "food" | "drink" | "workout" | "weight" | "sleep" | "mood";
+export type Kind = "food" | "drink" | "workout" | "weight" | "sleep" | "mood" | "task";
 export type Source = "manual" | "ai" | "apple";
 export type Certainty = "hög" | "medel" | "låg";
 
@@ -31,6 +32,10 @@ export interface Body extends Partial<Nutrition> {
   /** A nap is counted on top of the night. */
   nap?: boolean;
   level?: number;
+  /** A step from the year plan that was done this day. See year.ts. */
+  task?: string;
+  /** The smaller version was done. */
+  small?: boolean;
 }
 
 export interface Entry { id: string; day: string; at: string; kind: Kind; source: Source; body: Body; thumb?: string | null }
@@ -83,6 +88,8 @@ export interface Totals extends Nutrition {
   resting?: number | null;
   vitals?: Vitals;
   workout: number;
+  /** What the sessions of at least a quarter of an hour were called, so that a planned one can be recognised. */
+  did?: string[];
   weight: number | null;
   mood: number | null;
   /** True when at least one meal is logged: averages skip the other days. */
@@ -91,7 +98,9 @@ export interface Totals extends Nutrition {
 
 export interface Repeat { key: string; kind: "food" | "drink" | "workout"; body: Body; count: number }
 export interface AppleStatus { connected: boolean; last: string | null }
-export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus; hasPassword: boolean }
+/** A step from the year plan, done on a day. */
+export interface Tick { day: string; task: string; small?: true }
+export interface RawRows { profile: Profile | null; entries: Entry[]; days: DayRow[]; weights: WeightPoint[]; apple: AppleStatus; hasPassword: boolean; year?: YearPlan | null; trained?: number }
 export interface State {
   day: string;
   from: string;
@@ -105,6 +114,10 @@ export interface State {
   apple: AppleStatus;
   /** False until the owner has chosen a password of his own. */
   hasPassword: boolean;
+  /** The plan for the year, the steps done in the range and the days with training. Absent in a copy from an older version. */
+  year?: YearPlan | null;
+  ticks?: Tick[];
+  trained?: number;
 }
 
 export class InputError extends Error {}
@@ -114,7 +127,8 @@ export class InputError extends Error {}
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KINDS: Kind[] = ["food", "drink", "workout", "weight", "sleep", "mood"];
+const KINDS: Kind[] = ["food", "drink", "workout", "weight", "sleep", "mood", "task"];
+export const isTaskId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9]{3,16}$/.test(value);
 
 export const isDay = (value: unknown): value is string =>
   typeof value === "string" && DAY.test(value) && addDays(value, 0) === value;
@@ -140,16 +154,16 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-const record = (value: unknown): Record<string, unknown> =>
+export const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-const text = (value: unknown, max: number): string =>
+export const text = (value: unknown, max: number): string =>
   typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
-const round = (value: number, decimals = 0) => {
+export const round = (value: number, decimals = 0) => {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
 };
 /** A finite number inside the limits, or undefined. */
-function amount(value: unknown, min: number, max: number, decimals = 0): number | undefined {
+export function amount(value: unknown, min: number, max: number, decimals = 0): number | undefined {
   const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value.replace(",", ".")) : NaN;
   if (value === "" || !Number.isFinite(parsed)) return undefined;
   return round(Math.min(max, Math.max(min, parsed)), decimals);
@@ -245,6 +259,11 @@ export function cleanBody(kind: Kind, value: unknown): Body {
       const value = amount(raw[phase], 0, 1440);
       if (value) body[phase] = value;
     }
+  } else if (kind === "task") {
+    if (!isTaskId(raw.task)) throw new InputError("Det finns inte i din plan.");
+    body.task = raw.task;
+    if (raw.small === true) body.small = true;
+    body.title ||= "På planen";
   } else {
     const level = amount(raw.level, 1, 5);
     if (!level) throw new InputError("Välj hur du mår.");
@@ -388,7 +407,10 @@ export function dayTotals(day: string, entries: Entry[], row?: DayRow | null): T
   }
   // The same night can be typed in and arrive from the watch. Count it once.
   total.sleep = Math.max(sleep.apple, sleep.own) + sleep.nap;
-  for (const { body } of sessions(entries)) total.workout += body.minutes ?? 0;
+  const done = sessions(entries);
+  for (const { body } of done) total.workout += body.minutes ?? 0;
+  const did = done.filter(({ body }) => (body.minutes ?? 0) >= 15).map(({ body }) => body.title ?? "");
+  if (did.length) total.did = did;
   // A second app may already include the same glasses. A daily sum has no event timestamps.
   total.fluid = Math.max(total.fluid, importedWater);
   total.steps = row?.steps ?? 0;
@@ -400,6 +422,9 @@ export function dayTotals(day: string, entries: Entry[], row?: DayRow | null): T
   for (const key of ["protein", "carbs", "fat", "fiber"] as const) total[key] = round(total[key], 1);
   return total;
 }
+
+export const ticksOf = (entries: Entry[]): Tick[] => entries.filter(({ kind, body }) => kind === "task" && body.task)
+  .map(({ day, body }) => ({ day, task: body.task!, ...(body.small && { small: true as const }) }));
 
 /** The meals, drinks and activities logged most in the range, newest version first among equals. */
 export function findRepeats(entries: Entry[], limit = 12): Repeat[] {
@@ -428,6 +453,7 @@ export function buildState(raw: RawRows, day: string, from: string, to: string):
   return {
     day, from, to, profile: raw.profile, entries: byDay.get(day) ?? [], dayRow: rows.get(day) ?? null, totals,
     weights: raw.weights, repeats: findRepeats(entries.filter(entry => entry.day > addDays(to, -45))), apple: raw.apple, hasPassword: raw.hasPassword,
+    year: raw.year ?? null, ticks: ticksOf(entries), trained: raw.trained ?? 0,
   };
 }
 

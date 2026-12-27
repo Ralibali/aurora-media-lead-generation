@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildState, type Entry, type State } from "../../supabase/functions/halsa/model.ts";
 import { BackendError, type Backend, type View } from "./backend";
 import { applyChanges, Store } from "./store";
+import { cleanYear } from "../../supabase/functions/halsa/year.ts";
 import { dayOf } from "./time";
+import { tickEntry } from "./yearLocal";
 
 const day = dayOf();
 const drink = (id: string, ml: number): Entry => ({ id, day, at: `${day}T08:00:00.000Z`, kind: "drink", source: "manual", body: { title: "Vatten", ml, kcal: 0 } });
@@ -103,6 +105,19 @@ it("lays a new weight and a removed one on top of the server's answer", () => {
   const added = applyChanges(base, [{ type: "save", entries: [weight] }]);
   expect(added.weights).toEqual([{ day: "2026-01-01", kg: 90 }, { day, kg: 89 }]);
   expect(applyChanges(added, [{ type: "remove", entry: weight, restore: false }]).weights).toEqual([{ day: "2026-01-01", kg: 90 }]);
+});
+it("lays the year plan and its ticked steps on top of the server's answer", () => {
+  const base = buildState({ profile: null, entries: [], days: [], weights: [], apple: { connected: false, last: null }, hasPassword: true }, day, day, day);
+  const plan = cleanYear({ year: 2027, since: day, goals: [{ title: "Läsa mer", tasks: [{ id: "read1", title: "Läs 20 min", times: 3 }] }] });
+  const step = (small: boolean) => tickEntry(plan.goals[0].tasks[0], day, day, small);
+  const ticked = applyChanges(base, [{ type: "year", year: 2027, plan }, { type: "save", entries: [step(true)] }, { type: "save", entries: [step(false)] }]);
+  expect(ticked).toMatchObject({ year: { goals: [{ title: "Läsa mer" }] }, ticks: [{ day, task: "read1" }] });
+  expect(ticked.ticks).toHaveLength(1);
+  // Food and sleep are untouched by it.
+  expect(ticked.totals).toEqual(base.totals);
+  const undone = applyChanges(ticked, [{ type: "remove", entry: step(false), restore: false }, { type: "year", year: 2027, plan: null }]);
+  expect(undone).toMatchObject({ year: null, ticks: [] });
+  expect(applyChanges(undone, [{ type: "remove", entry: step(false), restore: true }]).ticks).toHaveLength(1);
 });
 it("updates a linked phone in the foreground without polling hidden pages", async () => {
   vi.useRealTimers();

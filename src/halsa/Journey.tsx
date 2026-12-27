@@ -1,11 +1,13 @@
 // The way to the goal: weight, pace and how the days have been.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addDays, advise, daysBetween, forecast, format, weightTrend, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { BarChart, WeightChart, type Bar } from "./Charts";
 import { useStore, type Store } from "./store";
 import { clock, dayOf, duration, fullDate, kilos, litres, longDate, shortDate } from "./time";
 import { Choices, MOODS } from "./ui";
 import { BODY, readBody } from "./vitals";
+import { planYear } from "./Interview";
+import { YearView } from "./YearView";
 
 const RANGES = [{ value: 29, label: "30 dagar" }, { value: 90, label: "90 dagar" }, { value: 364, label: "1 år" }];
 
@@ -43,9 +45,9 @@ const COLUMNS: { title: string; value: (day: Totals) => string }[] = [
   { title: "Aktivitet", value: day => day.workout ? `${format(day.workout)} min` : "" }, { title: "Mående", value: day => MOODS.find(mood => mood.level === day.mood)?.label ?? "" },
 ];
 
-export function Journey({ store, state, plan }: { store: Store; state: State; plan: Plan }) {
+function Curves({ store, state, plan }: { store: Store; state: State; plan: Plan }) {
   const { today, loading } = useStore(store);
-  const [range, setRange] = useState(29);
+  const [range, setRange] = useState(29), [more, setMore] = useState(false);
   const profile = state.profile!;
   useEffect(() => { void store.open(store.get().view.day, Math.max(34, range)); }, [store, range]);
 
@@ -86,15 +88,17 @@ export function Journey({ store, state, plan }: { store: Store; state: State; pl
       <div className={loading && state.from > from ? "charts dim" : "charts"}>
         <section className="card wide"><WeightChart points={shown} goal={profile.goalWeight} from={from} to={today} /></section>
         <section className="card wide"><BarChart title="Mat" tone="food" goal={plan.kcal} show={value => `${format(value)} kcal`} {...chart(day => day.logged ? day.kcal : null)} /><p className="hint">Linjen är ditt grundmål. Rörelse läggs till dag för dag under Idag.</p></section>
-        <section className="card wide"><BarChart title="Protein" tone="food" goal={plan.protein} show={value => `${format(value)} g`} {...chart(day => day.logged ? day.protein : null)} /></section>
         <section className="card wide"><BarChart title="Sömn" tone="sleep" goal={plan.sleep} show={duration} {...chart(day => day.sleep)} /></section>
-        <section className="card wide"><BarChart title="Vätska" tone="fluid" goal={plan.fluid} show={value => `${litres(Math.round(value / 100) * 100)} l`} {...chart(day => day.fluid)} /></section>
         <section className="card wide"><BarChart title="Steg" tone="steps" goal={plan.steps} show={value => format(value)} {...chart(day => day.steps)} /></section>
-        {state.totals.some(d => d.resting) && <section className="card wide"><BarChart title="Vilopuls" tone="sleep" show={value => `${format(value)} slag/min`} {...chart(day => day.resting ?? 0)} /></section>}
-        {BODY.filter(({ key }) => key !== "resting" && key !== "walkPulse" && totals.some(day => readBody(day, key))).map(({ key, label, unit, decimals }) =>
-          <section key={key} className="card wide"><BarChart title={label} tone={key === "daylight" ? "steps" : "sleep"} show={value => `${format(value, decimals)} ${unit}`} {...chart(day => readBody(day, key) ?? null)} /></section>)}
-        <section className="card wide"><BarChart title="Aktivitet" tone="steps" show={value => `${format(value)} min`} {...chart(day => day.workout)} /></section>
         <section className="card wide"><BarChart title="Mående" tone="mood" show={value => MOODS[Math.round(value) - 1]?.label ?? ""} {...chart(day => day.mood)} /></section>
+        {more ? <>
+          <section className="card wide"><BarChart title="Protein" tone="food" goal={plan.protein} show={value => `${format(value)} g`} {...chart(day => day.logged ? day.protein : null)} /></section>
+          <section className="card wide"><BarChart title="Vätska" tone="fluid" goal={plan.fluid} show={value => `${litres(Math.round(value / 100) * 100)} l`} {...chart(day => day.fluid)} /></section>
+          {state.totals.some(d => d.resting) && <section className="card wide"><BarChart title="Vilopuls" tone="sleep" show={value => `${format(value)} slag/min`} {...chart(day => day.resting ?? 0)} /></section>}
+          {BODY.filter(({ key }) => key !== "resting" && key !== "walkPulse" && totals.some(day => readBody(day, key))).map(({ key, label, unit, decimals }) =>
+            <section key={key} className="card wide"><BarChart title={label} tone={key === "daylight" ? "steps" : "sleep"} show={value => `${format(value, decimals)} ${unit}`} {...chart(day => readBody(day, key) ?? null)} /></section>)}
+          <section className="card wide"><BarChart title="Aktivitet" tone="steps" show={value => `${format(value)} min`} {...chart(day => day.workout)} /></section>
+        </> : <button type="button" className="secondary" onClick={() => setMore(true)}>Visa fler kurvor</button>}
       </div>
       <details className="card wide">
         <summary>Visa dagarna som tabell</summary>
@@ -107,4 +111,17 @@ export function Journey({ store, state, plan }: { store: Store; state: State; pl
       </details>
     </div>
   );
+}
+
+/** The year with its goals, and the curves with everything that has been logged. */
+export function Journey({ store, state, plan, onInterview }: { store: Store; state: State; plan: Plan; onInterview: (letter?: string) => void }) {
+  const { today } = useStore(store);
+  const [page, setPage] = useState<"year" | "curves">(state.year ? "year" : "curves");
+  // A plan that has just been made is what the owner wants to see.
+  const had = useRef(!!state.year);
+  useEffect(() => { if (state.year && !had.current) setPage("year"); had.current = !!state.year; }, [state.year]);
+  return <>
+    <div className="journey-tabs"><Choices<"year" | "curves"> hidden label="Resan" options={[{ value: "year", label: `Mitt ${state.year?.year ?? planYear(today)}` }, { value: "curves", label: "Kurvor" }]} value={page} onChange={setPage} /></div>
+    {page === "year" ? <YearView store={store} state={state} plan={plan} onInterview={onInterview} /> : <Curves store={store} state={state} plan={plan} />}
+  </>;
 }

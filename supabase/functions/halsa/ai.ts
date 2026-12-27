@@ -81,10 +81,14 @@ const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
 /** The second model takes over if the first is retired or busy. */
 const MODELS = ["google/gemini-3.8-flash", "google/gemini-3-flash-preview"];
 
-export async function ask(input: AskInput, key: string | undefined, send: typeof fetch = fetch): Promise<AskResult> {
-  if (!key) throw new AskError("AI-tjänsten är inte ansluten. Lägg in raden för hand så länge.", 503);
-  const content: unknown[] = [{ type: "text", text: question(input) }];
-  if (input.image) content.push({ type: "image_url", image_url: { url: input.image } });
+interface ToolCall<T> {
+  key: string | undefined; send: typeof fetch; name: string; instructions: string; schema: object; content: unknown[]; temperature: number;
+  /** Turns the answer into something to use, or null when it is not. */
+  clean(value: unknown): T | null;
+}
+/** One question with a structured answer. `failed` tells the owner what to do when no model could give one. */
+export async function askTool<T>({ key, send, name, instructions, schema, content, temperature, clean }: ToolCall<T>, failed: string): Promise<T> {
+  if (!key) throw new AskError("AI-tjänsten är inte ansluten. Fortsätt för hand så länge.", 503);
   let failure = 502;
   for (const model of MODELS) {
     let response: Response;
@@ -93,27 +97,37 @@ export async function ask(input: AskInput, key: string | undefined, send: typeof
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          model, temperature: 0.1, max_tokens: 6000,
-          messages: [{ role: "system", content: INSTRUCTIONS }, { role: "user", content }],
-          tools: [{ type: "function", function: { name: "logga", description: "Raderna som ska loggas", parameters: SCHEMA } }],
-          tool_choice: { type: "function", function: { name: "logga" } },
+          model, temperature, max_tokens: 6000,
+          messages: [{ role: "system", content: instructions }, { role: "user", content }],
+          tools: [{ type: "function", function: { name, description: "Svaret till appen", parameters: schema } }],
+          tool_choice: { type: "function", function: { name } },
         }),
         signal: AbortSignal.timeout(40_000),
       });
     } catch { failure = 504; continue; }
-    if (response.status === 402) throw new AskError("AI-krediterna i Lovable är slut. Fyll på dem, eller lägg in raden för hand.", 402);
+    if (response.status === 402) throw new AskError("AI-krediterna i Lovable är slut. Fyll på dem, eller fortsätt för hand.", 402);
     if (!response.ok) { console.error("[halsa] ai", model, response.status); failure = response.status === 429 ? 429 : 502; continue; }
     try {
-      const answer = await response.json();
-      const call = answer?.choices?.[0]?.message;
+      const reply = await response.json();
+      const call = reply?.choices?.[0]?.message;
       const args = call?.tool_calls?.[0]?.function?.arguments ?? call?.content;
-      const parsed = typeof args === "string" ? JSON.parse(args.replace(/^```(?:json)?\s*|\s*```$/g, "")) : args;
-      if (parsed && Array.isArray(parsed.entries)) {
-        const answer = cleanAnswer(parsed, input.weight);
-        if (answer.drafts.length || answer.message) return answer;
-      }
+      const answer = clean(typeof args === "string" ? JSON.parse(args.replace(/^```(?:json)?\s*|\s*```$/g, "")) : args);
+      if (answer) return answer;
     } catch { /* An unreadable answer counts as a failed try. */ }
     console.error("[halsa] ai", model, "unreadable answer");
   }
-  throw new AskError(failure === 429 ? "AI-tjänsten har mycket att göra. Försök igen om en minut." : "Kunde inte räkna ut det just nu. Försök igen, eller lägg in raden för hand.", failure);
+  throw new AskError(failure === 429 ? "AI-tjänsten har mycket att göra. Försök igen om en minut." : failed, failure);
+}
+
+export async function ask(input: AskInput, key: string | undefined, send: typeof fetch = fetch): Promise<AskResult> {
+  const content: unknown[] = [{ type: "text", text: question(input) }];
+  if (input.image) content.push({ type: "image_url", image_url: { url: input.image } });
+  return await askTool({
+    key, send, name: "logga", instructions: INSTRUCTIONS, schema: SCHEMA, content, temperature: 0.1,
+    clean: value => {
+      if (!value || !Array.isArray((value as { entries?: unknown }).entries)) return null;
+      const answer = cleanAnswer(value, input.weight);
+      return answer.drafts.length || answer.message ? answer : null;
+    },
+  }, "Kunde inte räkna ut det just nu. Försök igen, eller lägg in raden för hand.");
 }
