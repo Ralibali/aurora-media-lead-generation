@@ -36,7 +36,8 @@ export async function render(path: string) {
       onError(error) { body.destroy(error instanceof Error ? error : new Error(String(error))); },
     },
   );
-  const html = await result;
+  // React kan lämna nolltecken före å, ä, ö och tankstreck där strömmen delas i bitar.
+  const html = (await result).replaceAll("\0", "");
   const head = context.helmet!;
   return { html, head: [head.title, head.priority, head.meta, head.link, head.script].map(tag => tag.toString()).join("\n") };
 }

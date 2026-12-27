@@ -772,4 +772,4 @@
 .verkstad .service-prose { max-width: 70ch; margin-block: 1.5rem 2rem; font-size: 1rem; line-height: 1.75; }
 .verkstad .service-prose :is(p, dd, li) { margin: 0 0 1rem; }
 .verkstad .service-prose h3 { margin-block: 1.75rem .5rem; font-size: 1.25rem; }
-.verkstad .service-prose a, .af-hero-notes a { color: inherit; text-decoration: underline; text-underline-offset: .18em; }
+.verkstad .service-prose a, .verkstad .article-grid .prose a:not(.btn), .af-hero-notes a { color: inherit; text-decoration: underline; text-underline-offset: .18em; }

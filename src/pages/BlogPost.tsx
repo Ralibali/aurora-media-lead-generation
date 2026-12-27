@@ -3,6 +3,7 @@ import NotFound from "./NotFound";
 import { EditorialContent } from "@/components/EditorialContent";
 import { Link, useParams } from "react-router-dom";
 import NordicLayout from "@/components/nordic/NordicLayout";
+import { ARTICLE_SERVICE_NOTES } from "@/data/serviceNotes";
 import { getArticle, getRelatedArticles } from "@/lib/articles";
 
 const formatDate = (date: string) =>
@@ -175,6 +176,7 @@ const BlogPost = () => {
                     )}
                   </section>
                 ))}
+                {ARTICLE_SERVICE_NOTES[article.slug] && <EditorialContent content={ARTICLE_SERVICE_NOTES[article.slug]} />}
               </div>
 
               {article.faq.length > 0 && (
