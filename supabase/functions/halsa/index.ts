@@ -7,12 +7,15 @@ import { createHandler } from "./handler.ts";
 
 declare const Deno: { env: { get(name: string): string | undefined }; serve(handler: (request: Request) => Promise<Response>): void };
 
+/** New projects have only secret keys. They go in `apikey` alone, because they are not tokens. */
+const databaseKey = () => JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
 async function rpc(name: string, args: Record<string, unknown> = {}) {
-  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const url = Deno.env.get("SUPABASE_URL"), key = databaseKey();
   if (!url || !key) throw new Error("Database is not configured");
   const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    headers: { apikey: key, ...(!key.startsWith("sb_") && { Authorization: `Bearer ${key}` }), "Content-Type": "application/json" },
     body: JSON.stringify(args),
     signal: AbortSignal.timeout(15_000),
   });
@@ -30,7 +33,7 @@ async function rpc(name: string, args: Record<string, unknown> = {}) {
 Deno.serve(createHandler({
   rpc,
   isAdmin: authorizeAdminToken,
-  ask: input => ask(input, Deno.env.get("LOVABLE_API_KEY")),
-  coach: input => coach(input, Deno.env.get("LOVABLE_API_KEY")),
+  ask: input => ask(input, Deno.env.get("GEMINI_API_KEY")),
+  coach: input => coach(input, Deno.env.get("GEMINI_API_KEY")),
   now: () => new Date(),
 }));

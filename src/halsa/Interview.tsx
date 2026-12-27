@@ -156,7 +156,7 @@ export function Interview({ store, state, letter = "", onClose, onDone }: { stor
             return <button key={words} type="button" aria-pressed={on} onClick={() => tell({ hinders: on ? told.hinders.filter(other => other !== words) : [...told.hinders, words] })}>{words}</button>;
           })}</div>
           <label className="field">Något annat<input value={hinder} maxLength={160} onChange={event => setHinder(event.target.value)} onBlur={() => { const words = addHinder(); if (words !== told) tell(words); }} /></label>
-          <p className="hint">{allowAI ? "Nu läser Googles AI dina svar, via Lovable. Vikt och mätvärden följer aldrig med. Planen sparas i din egen logg när du har godkänt den."
+          <p className="hint">{allowAI ? "Nu läser Googles AI dina svar. Vikt och mätvärden följer aldrig med. Planen sparas i din egen logg när du har godkänt den."
             : "Du har stängt av AI under Skriv här. Då gör telefonen en enklare plan av dina ord."}</p>
         </>}
 

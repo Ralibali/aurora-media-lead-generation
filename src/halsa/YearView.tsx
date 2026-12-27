@@ -131,7 +131,7 @@ function ChangeSheet({ store, year, onClose }: { store: Store; year: YearPlan; o
   return (
     <Sheet title="Vad vill du ändra?" onClose={close} tall>
       <textarea data-autofocus="" aria-label="Vad vill du ändra?" rows={4} maxLength={500} value={wish} disabled={busy} placeholder="Mindre löpning och mer styrka. Flytta milen till hösten." onChange={event => setWish(event.target.value)} />
-      <p className="hint">{allowAI ? "Dina mål och det du skriver går till Googles AI via Lovable. Du får ett förslag att godkänna. Det du redan har gjort ligger kvar." : "Du har stängt av AI under Skriv här. Tryck på ett mål för att ändra det för hand."}</p>
+      <p className="hint">{allowAI ? "Dina mål och det du skriver går till Googles AI. Du får ett förslag att godkänna. Det du redan har gjort ligger kvar." : "Du har stängt av AI under Skriv här. Tryck på ett mål för att ändra det för hand."}</p>
       {error && <p className="notice" role="alert">{error}</p>}
       <div className="sheet-foot"><button type="button" className="primary" disabled={!wish.trim() || busy || !allowAI} onClick={() => void ask()}>{busy ? <><i className="thinking" aria-hidden="true"><b /><b /><b /></i> Gör ett förslag…</> : "Gör ett förslag"}</button></div>
     </Sheet>

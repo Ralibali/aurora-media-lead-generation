@@ -77,9 +77,10 @@ export class AskError extends Error {
   constructor(message: string, status: number) { super(message); this.status = status; }
 }
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/chat/completions";
+/** Google's own address, in the format that the call below is written in. */
+const GATEWAY = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 /** The second model takes over if the first is retired or busy. */
-const MODELS = ["google/gemini-3.8-flash", "google/gemini-3-flash-preview"];
+const MODELS = ["gemini-3.8-flash", "gemini-3.7-flash"];
 
 interface ToolCall<T> {
   key: string | undefined; send: typeof fetch; name: string; instructions: string; schema: object; content: unknown[]; temperature: number;
@@ -105,7 +106,7 @@ export async function askTool<T>({ key, send, name, instructions, schema, conten
         signal: AbortSignal.timeout(40_000),
       });
     } catch { failure = 504; continue; }
-    if (response.status === 402) throw new AskError("AI-krediterna i Lovable är slut. Fyll på dem, eller fortsätt för hand.", 402);
+    if (response.status === 402) throw new AskError("AI-krediterna hos Google är slut. Fyll på dem, eller fortsätt för hand.", 402);
     if (!response.ok) { console.error("[halsa] ai", model, response.status); failure = response.status === 429 ? 429 : 502; continue; }
     try {
       const reply = await response.json();

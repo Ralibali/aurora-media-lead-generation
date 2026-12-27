@@ -19,8 +19,8 @@ Appen byggs för sig, efter sajten, till `dist/halsa/`. `src/main.tsx` skickar `
 
 ## Installera
 
-1. Lägg in filerna i `migrations/` i datumordning i Lovable som nya spårade migrationer efter `0002`. De två första skapar sex tabeller och tretton funktioner. `20261224_halsa_more.sql` lägger till en kolumn för alla mätvärden från telefonen. `20261227_halsa_year.sql` lägger till tabellen för årsplanen, två funktioner och radtypen `task`.
-2. Driftsätt funktionen `halsa` när migrationerna är på plats. Den läser årsplanen vid varje anrop och fungerar inte utan `20261227_halsa_year.sql`. Den använder `ADMIN_SECRET` och `LOVABLE_API_KEY`, som redan finns i projektet.
+1. Lägg in filerna i `migrations/` i datumordning i ett eget Supabase-projekt. De två första skapar sex tabeller och tretton funktioner. `20261224_halsa_more.sql` lägger till en kolumn för alla mätvärden från telefonen. `20261227_halsa_year.sql` lägger till tabellen för årsplanen, två funktioner och radtypen `task`.
+2. Driftsätt funktionen `halsa` när migrationerna är på plats. Den läser årsplanen vid varje anrop och fungerar inte utan `20261227_halsa_year.sql`. Lägg in hemligheten `GEMINI_API_KEY` i projektet. `ADMIN_SECRET` behövs bara om ett lösenord ska kunna återställas med den.
 3. Publicera sajten.
 4. Öppna `https://auroramedia.se/halsa` i Safari. Tryck på Dela och välj Lägg till på hemskärmen.
 5. Öppna appen från hemskärmen och logga in med administratörslösenordet. Appen ber dig då att välja ett eget lösenord. Med adressen och det lösenordet loggar du in på alla enheter.
@@ -110,7 +110,7 @@ En intervju blir en plan för året, och planen blir en kort lista för varje da
 
 **Ändra med egna ord.** AI skriver om planen, och du ser förslaget före. Det som är klart ligger kvar.
 
-Planen sparas i `halsa_year`, en rad per år, och det som är gjort som rader av typen `task` i `halsa_entries`. Det du skriver i intervjun, siffrorna i livshjulet och målen går till Googles modell genom Lovables AI-tjänst. Vikt och mätvärden gör det aldrig. Skriver du något som tyder på att du mår mycket dåligt visar telefonen direkt 112, Självmordslinjen 90101 och 1177.
+Planen sparas i `halsa_year`, en rad per år, och det som är gjort som rader av typen `task` i `halsa_entries`. Det du skriver i intervjun, siffrorna i livshjulet och målen går till Googles modell. Vikt och mätvärden gör det aldrig. Skriver du något som tyder på att du mår mycket dåligt visar telefonen direkt 112, Självmordslinjen 90101 och 1177.
 
 En plan från den första versionen låg bara i webbläsaren. Appen frågar om den ska följa med innan något skickas.
 
@@ -159,7 +159,7 @@ Repot är publikt. Lägg aldrig egna hälsovärden i kod, test, bilder eller är
 - Varje enhet får en egen nyckel när du loggar in. Av nyckeln sparas bara SHA-256, och av lösenordet bara en saltad hash.
 - Fem fel lösenord stänger inloggningen med det egna lösenordet i en kvart. Administratörslösenordet fungerar alltid, också för att välja ett nytt.
 - `node halsa/link.mjs` skriver ut en engångslänk för att välja lösenord och den SQL som gör att den fungerar. Länken gäller i tre dagar och slutar fungera när lösenordet är valt.
-- Snabbval, matbanken, aktiviteter, signaler, sömnråd och råden i Min dag kräver ingen AI-tjänst. När AI är tillåten och användaren väljer Räkna ut kan okända beskrivningar och förhandsgranskade foton gå till Googles modell genom Lovables AI-tjänst. Vikten stannar i funktionen `halsa`, som räknar om ansträngning till energi. Loggen sparar bara en miniatyr av en godkänd matbild.
+- Snabbval, matbanken, aktiviteter, signaler, sömnråd och råden i Min dag kräver ingen AI-tjänst. När AI är tillåten och användaren väljer Räkna ut kan okända beskrivningar och förhandsgranskade foton gå till Googles modell. Vikten stannar i funktionen `halsa`, som räknar om ansträngning till energi. Loggen sparar bara en miniatyr av en godkänd matbild.
 - En lokal kopia av dagens logg, egna portioner och snabbval kan finnas kvar medan du är inloggad. Logga ut före enhetsbyte. Vänta först tills eventuella offlineändringar har synkats.
 - Högst 80 uträkningar om dagen.
 - Appen kan ladda ner allt som en JSON-fil.

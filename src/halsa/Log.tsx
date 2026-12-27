@@ -265,7 +265,7 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
         <label className="check-routine"><input type="checkbox" checked={allowAI} onChange={event => {
           setAllowAI(event.target.checked); remember("allow-ai", event.target.checked); setError("");
         }}/> Använd AI vid behov</label>
-        <p className="hint">AI används först när du trycker på Räkna ut. Då går bilden eller texten till Google via Lovable. Din vikt och dina mätvärden skickas aldrig dit.</p>
+        <p className="hint">AI används först när du trycker på Räkna ut. Då går bilden eller texten till Google. Din vikt och dina mätvärden skickas aldrig dit.</p>
       </details>}
     </Sheet>
   );
