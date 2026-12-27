@@ -4,6 +4,8 @@ import { Minus, Plus, X } from "lucide-react";
 import type { Store } from "./store";
 import { useStore } from "./store";
 
+export { MOODS } from "./moods";
+
 /** A bottom sheet on a native dialog: focus stays inside and Escape closes it. */
 export function Sheet({ title, onClose, children, tall = false }: { title: string; onClose: () => void; children: ReactNode; tall?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -103,10 +105,6 @@ export function Choices<T extends string | number>({ label, options, value, onCh
 const CLOUD = "M13.5 34a8.5 8.5 0 0 1-1-16.94A12 12 0 0 1 35.6 16.2 9 9 0 0 1 35 34z";
 const drops = [[16, 38.5], [24, 41], [32, 38.5]];
 const rays = Array.from({ length: 8 }, (_, i) => i * 45);
-export const MOODS = [
-  { level: 1, label: "Tungt" }, { level: 2, label: "Segt" }, { level: 3, label: "Okej" }, { level: 4, label: "Bra" }, { level: 5, label: "Toppen" },
-] as const;
-
 export function Weather({ level, size = 40 }: { level: number; size?: number }) {
   const sun = (cx: number, cy: number, r: number, reach: number) => <>
     <circle cx={cx} cy={cy} r={r} />

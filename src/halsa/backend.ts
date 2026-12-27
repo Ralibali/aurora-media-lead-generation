@@ -1,10 +1,14 @@
 // The app's only way to the outside world.
 import type { AskInput, AskResult } from "../../supabase/functions/halsa/ai.ts";
+import type { CoachAnswer, Told } from "../../supabase/functions/halsa/coach.ts";
 import type { Entry, Profile, State } from "../../supabase/functions/halsa/model.ts";
+import type { Proposal, YearPlan } from "../../supabase/functions/halsa/year.ts";
 import { getFunctionUrl } from "../lib/functionUrl";
 import { forget, recall, remember } from "./storage";
 
 export interface View { day: string; from: string; to: string }
+/** One round of the interview behind the year plan. */
+export type CoachRound = { year: number; told: Told } & ({ step: "questions" | "plan" } | { step: "change"; plan: Proposal; wish: string });
 export interface Backend {
   /** False where the app runs without an account of its own or without a link to Apple Health. */
   features: { account: boolean; apple: boolean };
@@ -20,6 +24,8 @@ export interface Backend {
   steps(day: string, steps: number, view: View): Promise<State>;
   profile(profile: Profile, view: View): Promise<State>;
   ask(input: AskInput, signal?: AbortSignal): Promise<AskResult>;
+  year(year: number, plan: YearPlan | null, view: View): Promise<State>;
+  coach(round: CoachRound, signal?: AbortSignal): Promise<CoachAnswer>;
   appleKey(): Promise<string>;
   appleOff(view: View): Promise<State>;
   logout(others: boolean): Promise<void>;
@@ -80,6 +86,8 @@ export function serverBackend(): Backend {
     steps: (day, steps, view) => send({ action: "steps", day, steps, view }),
     profile: (profile, view) => send({ action: "profile", profile, view }),
     ask: (input, signal) => send({ action: "ask", ...input }, signal, 90_000),
+    year: (year, plan, view) => send({ action: "year", year, plan, view }),
+    coach: (round, signal) => send({ action: "coach", ...round }, signal, 90_000),
     appleKey: async () => (await send({ action: "apple-key" })).key,
     appleOff: view => send({ action: "apple-off", view }),
     export: () => send({ action: "export" }),

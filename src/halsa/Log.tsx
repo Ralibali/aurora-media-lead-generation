@@ -6,12 +6,15 @@ import { halfNight, momentOf, onRightDay, parseLog, wholeNight } from "./activit
 import type { Portions } from "./foodBank";
 import { FoodPicker } from "./FoodPicker";
 import { BackendError } from "./backend";
+import { needsHelp } from "./companion";
 import { DraftFields, draftText, EffortPicker, toEntry } from "./Editor";
 import { preparePhoto, type Photo } from "./photo";
 import { forget, recall, remember } from "./storage";
 import { useStore, type Store } from "./store";
+import { HelpNote } from "./Support";
 import { dayName, longDate, timeOf } from "./time";
 import { Sheet } from "./ui";
+import { tickEntry } from "./yearLocal";
 
 const CERTAINTY = { hög: "Beräknat från mängden.", medel: "Uppskattning.", låg: "Osäker mängd eller näring." } as const;
 /** Each tells what it can do. Tapping one fills the field. */
@@ -53,6 +56,8 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
   const running = useRef<AbortController | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const weight = state?.weights.at(-1)?.kg ?? state?.profile?.startWeight ?? 80;
+  // Steps that the log ticks by itself need no words of their own.
+  const steps = state?.year?.goals.filter(goal => !goal.done).flatMap(goal => goal.tasks.filter(task => !task.auto).map(task => ({ ...task, goal: goal.id }))) ?? [];
   // A bedtime from last night waits here until the owner writes when he woke up.
   const [bed] = useState(() => { const kept = recall<number>("bed"); return kept && Date.now() - kept < 16 * 3_600_000 ? kept : null; });
 
@@ -68,7 +73,7 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
     if (!picture) {
       const match = quick.find(q => q.name.toLowerCase() === words.toLowerCase());
       if (match) return showLocal(match.meals, "quick");
-      const now = new Date(), live = view.day === today, local = parseLog(words, recall<Portions>("portions") ?? {}, weight, now);
+      const now = new Date(), live = view.day === today, local = parseLog(words, recall<Portions>("portions") ?? {}, weight, now, steps);
       // A correction goes to the AI, which reads it together with what was first written.
       if (local && !/^rättelse:/im.test(words)) return showLocal(live ? onRightDay(local, now) : local);
       const half = halfNight(words, now);
@@ -134,9 +139,10 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
       updateQuick([{ name, meals: drafts.map(({ kind, body }) => ({ kind, body })) }, ...quick.filter(q => q.name.toLowerCase() !== name.toLowerCase())].slice(0, 20));
     }
     const firstMeal = drafts!.findIndex(isMeal);
-    const rows = drafts!.map((draft, i) => toEntry(draft, view.day, today, i === firstMeal ? photo?.thumb : null, aiRows[i] ? "ai" : "manual"));
+    const rows = drafts!.map((draft, i) => draft.kind === "task" ? tickEntry({ id: draft.body.task!, title: draft.body.title! }, draft.body.goal!, view.day, today) : toEntry(draft, view.day, today, i === firstMeal ? photo?.thumb : null, aiRows[i] ? "ai" : "manual"));
     const elsewhere = [...new Set(rows.map(row => row.day))].filter(day => day !== view.day);
-    store.save(rows, elsewhere.length ? `Sparat på ${dayName(elsewhere[0], today).toLowerCase()}` : undefined);
+    const heavy = drafts!.some(({ kind, body }) => kind === "mood" && body.level! <= 2);
+    store.save(rows, heavy ? "Sparat. Fint att du skrev det." : elsewhere.length ? `Sparat på ${dayName(elsewhere[0], today).toLowerCase()}` : undefined);
     if (drafts!.some(draft => draft.kind === "sleep" && !draft.body.nap)) forget("bed");
     remember("draft", "");
     onClose();
@@ -179,7 +185,7 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
                 {!!draft.daysAgo && <p className="hint">Sparas på {dayName(addDays(today, -draft.daysAgo), today).toLowerCase()}, {longDate(addDays(today, -draft.daysAgo))}.</p>}
                 {(draft.body.note || draft.body.certainty) && <p className="hint">{draft.body.certainty && `${CERTAINTY[draft.body.certainty]} `}{draft.body.note}</p>}
                 <div className="draft-tools">
-                  {open !== i && <button type="button" className="quiet" onClick={() => setOpen(i)}><Pencil size={17} /> Ändra</button>}
+                  {open !== i && draft.kind !== "task" && <button type="button" className="quiet" onClick={() => setOpen(i)}><Pencil size={17} /> Ändra</button>}
                   {drafts.length > 1 && <button type="button" className="quiet" aria-label={`Ta bort ${title}`} onClick={() => { setOpen(null); setAiRows(rows => rows.filter((_, j) => j !== i)); setDrafts(rows => rows!.filter((_, j) => j !== i)); }}><Trash2 size={17} /> Ta bort</button>}
                 </div>
               </section>
@@ -225,13 +231,14 @@ export function LogSheet({ store, file, onClose, onManual }: { store: Store; fil
         </div>
         {!photo && !text.trim() && !busy && <div className="meal-chips examples" aria-label="Exempel">{(bed ? ["Vaknade nu", ...EXAMPLES.slice(1)] : EXAMPLES).map(example =>
           <button key={example} type="button" onClick={() => { write(example); field.current?.focus(); }}>{example}</button>)}</div>}
+        {needsHelp(text) && <HelpNote />}
         {error && <p className="notice" role="alert">{error}</p>}
         <div className="actions">
           <PhotoButton className="secondary" onPhoto={next => void take(next)}><Camera size={19} /> {photo ? "Byt bild" : "Ta bild"}</PhotoButton>
           <button className="primary" disabled={busy || (!text.trim() && !photo)}>{busy ? <><i className="thinking" aria-hidden="true"><b /><b /><b /></i> Räknar…</> : "Räkna ut"}</button>
         </div>
       </form>
-      <p className="hint">{allowAI ? "Mat, rörelse, sömn och vikt i samma fält. Telefonen tolkar först. Bilder och det den inte förstår går till Googles AI." : "Mat, rörelse, sömn och vikt i samma fält. Allt tolkas på telefonen."}</p>
+      <p className="hint">{allowAI ? `Mat, rörelse, sömn${steps.length ? ", vikt och det du har på planen" : " och vikt"} i samma fält. Telefonen tolkar först. Bilder och det den inte förstår går till Googles AI.` : `Mat, rörelse, sömn${steps.length ? ", vikt och det du har på planen" : " och vikt"} i samma fält. Allt tolkas på telefonen.`}</p>
       {!photo && !busy && <>
         {quick.length > 0 && <section><h3>Mina snabbval</h3>{quick.map(q => <div className="quick-line" key={q.name}>
           <button type="button" onClick={() => showLocal(q.meals, "quick")}>{q.name}</button>

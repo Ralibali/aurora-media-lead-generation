@@ -4,14 +4,16 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AskInput } from "../../supabase/functions/halsa/ai.ts";
+import type { CoachInput } from "../../supabase/functions/halsa/coach.ts";
 import { createHandler, hashKey } from "../../supabase/functions/halsa/handler.ts";
 import type { State } from "../../supabase/functions/halsa/model.ts";
 
 const db = new PGlite();
-const [migration, repair, more] = await Promise.all(["20261223_halsa", "20261223_halsa_link", "20261224_halsa_more"].map(name => readFile(`halsa/migrations/${name}.sql`, "utf8")));
+const [migration, repair, more, yearly] = await Promise.all(["20261223_halsa", "20261223_halsa_link", "20261224_halsa_more", "20261227_halsa_year"].map(name => readFile(`halsa/migrations/${name}.sql`, "utf8")));
 const NOW = new Date("2026-12-23T09:15:00Z");
 const password = "test-admin-password";
 const asked: AskInput[] = [];
+const coached: CoachInput[] = [];
 
 const handle = createHandler({
   async rpc(name, args = {}) {
@@ -25,6 +27,7 @@ const handle = createHandler({
   },
   isAdmin: async token => token === password,
   ask: async input => { asked.push(input); return { drafts: [{ kind: "food", body: { title: "Gröt", kcal: 300, protein: 10, carbs: 50, fat: 6, fiber: 5 } }], message: "" }; },
+  coach: async input => { coached.push(input); return input.step === "questions" ? { questions: [{ question: "Hur långt?", options: ["5 km"] }] } : { plan: { vision: "Jag orkar mer", stages: [], goals: [] } }; },
   now: () => NOW,
 });
 
@@ -54,6 +57,15 @@ beforeAll(async () => {
   await db.exec(`begin;\n${more}\ncommit;`);
   expect((await db.query("select steps, more from public.halsa_days")).rows).toEqual([{ steps: 5000, more: {} }]);
   await db.exec("delete from public.halsa_days where day = '2026-11-30'");
+  // The year plan is added beside a log that is already in use. A failure leaves nothing behind, and no row changes.
+  await db.query("select public.halsa_save($1)", [JSON.stringify([row(90, "food", { title: "Soppa", kcal: 300 }, "2026-11-30"), row(91, "mood", { level: 3 }, "2026-11-30")])]);
+  const log = () => db.query("select * from public.halsa_entries order by id").then(({ rows }) => rows), before = await log();
+  await expect(db.exec(`begin;\n${yearly}\nselect 1/0;\ncommit;`)).rejects.toThrow(/division by zero/);
+  await db.exec("rollback;");
+  expect((await db.query<{ t: string | null }>("select to_regclass('public.halsa_year') as t")).rows[0].t).toBeNull();
+  await db.exec(`begin;\n${yearly}\ncommit;`);
+  expect(await log()).toEqual(before);
+  await db.exec("delete from public.halsa_entries where day = '2026-11-30'");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterAll(() => db.close());
@@ -61,7 +73,7 @@ afterAll(() => db.close());
 it("names the rows in every update and delete, which the live database demands", async () => {
   const { rows } = await db.query<{ proname: string; prosrc: string }>("select proname, prosrc from pg_proc where proname like 'halsa%'");
   const statements = rows.flatMap(({ prosrc }) => prosrc.split(";")).filter(statement => /\b(update|delete from)\s+public\./i.test(statement));
-  expect(rows).toHaveLength(13);
+  expect(rows).toHaveLength(15);
   expect(statements.length).toBeGreaterThan(6);
   for (const statement of statements) expect(statement).toMatch(/\bwhere\b/i);
 });
@@ -70,15 +82,19 @@ describe("who gets in", () => {
   it("can identify the deployed feature set without accessing health data", async () => {
     const response = await handle(new Request("https://server.test/halsa", { method: "OPTIONS" }));
     expect(response.status).toBe(204);
-    expect(response.headers.get("x-halsa-version")).toBe("sleep-1");
+    expect(response.headers.get("x-halsa-version")).toBe("year-1");
     expect(await response.text()).toBe("");
   });
   it("keeps the public roles away from every table and function", async () => {
     for (const role of ["anon", "authenticated"]) {
       await db.exec(`set role ${role}`);
-      for (const table of ["keys", "login", "profile", "entries", "days", "ai"]) {
-        await expect(db.query(`select * from public.halsa_${table}`)).rejects.toThrow(/permission denied/);
+      for (const table of ["keys", "login", "profile", "entries", "days", "ai", "year"]) {
+        for (const query of [`select * from public.halsa_${table}`, `insert into public.halsa_${table} default values`, `delete from public.halsa_${table} where true`]) {
+          await expect(db.query(query)).rejects.toThrow(/permission denied/);
+        }
       }
+      await expect(db.query("select public.halsa_get_year()")).rejects.toThrow(/permission denied/);
+      await expect(db.query("select public.halsa_set_year(2027, null)")).rejects.toThrow(/permission denied/);
       await expect(db.query("select public.halsa_export()")).rejects.toThrow(/permission denied/);
       await expect(db.query("select public.halsa_try_password(1000)")).rejects.toThrow(/permission denied/);
       await expect(db.query("select public.halsa_add_key(repeat('a',64),'app','')")).rejects.toThrow(/permission denied/);
@@ -215,6 +231,64 @@ describe("logging a day", () => {
     expect((await call(app, { action: "ask", text: " " })).status).toBe(400);
     await db.exec("update public.halsa_ai set calls = 80");
     expect((await call(app, { action: "ask", text: "gröt" })).status).toBe(429);
+  });
+});
+
+describe("the year plan", () => {
+  const goals = [{ id: "milen", area: "health", title: "Springa milen", milestones: [{ id: "five", title: "5 km", due: "2027-03-31" }], tasks: [{ id: "run01", title: "Löpning 30 min", small: "Promenad 10 min", times: 2, auto: "workout" }] }];
+  const plan = { year: 2027, since: "2026-12-23", vision: "Jag orkar mer", stages: [], goals, wheel: { months: { "2026-12": { health: 4 } }, want: { health: 7 } }, weeks: {}, secret: "nej" };
+  it("is empty until it is saved, and then comes with every day", async () => {
+    expect((await call(app, { action: "load" })).data).toMatchObject({ year: null, ticks: [], trained: 0, ticked: {} });
+    const saved = (await call(app, { action: "year", year: 2027, plan })).data as State;
+    expect(saved.year).toMatchObject({ year: 2027, vision: "Jag orkar mer", goals, wheel: { want: { health: 7 } } });
+    expect(saved.year).not.toHaveProperty("secret");
+    expect(saved.year!.stages).toEqual(["Kom i gång", "Bygg på", "Håll i", "Gå i mål"]);
+    expect((await call(app, { action: "load", view: { day: "2026-12-20" } })).data.year).toEqual(saved.year);
+    expect((await db.query("select year from public.halsa_year")).rows).toEqual([{ year: 2027 }]);
+  });
+  it("takes a ticked step, takes it back and lets it be ticked again", async () => {
+    const step = row(70, "task", { task: "run01", goal: "milen", title: "Löpning 30 min", small: true });
+    expect((await call(app, { action: "save", entries: [step] })).data).toMatchObject({ ticks: [{ day: "2026-12-23", task: "run01", small: true }], ticked: { milen: 1 } });
+    // Over the whole year, also outside the days that are shown. A step ticked before the plan began is not part of it.
+    await call(app, { action: "save", entries: [row(76, "task", { task: "run01", goal: "milen" }, "2027-06-01"), row(77, "task", { task: "run01", goal: "milen" }, "2026-12-01")] });
+    expect((await call(app, { action: "load", view: { day: "2026-12-20" } })).data.ticked).toEqual({ milen: 2 });
+    for (const n of [76, 77]) await call(app, { action: "remove", id: id(n) });
+    expect((await call(app, { action: "remove", id: step.id })).data).toMatchObject({ ticks: [], ticked: {} });
+    expect((await call(app, { action: "save", entries: [{ ...step, body: { ...step.body, small: false } }] })).data.ticks).toEqual([{ day: "2026-12-23", task: "run01" }]);
+    expect((await call(app, { action: "save", entries: [row(71, "task", { task: "" })] })).status).toBe(400);
+  });
+  it("counts the days with training since the plan began, each of them once", async () => {
+    const { trained: before } = (await call(app, { action: "load" })).data;
+    const { data } = await call(app, { action: "save", entries: [
+      row(72, "workout", { title: "Löpning", minutes: 30 }, "2026-12-24"), row(73, "workout", { title: "Gym", minutes: 45 }, "2026-12-24"),
+      row(74, "workout", { title: "Trappor", minutes: 5 }, "2026-12-25"), row(75, "workout", { title: "Löpning", minutes: 30 }, "2026-12-01"),
+    ] });
+    expect(data.trained).toBe(before + 1);
+    for (const n of [70, 72, 73, 74, 75]) await call(app, { action: "remove", id: id(n) });
+  });
+  it("refuses a plan that has no year or no goal, and changes nothing", async () => {
+    for (const bad of [{ ...plan, year: 1999 }, { ...plan, goals: [] }, "text"]) expect((await call(app, { action: "year", year: 2027, plan: bad })).status).toBe(400);
+    expect((await call(app, { action: "year", year: 3000, plan: null })).status).toBe(400);
+    expect((await call(app, { action: "load" })).data.year.goals).toHaveLength(1);
+  });
+  it("asks the AI with the answers and nothing else, within the same daily ceiling", async () => {
+    await db.query("update public.halsa_ai set calls = 0 where day = '2026-12-23'");
+    const told = { letter: "Springa milen", now: { health: 4 }, lift: ["health"], time: 1, hinders: ["Glömmer"], weight: 90 };
+    expect((await call(app, { action: "coach", step: "questions", year: 2027, told })).data.questions).toHaveLength(1);
+    expect((await call(app, { action: "coach", step: "plan", year: 2027, told })).data.plan.vision).toBe("Jag orkar mer");
+    expect((await call(app, { action: "coach", step: "change", year: 2027, told, plan: { vision: "", stages: [], goals }, wish: "Mindre löpning" })).status).toBe(200);
+    expect(coached.map(({ step }) => step)).toEqual(["questions", "plan", "change"]);
+    expect(JSON.stringify(coached)).not.toMatch(/"weight"|90/);
+    expect(coached[2]).toMatchObject({ wish: "Mindre löpning", plan: { goals: [{ id: "milen", tasks: [{ id: "run01" }] }] } });
+    for (const bad of [{ step: "plan", told: { letter: " " } }, { step: "change", told, wish: "" }]) expect((await call(app, { action: "coach", year: 2027, ...bad })).status).toBe(400);
+    await db.query("update public.halsa_ai set calls = 80 where day = '2026-12-23'");
+    expect((await call(app, { action: "coach", step: "plan", year: 2027, told })).data.error).toContain("Fortsätt utan AI");
+    expect(coached).toHaveLength(3);
+  });
+  it("follows along in the copy, and can be removed", async () => {
+    expect((await call(app, { action: "export" })).data.years).toMatchObject([{ year: 2027, goals }]);
+    expect((await call(app, { action: "year", year: 2027, plan: null })).data.year).toBeNull();
+    expect((await call(app, { action: "export" })).data.years).toEqual([]);
   });
 });
 

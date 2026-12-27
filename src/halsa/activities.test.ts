@@ -67,6 +67,22 @@ describe("one line for food, activity and sleep", () => {
     expect(short("gick och handlade 30 min")).toEqual(["workout Handling 30"]);
   });
 
+  it("ticks a step from the year plan in the owner's own words", () => {
+    const steps = [{ id: "read1", title: "Läs 20 min", small: "Läs en sida" }, { id: "call1", title: "Ring en vän", small: "Skicka ett kort hej" }, { id: "love1", title: "Gör något för er två" }, { id: "plan1", title: "Skriv ner nästa steg" }];
+    const say = (line: string) => parseLog(line, {}, 80, morning, steps)?.map(({ kind, body }) => body.task ?? kind) ?? null;
+    expect(say("läste 20 min")).toEqual(["read1"]);
+    expect(say("Läst en stund och ringde Lisa")).toEqual(["read1", "call1"]);
+    expect(say("skickade ett hej")).toEqual(["call1"]);
+    expect(say("skrev ner nästa steg")).toEqual(["plan1"]);
+    expect(say("åt två ägg, läste en kvart och gick 30 min")).toEqual(["food", "read1", "workout"]);
+    // What means something else, or has not happened, is never a step.
+    expect(say("gjorde läxor")).toBeNull();
+    expect(say("ska läsa ikväll")).toBeNull();
+    expect(say("läste inte")).toBeNull();
+    expect(short("löpning 30 min")).toEqual(["workout Löpning 30"]);
+    expect(read("läste 20 min")).toBeNull();
+  });
+
   it("keeps half a night until the other half comes, on the right day", () => {
     const evening = new Date("2027-01-11T21:50:00"), bed = halfNight("lägger mig nu", evening)!;
     expect(bed).toEqual({ side: "bed", at: 21 * 60 + 50 });

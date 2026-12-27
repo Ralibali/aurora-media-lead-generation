@@ -95,6 +95,10 @@ export function efforts(title: string, met: number): Effort {
   if (OTHER.includes(met)) return OTHER;
   return [tenth(Math.max(1, met * 0.75)), met, tenth(Math.min(20, met * 1.3))];
 }
+const activityIn = (words: string) => (BY_TITLE.get(words.toLowerCase()) ?? knownIn(words.toLowerCase()))?.title;
+/** True for "Löpning 30 min", false for "Träna 30 min", which any session can fulfil. */
+export const namesActivity = (step: string) => !!activityIn(step);
+export const sameActivity = (step: string, session: string) => !!activityIn(step) && activityIn(step) === activityIn(session);
 export const stepsPerMinute = (title: string) => BY_TITLE.get(title.toLowerCase())?.steps ?? 0;
 export const effortOf = (title: string) => BY_TITLE.get(title.toLowerCase())?.met ?? FAMILIES[title.toLowerCase()] ?? OTHER;
 
@@ -301,10 +305,32 @@ function scale(segment: string): Draft | null {
   return kg >= 30 && kg <= 350 ? { kind: "weight", body: { kg: tenth(kg) } } : null;
 }
 
+// ---------- a step from the year plan ----------
+
+export interface Sayable { id: string; title: string; small?: string; goal?: string }
+/** "Skrev" is the past of "skriv". Most verbs only get a longer ending, and need no row here. */
+const PAST: Record<string, string> = { skrev: "skriv", skrivit: "skriv", drack: "drick", druckit: "drick", sjöng: "sjung", sjungit: "sjung", bjöd: "bjud", bjudit: "bjud", gjorde: "gör", gjort: "gör", lade: "lägg", lagt: "lägg", satte: "sätt", höll: "håll", hållit: "håll", tagit: "ta", gav: "ge", gett: "ge" };
+/** They begin many steps and tell nothing alone, so the next word must fit too. */
+const WEAK = new Set(["gör", "ta", "ge", "ha", "lägg", "sätt", "håll", "var", "kom"]);
+const SMALL_WORDS = /^(?:min|km|jag|har|med|för|till|utan|när|som|det|den|din|dig|mig|min|en|ett|och|eller|på|av|om|ut|i|kort|lite|hela|stund|halvtimme|timme|dag|dagen|veckan|veckans|minuter|ha[dr]e?|sida)$/;
+const stems = (text: string) => plainUnits(text).split(/[^a-zåäöé]+/).filter(word => word && !COUNTS.has(word) && !SMALL_WORDS.test(word)).map(word => PAST[word] ?? word);
+const alike = (a: string | undefined, b: string | undefined) => {
+  if (!a || !b) return false;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  return short.length > 2 && long.startsWith(short.length > 4 ? short.slice(0, -1) : short);
+};
+/** "Läste 20 min" ticks "Läs en kvart". The owner sees the suggestion and approves it. */
+function stepIn(segment: string, steps: Sayable[]): Draft | null {
+  if (UNSURE.test(segment)) return null;
+  const said = stems(segment);
+  const found = steps.find(({ title, small = "" }) => [title, small].some(text => { const [first, second] = stems(text); return alike(said[0], first) && (!WEAK.has(first) || alike(said[1], second)); }));
+  return found ? { kind: "task", body: { title: found.title, task: found.id, goal: found.goal } } : null;
+}
+
 /** Words that say nothing alone: what is left of a night, or the start of "gick och handlade". */
 const EMPTY = /^(?:(?:jag|har|i ?natt|i ?går|i ?dag|i ?morse|och|sen|då|så|men|gick|gått|går|åkte|var|stack) ?)*$/;
 /** Every part of the line must be understood, or none of it is used and the AI or the owner takes over. */
-export function parseLog(line: string, portions: Portions, weight: number, now = new Date()): Draft[] | null {
+export function parseLog(line: string, portions: Portions, weight: number, now = new Date(), steps: Sayable[] = []): Draft[] | null {
   const meal = parseMeal(line, portions);
   if (meal) return meal;
   const whole = line.replace(/\n+/g, " + "), slept = takeNight(whole, now.getHours() * 60 + now.getMinutes());
@@ -314,7 +340,7 @@ export function parseLog(line: string, portions: Portions, weight: number, now =
   if (!parts.length && !slept || parts.length > 12) return null;
   const drafts: Draft[] = slept ? [slept.night] : [];
   for (const part of parts) {
-    const found = scale(part) ?? night(part) ?? parseMeal(part, portions) ?? activity(part, weight);
+    const found = scale(part) ?? night(part) ?? parseMeal(part, portions) ?? (knownIn(part) ? null : stepIn(part, steps)) ?? activity(part, weight);
     if (!found) return null;
     drafts.push(...(Array.isArray(found) ? found : [found]));
   }

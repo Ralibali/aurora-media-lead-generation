@@ -34,6 +34,9 @@ export const feelings: { name: string; words: string; ideas: SmallStep[] }[] = [
   { name: "Trötthet", words: "Du får göra det enkelt för dig. Vad skulle du själv säga till en vän som var lika trött?", ideas: ["rest", "meal", "help", "wait"] },
   { name: "Ensamhet", words: "Det är mänskligt att längta efter sällskap. Ett litet hej får räcka som början. Du kan låna några ord under Prata med någon.", ideas: ["talk", "share", "kind", "walk"] },
 ];
+/** Words that must be met with help, never with a plan or a sum. Read on the phone. */
+export const needsHelp = (text: string) =>
+  /självmord|suicid|ta(?:r|git)? (?:livet av mig|mitt (?:eget )?liv(?! (?:på|i egna|tillbaka|till)))|(?:vill|orkar) (?:inte|ej) (?:leva|finnas)(?! (?:så|på|med|i|som|utan))|vill (?:bara )?dö(?![a-zåäö])|vore död|(?:skada|skära|skar|skadar) mig själv/i.test(text);
 export type Choice = { day: string; step: SmallStep; done: boolean };
 export function todaysChoice(saved: Choice | null, day: string) {
   return saved?.day === day && Object.prototype.hasOwnProperty.call(steps, saved.step) && typeof saved.done === "boolean" ? saved : null;

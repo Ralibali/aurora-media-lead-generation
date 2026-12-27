@@ -2,13 +2,17 @@
 // Authorization header. A password is accepted for one thing only: to give a device its own key.
 import { AskError, type AskInput, type AskResult } from "./ai.ts";
 import { readApple, swedishNow } from "./apple.ts";
-import { addDays, buildState, cleanEntry, cleanProfile, daysBetween, InputError, isDay, isTime, type RawRows } from "./model.ts";
+import { cleanTold, type CoachAnswer, type CoachInput } from "./coach.ts";
+import { addDays, buildState, cleanEntry, cleanProfile, daysBetween, InputError, isDay, isTime, record, type RawRows } from "./model.ts";
 import { hex, opens, sealPassword } from "./password.ts";
+import { cleanProposal, cleanYear, yearOf } from "./year.ts";
 
 export interface Deps {
   rpc(name: string, args?: Record<string, unknown>): Promise<unknown>;
   isAdmin(token: string): Promise<boolean>;
   ask(input: AskInput): Promise<AskResult>;
+  /** The interview behind the year plan. */
+  coach(input: CoachInput): Promise<CoachAnswer>;
   now(): Date;
 }
 
@@ -18,7 +22,7 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Cache-Control": "no-store",
   // Lets a release check verify the edge deployment without credentials or diary data.
-  "X-Halsa-Version": "sleep-1",
+  "X-Halsa-Version": "year-1",
 };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: cors });
 
@@ -37,7 +41,20 @@ export function createHandler(deps: Deps) {
     const day = isDay(wanted.day) ? wanted.day : today;
     const to = isDay(wanted.to) ? wanted.to : today;
     const from = isDay(wanted.from) && wanted.from <= to && daysBetween(wanted.from, to) <= 400 ? wanted.from : addDays(to, -34);
-    return buildState(await deps.rpc("halsa_load", { p_day: day, p_from: from, p_to: to }) as RawRows, day, from, to);
+    const [rows, kept] = await Promise.all([
+      deps.rpc("halsa_load", { p_day: day, p_from: from, p_to: to }) as Promise<RawRows>,
+      deps.rpc("halsa_get_year"),
+    ]);
+    const { plan, trained, ticked } = record(kept);
+    let year = null;
+    // A plan that cannot be read must never keep the rest of the log from opening.
+    try { year = plan ? cleanYear(plan) : null; } catch { console.error("[halsa] year plan is unreadable"); }
+    return buildState({ ...rows, year, trained: Number(trained) || 0, ticked: record(ticked) as Record<string, number> }, day, from, to);
+  }
+
+  /** Shared by the log and the interview, so that a fault can never run up a bill. */
+  async function claimAI(day: string, hint: string) {
+    if (!await deps.rpc("halsa_claim_ai", { p_day: day, p_limit: ASKS_PER_DAY })) throw new AskError(`Du har nått dagens gräns för AI. ${hint}`, 429);
   }
 
   async function issue(scope: "app" | "apple", label: unknown) {
@@ -120,11 +137,28 @@ export function createHandler(deps: Deps) {
           const text = typeof body.text === "string" ? body.text.trim().slice(0, 1500) : "";
           const image = typeof body.image === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(body.image) ? body.image : undefined;
           if (!text && !image) throw new InputError("Skriv något eller ta en bild.");
-          if (!await deps.rpc("halsa_claim_ai", { p_day: clock.day, p_limit: ASKS_PER_DAY })) throw new AskError("Du har nått dagens gräns för AI-uträkningar. Lägg in raden för hand.", 429);
+          await claimAI(clock.day, "Lägg in raden för hand.");
           return json(await deps.ask({
             text, image, day: isDay(body.day) ? body.day : clock.day, time: isTime(body.time) ? body.time : clock.time,
             weight: typeof body.weight === "number" && body.weight > 0 && body.weight < 400 ? body.weight : null,
           }));
+        }
+        case "year": {
+          const plan = body.plan === null ? null : cleanYear(body.plan);
+          await deps.rpc("halsa_set_year", { p_year: plan?.year ?? yearOf(body.year), p_body: plan });
+          return json(await load(body.view, clock.day));
+        }
+        case "coach": {
+          const told = cleanTold(body.told), year = yearOf(body.year), base = { today: clock.day, year, told };
+          if (!told.letter) throw new InputError("Skriv några ord om vad du vill få ut av året.");
+          if (body.step === "change") {
+            const plan = cleanProposal(body.plan, year, clock.day), wish = typeof body.wish === "string" ? body.wish.trim().slice(0, 500) : "";
+            if (!plan || !wish) throw new InputError("Skriv vad du vill ändra.");
+            await claimAI(clock.day, "Ändra planen för hand.");
+            return json(await deps.coach({ ...base, step: "change", plan, wish }));
+          }
+          await claimAI(clock.day, "Fortsätt utan AI.");
+          return json(await deps.coach({ ...base, step: body.step === "questions" ? "questions" : "plan" }));
         }
         case "password": {
           const password = typeof body.password === "string" ? body.password.trim() : "";

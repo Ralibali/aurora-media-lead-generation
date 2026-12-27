@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { addDays, buildState, dayTotals, makePlan } from "../../supabase/functions/halsa/model.ts";
-import { encouragement, todaysChoice } from "./companion";
+import { encouragement, needsHelp, todaysChoice } from "./companion";
 import { dayGuide, defaults, matchTopic } from "./daily";
 import { cleanRoster, endDay, exportText, labelOf, mergeRoster, parseRoster, repeatSlot, times, workDay, type Slot, type Work } from "./roster";
 import { dayOf, timeOf } from "./time";
@@ -97,6 +97,10 @@ describe("Dagligt stöd", () => {
     expect(pep(at("08:00"), [], 3, 210, [2, 1]).repeated).toBe(false);
     expect(pep(at("08:00"), [], 1, 210, [5, 5, 5, 5, 5, 5, 1, 2]).repeated).toBe(false);
     expect(pep(at("23:00"), [night], 1).suggestions).toContain("talk");
+  });
+  it("shows where to call for words about not wanting to live, and leaves ordinary wishes alone", () => {
+    for (const words of ["Jag vill inte leva", "orkar inte leva längre", "vill bara dö", "Jag vill dö.", "tankar på självmord", "ta mitt liv", "tänker ta livet av mig", "jag skadar mig själv", "vore bättre om jag vore död"]) expect(needsHelp(words), words).toBe(true);
+    for (const words of ["Jag vill inte leva så här stressad", "ta mitt liv på allvar", "ta tillbaka mitt liv", "ta mitt liv i egna händer", "vill döpa båten", "Orkar inte leva på snabbmat", "skadade mig på gymmet", "dödstrött efter natten"]) expect(needsHelp(words), words).toBe(false);
   });
   it("relates suggestions to what is next and makes space for rest after work", () => {
     expect(pep(at("18:00"), [morning]).suggestions).toContain("pack");

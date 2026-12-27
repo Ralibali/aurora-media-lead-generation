@@ -17,7 +17,7 @@ const formats = {
   short: new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short" }),
   full: new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long", year: "numeric" }),
 };
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 export const weekday = (day: string) => capital(formats.weekday.format(at(day)));
 export const longDate = (day: string) => formats.long.format(at(day)).replace(" ", "\u00a0");
 export const shortDate = (day: string) => formats.short.format(at(day)).replace(".", "");

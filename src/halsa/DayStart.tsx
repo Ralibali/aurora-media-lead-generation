@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronRight, Clock3, CloudOff, HeartHandshake, HeartPulse, Moon, Sunrise, Watch } from "lucide-react";
 import { addDays, format, type Plan, type State, type Totals } from "../../supabase/functions/halsa/model.ts";
 import { encouragement, steps as smallSteps, todaysChoice, type Choice } from "./companion";
@@ -15,9 +15,8 @@ import { SyncSheet } from "./Sync";
 import { contact, dayGuide, defaults, matchTopic, sources, topics, type Routine, type Topic } from "./daily";
 import { recall, remember } from "./storage";
 import { useStore, type Store } from "./store";
-import { duration, litres, shortDate, weekday } from "./time";
-import { Sheet } from "./ui";
-import { YearPlan } from "./YearPlan";
+import { capital, duration, litres, shortDate, weekday } from "./time";
+import { MOODS, Sheet, Weather } from "./ui";
 
 export function DayPreferences() {
   const [routine, setRoutine] = useState(() => recall<Routine>("routine") ?? defaults);
@@ -78,7 +77,9 @@ function Recent({ state, topic }: { state: State; topic: Topic }) {
   </details>;
 }
 
-export function DayStart({ state, store, plan, base, total, work, rows, onSchedule, onFeel, quiet, toggle, onSettings, onLog, onWater }: {
+/** What is needed first comes first: how it feels, then the day itself (`first`), the shifts, the cards (`children`) and advice last. */
+export function DayStart({ state, store, plan, base, total, work, rows, onSchedule, onFeel, quiet, toggle, onSettings, onLog, onWater, first, children }: {
+  first: ReactNode; children: ReactNode;
   base: Plan; work: WorkDay; rows: Slot[]; onSchedule: () => void; onFeel: (level: number) => void; quiet: boolean; toggle: () => void;
   state: State; store: Store; plan: Plan; total: Totals; onSettings: () => void; onLog: () => void; onWater: () => void;
 }) {
@@ -115,24 +116,28 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
   const pulse = state.dayRow?.resting_hr;
   const TitleIcon = guide.morning ? Sunrise : HeartPulse;
   const link = contact(state, new Date(now));
+  const felt = MOODS.find(({ level }) => level === total.mood), [asking, setAsking] = useState(false);
+  // On a heavy day the way to support stands at the top. Otherwise it waits among the advice.
+  const raised = care.low || quiet;
+  const actions = <div className="care-actions">
+    <button type="button" className="care-open" onClick={() => setSupport(true)}><HeartHandshake size={18}/> En stund för mig</button>
+    <button type="button" className="quiet" aria-pressed={quiet} onClick={toggle}>{quiet ? "Visa mål" : "Lugn vy"}</button>
+  </div>;
   return <>
     <section className="day-start" aria-label="Din dag">
       <header>
         <h2><TitleIcon size={21}/>{guide.greeting}</h2>
-        {store.backend.features.apple && <button className="contact-chip" type="button" onClick={again}>
-          {offline ? <CloudOff size={16}/> : <Watch size={16}/>}{offline ? "Utan kontakt" : link}<ChevronRight size={14}/>
+        {store.backend.features.apple && <button className="contact-chip" type="button" onClick={again} aria-label={offline ? "Utan kontakt" : link}>
+          {offline ? <CloudOff size={16}/> : <Watch size={16}/>}{offline ? "Utan kontakt" : capital(link.replace("Kontakt ", "").replace("kl. ", ""))}<ChevronRight size={14}/>
         </button>}
       </header>
       <p className="care-greeting" aria-live="polite">{care.words}</p>
       <SignalList found={signals({ state, total, plan: base, rows, now: new Date(now) })} day={state.day} quiet={quiet} />
       <section id="feel-today" aria-label="Mående">
-        <h3>Hur mår du just nu?</h3>
-        <MoodPicker value={total.mood} onPick={onFeel} />
+        {felt && !asking ? <button type="button" className="felt" onClick={() => setAsking(true)}><Weather level={felt.level} size={28}/><span>Det känns {felt.label.toLowerCase()}</span><small>Ändra</small></button>
+          : <><h3>Hur mår du just nu?</h3><MoodPicker value={total.mood} onPick={level => { setAsking(false); onFeel(level); }} /></>}
       </section>
-      <div className="care-actions">
-        <button type="button" className="care-open" onClick={() => setSupport(true)}><HeartHandshake size={18}/> En stund för mig</button>
-        <button type="button" className="quiet" aria-pressed={quiet} onClick={toggle}>{quiet ? "Visa mål" : "Lugn vy"}</button>
-      </div>
+      {raised && actions}
       {choice && <div className="small-step" aria-live="polite">
         <button type="button" onClick={() => setSupport(true)}>
           <strong>{choice.done ? "Fint att du gav dig den stunden." : "Mitt lilla steg"}<ChevronRight size={16}/></strong>
@@ -142,14 +147,19 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
           {choice.done ? "Ångra" : <><Check size={16}/> Det gjorde jag</>}
         </button>
       </div>}
+    </section>
+    {!quiet && first}
+    <section className="day-start plain" aria-label="Schema och sömn">
       <button type="button" className="my-shift" onClick={onSchedule}>
         <CalendarDays size={21}/><span><strong>Mitt schema{guide.timing.mode && " · planerade tider"}</strong><b>{work.main}</b><small>{work.detail}</small></span><ChevronRight size={18}/>
       </button>
       {rows.length > 0 && <SleepRow store={store} profile={state.profile!} plan={base} rows={rows} slept={slept} now={now} onSchedule={onSchedule} />}
+    </section>
+    {!quiet && children}
+    <section className="day-start plain" aria-label="Råd för dagen">
       <button type="button" className="rhythm-line" onClick={() => setRhythmOpen(true)}>
         <Clock3 size={17}/><b>Min rytm</b><span>{guide.timing.label}</span><ChevronRight size={16}/>
       </button>
-      <YearPlan day={state.day} quiet={quiet} timing={guide.timing} mood={total.mood} shortSleep={guide.short}/>
       {quiet ? <p className="quiet-hint">Dagens siffror och mål är undanlagda. Du kan visa dem igen när du vill.</p> : <>
       <div className="reading-strip">
         <button type="button" aria-label="Visa registrerad sömn" onClick={() => state.apple.connected ? showSleep() : pick("sleep")}><span><Moon size={13}/> Sömn</span><strong>{total.sleep ? duration(total.sleep) : state.apple.connected ? "Väntar" : "Saknas"}</strong></button>
@@ -161,6 +171,7 @@ export function DayStart({ state, store, plan, base, total, work, rows, onSchedu
         <strong>Min dag och fler råd <ArrowRight size={16}/></strong>
       </button>
       </>}
+      {!raised && actions}
     </section>
     {sync && <SyncSheet store={store} state={state} sleepFirst={sync === "sleep"} onClose={() => setSync(null)} onSettings={() => { setSync(null); onSettings(); }} />}
     {rhythmOpen && <RhythmPicker timing={guide.timing} choose={choose} close={() => setRhythmOpen(false)}/>}

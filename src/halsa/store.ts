@@ -1,7 +1,8 @@
 // Holds what the app shows. A change is visible at once and waits in a queue until the server has it,
 // so a meal logged without coverage is never lost.
 import { useSyncExternalStore } from "react";
-import { addDays, dayTotals, type Entry, type Profile, type State } from "../../supabase/functions/halsa/model.ts";
+import { addDays, dayTotals, ticksOf, type Entry, type Profile, type State } from "../../supabase/functions/halsa/model.ts";
+import type { YearPlan } from "../../supabase/functions/halsa/year.ts";
 import { BackendError, type Backend, type View } from "./backend";
 import { forget, recall, remember } from "./storage";
 import { dayOf } from "./time";
@@ -11,7 +12,9 @@ export type Change =
   | { type: "save"; entries: Entry[] }
   | { type: "remove"; entry: Entry; restore: boolean }
   | { type: "steps"; day: string; steps: number }
-  | { type: "profile"; profile: Profile };
+  | { type: "profile"; profile: Profile }
+  /** Null removes the plan for that year. */
+  | { type: "year"; year: number; plan: YearPlan | null };
 
 export interface Snapshot {
   state: State | null;
@@ -28,8 +31,18 @@ export interface Snapshot {
 
 /** The server's latest answer with the queued changes laid on top. */
 export function applyChanges(state: State, changes: Change[]): State {
-  let { entries, dayRow, profile, weights } = state;
+  let { entries, dayRow, profile, weights, year, ticks = [], ticked = {} } = state;
+  const count = ({ goal }: Entry["body"], n: number) => { if (goal && n) ticked = { ...ticked, [goal]: (ticked[goal] ?? 0) + n }; };
+  const untick = ({ kind, day, body }: Entry) => {
+    if (kind !== "task") return;
+    const left = ticks.filter(tick => tick.day !== day || tick.task !== body.task);
+    count(body, left.length - ticks.length);
+    ticks = left;
+  };
   const put = (entry: Entry) => {
+    untick(entry);
+    ticks = [...ticks, ...ticksOf([entry])];
+    if (entry.kind === "task") count(entry.body, 1);
     entries = entries.filter(row => row.id !== entry.id);
     if (entry.day === state.day) entries = [...entries, entry];
     if (entry.kind === "weight" && entry.body.kg) {
@@ -41,17 +54,19 @@ export function applyChanges(state: State, changes: Change[]): State {
     else if (change.type === "remove") {
       if (change.restore) put(change.entry);
       else {
+        untick(change.entry);
         entries = entries.filter(row => row.id !== change.entry.id);
         if (change.entry.kind === "weight" && !entries.some(row => row.kind === "weight" && row.day === change.entry.day)) {
           weights = weights.filter(point => point.day !== change.entry.day);
         }
       }
     } else if (change.type === "steps") { if (change.day === state.day) dayRow = { ...dayRow, day: change.day, steps: change.steps }; }
+    else if (change.type === "year") year = change.plan;
     else profile = change.profile;
   }
   entries = [...entries].sort((a, b) => a.at.localeCompare(b.at));
   const total = dayTotals(state.day, entries, dayRow);
-  return { ...state, entries, dayRow, profile, weights, totals: state.totals.map(day => day.day === state.day ? total : day) };
+  return { ...state, entries, dayRow, profile, weights, year, ticks, ticked, totals: state.totals.map(day => day.day === state.day ? total : day) };
 }
 
 const RANGE = 34;
@@ -155,7 +170,7 @@ export class Store {
     clearTimeout(this.timer);
     const pending = this.backend.logout(false);
     this.queue = []; this.server = null; this.seen.clear();
-    forget("queue", "state", "draft", "portions", "meals", "routine", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027");
+    forget("queue", "state", "draft", "portions", "meals", "routine", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027", "skips", "year-later", "interview");
     this.set({ signedIn: false, state: null, message: null, loading: false });
     await pending;
   }
@@ -215,6 +230,7 @@ export class Store {
     if (change.type === "save") return this.backend.save(change.entries, view);
     if (change.type === "remove") return this.backend.remove(change.entry.id, change.restore, view);
     if (change.type === "steps") return this.backend.steps(change.day, change.steps, view);
+    if (change.type === "year") return this.backend.year(change.year, change.plan, view);
     return this.backend.profile(change.profile, view);
   }
 
@@ -251,7 +267,7 @@ export class Store {
 
   private fail(error: unknown) {
     if (error instanceof BackendError && error.status === 401) {
-      this.server = null; this.seen.clear(); forget("state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027");
+      this.server = null; this.seen.clear(); forget("state", "roster", "companion", "quiet-day", "rhythm", "apple-seen", "signals-seen", "bed", "year-2027", "skips", "year-later", "interview");
       this.set({ signedIn: false, state: null, loading: false, message: null });
     }
     else this.set({ offline: true });
