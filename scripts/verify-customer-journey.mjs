@@ -15,6 +15,7 @@ let contactReceipt = { ok: true };
 let submittedContact;
 let submittedMap;
 let expired = false;
+const localSession = 'am1:local-test-session';
 let privateCalls = 0;
 const sampleProcess = { position: 0, process_name: 'Sammanställ veckorapport', frequency: 'weekly', weekly_time: '3-5', systems: 'Excel', rule_based: 'yes', data_available: 'yes', business_value: 'high', score: 13, potential: 'Direkt AI-case', recommended_solution: 'Dashboard och AI-rapportering', next_step: 'Granska ett dataexempel och avgränsa en pilot.', saved_hours_per_week: 3.4 };
 const result = { ok: true, leadId: 'test-map-only', totalScore: 13, avg: 13, total_potential: 'Mycket hög', processes: [sampleProcess], top3: [sampleProcess], totalSavedPerWeek: 3.4, totalSavedPerYear: 156, ai_analysis: null, pain_areas: ['Administration'], meta: { company_name: 'Exempelbolaget – DEMONSTRATION', contact_name: 'Testperson', email: '', industry: 'Transport', employee_count: '1–5' } };
@@ -35,12 +36,12 @@ await context.route(url => url.hostname.endsWith('.supabase.co'), async route =>
     if (req.method() === 'GET') data = { individualOnly: false };
     else {
       const ok = !expired && req.headers().authorization === 'Bearer local-test-password';
-      status = ok ? 200 : 401; data = { ok };
+      status = ok ? 200 : 401; data = ok ? { ok, session: { token: localSession, expires: Date.now() + 3600000 } } : { ok };
     }
   }
   else if (fn === 'list-leads' || fn?.startsWith('admin-')) {
     privateCalls++;
-    if (expired || req.headers().authorization !== 'Bearer local-test-password') { status = 401; data = { error: 'Unauthorized' }; }
+    if (expired || req.headers().authorization !== `Bearer ${localSession}`) { status = 401; data = { error: 'Unauthorized' }; }
     else if (fn === 'list-leads') data = { leads, stats: { total: 2, new_this_week: 0, unhandled: 1, meetings_booked: 0, karta_to_booking_pct: 0 } };
     else if (fn === 'admin-overview') data = { overview: { leads_total: 2, leads_karta: 0, leads_kontakt: 1, leads_genomlysning: 1, leads_7d: 0, leads_30d: 2, cta_clicks_30d: 0, faq_searches_30d: 0, faq_zero_results_30d: 0, ai_karta_clicks_30d: 0 }, recent_leads: [], analytics: { top_cta: [], top_pages: [], top_faq_queries: [], faq_cta: [], ai_karta_top: [] } };
   }
@@ -109,13 +110,16 @@ try {
   assert.equal(privateCalls, before);
   check('Nine admin pages do not load private data before login');
   await page.goto(base + '/admin');
-  await page.getByRole('button', { name: 'Använd befintlig administratörsinloggning' }).click();
-  await page.getByLabel('Befintligt administratörslösenord', { exact: true }).fill('wrong-local-password');
+  await page.getByLabel('Administratörslösenord', { exact: true }).fill('wrong-local-password');
   await page.getByRole('button', { name: 'Logga in', exact: true }).click();
   await page.getByRole('alert').getByText(/Lösenordet fungerar inte/).waitFor();
-  await page.getByLabel('Befintligt administratörslösenord', { exact: true }).fill('local-test-password');
+  await page.getByLabel('Administratörslösenord', { exact: true }).fill('local-test-password');
   await page.getByRole('button', { name: 'Logga in', exact: true }).click();
   await page.getByText('Demoföretaget', { exact: true }).first().waitFor();
+  await page.reload();
+  await page.getByText('Demoföretaget', { exact: true }).first().waitFor();
+  assert.ok(!(await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).includes('local-test-password'));
+  check('Admin session survives a reload and the password is not stored');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: path.join(out, 'admin-dashboard.png'), fullPage: true });
   await page.evaluate(() => { history.pushState({}, '', '/admin/leads?view=followup&lead=test-due'); window.dispatchEvent(new PopStateEvent('popstate')); });
@@ -125,7 +129,7 @@ try {
   expired = true;
   await page.evaluate(() => { history.pushState({}, '', '/admin'); window.dispatchEvent(new PopStateEvent('popstate')); });
   await page.getByRole('heading', { name: 'Logga in', exact: true }).waitFor();
-  assert.equal(await page.evaluate(() => sessionStorage.getItem('faq_analytics_pwd')), null);
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('aurora_admin_session_v1')), null);
   check('Expired admin password is cleared and protected content unmounts');
   // Visit every concrete public route, plus representative dynamic cases, articles and cities.
   const app = await readFile('src/App.tsx', 'utf8');

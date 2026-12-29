@@ -1,4 +1,4 @@
-import { authorizeAdminToken, individualAdminOnly } from "../_shared/adminAuthorization.ts";
+import { authorizeAdminToken, individualAdminOnly, issueAdminSession } from "../_shared/adminAuthorization.ts";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -12,5 +12,7 @@ Deno.serve(async (request) => {
   if (request.method !== "POST") return new Response(null, { status: 405, headers });
   const token = /^Bearer (.+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
   const ok = await authorizeAdminToken(token);
-  return Response.json({ ok }, { status: ok ? 200 : 401, headers });
+  const body = ok ? await request.json().catch(() => null) : null;
+  const session = ok ? await issueAdminSession(token, body?.remember === true) : null;
+  return Response.json(session ? { ok, session } : { ok }, { status: ok ? 200 : 401, headers });
 });
