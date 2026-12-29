@@ -634,6 +634,13 @@ function RouteSEO() {
   );
 }
 
+// The consent box covered the login button on phones. It stays mounted, so statistics
+// and ads remain off without a choice, but it does not show in admin.
+function ConsentOutsideAdmin() {
+  const { pathname } = useLocation();
+  return <div hidden={/^\/admin(\/|$)/.test(pathname)}><AnalyticsConsent /></div>;
+}
+
 function PreviewOnlyV5() {
   const hostname = window.location.hostname;
   const isPreview =
@@ -647,7 +654,7 @@ export const RoutedApp = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
-        <AnalyticsConsent />
+        <ConsentOutsideAdmin />
         <RouteSEO />
         <ContactModalProvider>
           <div className="min-h-screen">

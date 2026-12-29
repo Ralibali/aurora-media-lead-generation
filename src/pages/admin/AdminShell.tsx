@@ -99,7 +99,7 @@ export function AdminStatus({
           {onRetry && (
             <button className="vk-btn" onClick={onRetry} style={{ fontSize: 13 }}>Försök igen</button>
           )}
-          {e.kind === "auth" && (
+          {e.kind === "auth" && e.status !== 403 && (
             <button
               className="vk-btn vk-btn-primary"
               onClick={() => { window.location.reload(); }}
