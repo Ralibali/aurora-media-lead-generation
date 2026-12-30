@@ -115,3 +115,7 @@ verify_jwt = false
 # Same bearer token check as list-leads, enforced inside the function.
 [functions.admin-ai-paket]
 verify_jwt = false
+
+# Read-only Stripe figures. Same bearer token check as list-leads, enforced inside the function.
+[functions.admin-sales]
+verify_jwt = false

@@ -58,6 +58,9 @@ const FaqRapport = lazy(() => import("./pages/admin/FaqRapport"));
 const Leads = lazy(() => import("./pages/admin/Leads"));
 const TextGenerator = lazy(() => import("./pages/admin/TextGenerator"));
 const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const AdminSales = lazy(() => import("./pages/admin/Sales"));
+const AdminReports = lazy(() => import("./pages/admin/Reports"));
+const AdminDevelopment = lazy(() => import("./pages/admin/Development"));
 const AdminProjects = lazy(() => import("./pages/admin/Projects"));
 const AdminSupportHub = lazy(() => import("./pages/admin/SupportHub"));
 const AdminContent = lazy(() => import("./pages/admin/Content"));
@@ -722,6 +725,9 @@ export const RoutedApp = () => (
                   instead of a white screen, and never affects the public site. */}
               <Route element={<AdminBoundary />}>
                 <Route path="/admin" element={<AdminDashboard />} />
+                <Route path="/admin/salj" element={<AdminSales />} />
+                <Route path="/admin/rapporter" element={<AdminReports />} />
+                <Route path="/admin/utveckling" element={<AdminDevelopment />} />
                 <Route path="/admin/projekt" element={<AdminProjects />} />
                 <Route path="/admin/arenden" element={<AdminSupportHub />} />
                 <Route path="/admin/leads" element={<Leads />} />

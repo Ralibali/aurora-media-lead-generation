@@ -115,9 +115,9 @@ try {
   await page.getByRole('alert').getByText(/Lösenordet fungerar inte/).waitFor();
   await page.getByLabel('Administratörslösenord', { exact: true }).fill('local-test-password');
   await page.getByRole('button', { name: 'Logga in', exact: true }).click();
-  await page.getByText('Demoföretaget', { exact: true }).first().waitFor();
+  await page.getByText('Följ upp Demoföretaget', { exact: true }).first().waitFor();
   await page.reload();
-  await page.getByText('Demoföretaget', { exact: true }).first().waitFor();
+  await page.getByText('Följ upp Demoföretaget', { exact: true }).first().waitFor();
   assert.ok(!(await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }]))).includes('local-test-password'));
   check('Admin session survives a reload and the password is not stored');
   await page.setViewportSize({ width: 1440, height: 1000 });
