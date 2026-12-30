@@ -6,6 +6,7 @@ const KEY = "aurora_admin_session_v1";
 const session = { token: "am1:test", expires: Date.now() + 3_600_000 };
 let individualOnly = false;
 let withSession = true;
+let sessionValid = false;
 
 /** A new module graph is what a page reload gives the browser. */
 async function open() {
@@ -20,13 +21,14 @@ const login = (password: string) => {
   fireEvent.click(screen.getByRole("button", { name: "Logga in" }));
 };
 beforeEach(() => {
-  individualOnly = false; withSession = true; sessionStorage.clear(); localStorage.clear();
+  individualOnly = false; withSession = true; sessionValid = false; sessionStorage.clear(); localStorage.clear();
   if (!AbortSignal.timeout) AbortSignal.timeout = () => new AbortController().signal; // jsdom lacks it
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit = {}) => {
     if (String(url).endsWith("/butik")) return Response.json({ error: "Personligt konto krävs." }, { status: 403 });
     if (String(url).endsWith("/list-leads")) return Response.json({}, { status: 401 });
     if (init.method !== "POST") return Response.json({ individualOnly });
-    const ok = new Headers(init.headers).get("Authorization") === "Bearer ratt";
+    const token = new Headers(init.headers).get("Authorization");
+    const ok = token === "Bearer ratt" || (sessionValid && token === "Bearer am1:test");
     return Response.json(ok ? { ok, ...(withSession ? { session } : {}) } : { ok }, { status: ok ? 200 : 401 });
   }));
 });
@@ -64,6 +66,13 @@ describe("admin login", () => {
     expect(screen.getByText("Skyddat innehåll")).toBeInTheDocument();
     await expect(client.adminFetch("list-leads")).rejects.toThrow();
     expect(await screen.findByRole("alert")).toHaveTextContent("Inloggningen har gått ut");
+  });
+  it("stays signed in when one function refuses a session that the server still accepts", async () => {
+    localStorage.setItem(KEY, JSON.stringify(session)); sessionValid = true;
+    const client = await open();
+    await expect(client.adminFetch("list-leads")).rejects.toThrow("Du är fortfarande inloggad");
+    expect(screen.getByText("Skyddat innehåll")).toBeInTheDocument();
+    expect(localStorage.getItem(KEY)).toContain("am1:test");
   });
   it("still works while an older server function is live", async () => {
     withSession = false; await open(); login("ratt");
