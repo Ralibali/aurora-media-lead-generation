@@ -66,6 +66,12 @@ export async function verifyAdminCredential(credential: string, previousDeployme
   const session = data.session;
   return typeof session?.token === "string" && typeof session.expires === "number" ? session : null;
 }
+// One function with older code must not sign the operator out of the whole admin.
+async function sessionStillValid(token: string): Promise<boolean> {
+  if (!token.startsWith("am1:")) return false;
+  try { await verifyAdminCredential(token); return true; }
+  catch (cause) { return !(cause instanceof AdminError && cause.kind === "auth"); }
+}
 export async function adminFetch(path: string, init: RequestInit = {}) {
   const credential = getAdminCredential();
   if (!credential) throw new AdminError("auth", "Logga in för att fortsätta.", { path });
@@ -76,6 +82,9 @@ export async function adminFetch(path: string, init: RequestInit = {}) {
     headers.set("Content-Type", "application/json");
     response = await fetch(getFunctionUrl(path), { ...init, headers, signal: init.signal ?? AbortSignal.timeout(20000) });
   } catch { throw new AdminError("network", "Servern svarade inte. Försök igen.", { path }); }
+  if (response.status === 401 && await sessionStillValid(credential)) {
+    throw new AdminError("server", "Den här delen kunde inte ta emot inloggningen. Du är fortfarande inloggad.", { path, status: 401 });
+  }
   if (response.status === 401) { finishSession("Inloggningen har gått ut. Logga in igen."); throw new AdminError("auth", "Sessionen har avslutats. Logga in igen.", { path }); }
   // 403 means that this view needs more access. The other views still work, so keep the session.
   if (response.status === 403) {
