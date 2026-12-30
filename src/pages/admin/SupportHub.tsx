@@ -34,7 +34,7 @@ function CaseEditor({ item, source, projects, projectName, onSaved, onDirty, onC
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const originalUrl = safeExternalUrl(source?.original_url);
+  const originalUrl = item.kind === 'email' ? 'https://webmail.auroramedia.se/' : safeExternalUrl(source?.original_url);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const patch = (value: Partial<typeof draft>) => { setDraft(current => ({ ...current, ...value })); setMessage(''); };
   return <section className="sh-detail" aria-labelledby="case-title">

@@ -1,6 +1,7 @@
 import type { SupportIngestEvent } from '../_shared/support-types.ts';
 
-export const MAILBOX = { address: 'info@auroramedia.se', host: 'imap.titan.email', port: 993, folder: 'INBOX' } as const;
+// The domain's MX record points here (Oderland). The certificate is checked against this name.
+export const MAILBOX = { address: 'info@auroramedia.se', host: 'mail.auroramedia.se', port: 993, folder: 'INBOX' } as const;
 export const INITIAL_MESSAGES = 100;
 export const BATCH_MESSAGES = 20;
 export const BODY_BYTES = 64 * 1024;

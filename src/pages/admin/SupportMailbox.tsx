@@ -9,9 +9,9 @@ type MailboxState = {
   last_imported_count: number; more_pending: boolean;
 };
 const errorMessages = {
-  auth: 'Titan nekade inloggningen. Kontrollera mejllösenordet och att åtkomst från andra e-postappar är tillåten. Använd app-lösenord om kontot kräver det.',
+  auth: 'Mejlservern nekade inloggningen. Kontrollera lösenordet genom att logga in i webbmejlen med samma uppgifter.',
   timeout: 'Mejlservern tog för lång tid på sig. Nästa försök sker automatiskt.',
-  connection: 'Anslutningen till Titan misslyckades. Kontrollera inställningarna för åtkomst från andra e-postappar.',
+  connection: 'Mejlservern gick inte att nå. Nästa försök sker automatiskt.',
   storage: 'Mejlen kunde inte sparas här. Nästa försök återupptar importen utan att duplicera sparade mejl.',
 };
 const date = (value: string | null) => value ? new Date(value).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' }) : 'Inte ännu';
@@ -61,9 +61,9 @@ export default function SupportMailbox({ onSynced }: { onSynced?: () => void }) 
     {state?.last_error && <p role="alert" className="sh-warning">{errorMessages[state.last_error]}</p>}
     {state?.more_pending && <p className="sh-warning">Fler mejl väntar. Importen fortsätter automatiskt vid nästa uppdatering.</p>}
     <form className="sh-case-form" onSubmit={event => { event.preventDefault(); void act('configure'); }}>
-      <label>Lösenord för info@auroramedia.se<input type="password" autoComplete="new-password" name="mailbox-password" maxLength={1024} value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder={state?.configured ? 'Lämna tomt för att behålla sparat lösenord' : 'Ange mejlens lösenord eller app-lösenord'} aria-describedby="mailbox-password-help" /></label>
-      <p id="mailbox-password-help" className="sh-muted">Lösenordet sparas krypterat på servern och visas aldrig igen. Aktivera åtkomst från andra e-postappar i Titan om det behövs.</p>
-      <div className="sh-reply-actions"><button className="sh-button sh-button-primary" disabled={busy || !state || (!state.configured && !password)}>{busy ? 'Arbetar…' : state?.configured ? state.enabled ? 'Spara anslutning' : 'Återuppta import' : 'Anslut mejlen'}</button><button type="button" className="sh-button" disabled={busy || !state?.enabled || state.syncing} onClick={() => void act('sync')}><RefreshCw size={15} />Hämta mejl nu</button>{state?.enabled && <button type="button" className="sh-text-button" disabled={busy || state.syncing} onClick={() => void act('pause')}><Pause size={15} />Pausa import</button>}<a href="https://app.titan.email/" target="_blank" rel="noopener noreferrer">Öppna webbmejlen</a></div>
+      <label>Lösenord för info@auroramedia.se<input type="password" autoComplete="new-password" name="mailbox-password" maxLength={1024} value={password} onChange={event => setPassword(event.target.value)} disabled={busy} placeholder={state?.configured ? 'Lämna tomt för att behålla sparat lösenord' : 'Ange mejlens lösenord'} aria-describedby="mailbox-password-help" /></label>
+      <p id="mailbox-password-help" className="sh-muted">Lösenordet sparas krypterat på servern och visas aldrig igen. Det är samma lösenord som i webbmejlen hos Oderland.</p>
+      <div className="sh-reply-actions"><button className="sh-button sh-button-primary" disabled={busy || !state || (!state.configured && !password)}>{busy ? 'Arbetar…' : state?.configured ? state.enabled ? 'Spara anslutning' : 'Återuppta import' : 'Anslut mejlen'}</button><button type="button" className="sh-button" disabled={busy || !state?.enabled || state.syncing} onClick={() => void act('sync')}><RefreshCw size={15} />Hämta mejl nu</button>{state?.enabled && <button type="button" className="sh-text-button" disabled={busy || state.syncing} onClick={() => void act('pause')}><Pause size={15} />Pausa import</button>}<a href="https://webmail.auroramedia.se/" target="_blank" rel="noopener noreferrer">Öppna webbmejlen</a></div>
     </form>
     {error && <p className="sh-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {!state && <button type="button" className="sh-button" disabled={busy} onClick={() => { setError(''); void load().catch(cause => setError(cause instanceof Error ? cause.message : 'Anslutningen kunde inte läsas.')); }}>Läs in anslutningen igen</button>}

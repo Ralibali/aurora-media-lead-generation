@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type Socket } from 'node:net';
 import { ImapFlow } from 'npm:imapflow@2.2.5';
-import { readMailbox, titanClient } from './imap.ts';
+import { readMailbox, mailClient } from './imap.ts';
 import { initialCandidates, mailEvent, messageParts, safeMailboxError, uidWindow, type MailMetadata } from './mailbox.ts';
 
 const now = new Date('2026-10-05T12:00:00Z');
@@ -39,8 +39,8 @@ Deno.test('Repeated reads share identity while UIDVALIDITY changes cannot overwr
 });
 
 Deno.test('Production destination, TLS certificate verification and provider logging are fixed', () => {
-  const client = titanClient('fixture-password');
-  assert.equal(client.options.host, 'imap.titan.email'); assert.equal(client.options.port, 993);
+  const client = mailClient('fixture-password');
+  assert.equal(client.options.host, 'mail.auroramedia.se'); assert.equal(client.options.port, 993);
   assert.equal(client.options.secure, true); assert.equal(client.options.tls?.rejectUnauthorized, true);
   assert.equal(client.options.auth?.user, 'info@auroramedia.se');
   assert.equal(client.options.logger, false); assert.equal(client.options.logRaw, false);

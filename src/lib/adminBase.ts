@@ -7,7 +7,7 @@ export type { SalesSummary } from "../../supabase/functions/admin-sales/summary"
 
 export type BaseLead = PipelineLead & { message?: string | null; paket?: string; notes?: string | null; phone?: string | null };
 export type Task = { id: string; rank: number; tone: "danger" | "warning" | "neutral"; title: string; detail: string; to: string };
-export type BaseData = { leads: BaseLead[] | null; support: SupportListResponse | null; views: ProjectView[] | null; sales: SalesSummary | null };
+export type BaseData = { leads: BaseLead[] | null; support: SupportListResponse | null; views: ProjectView[] | null; sales: SalesSummary | null; newMail?: number | null };
 
 export const LEAD_STEPS = [
   ["ny", "Nya"], ["kontaktad", "Kontaktade"], ["mote_bokat", "Möte bokat"], ["offert_skickad", "Offert skickad"], ["kund", "Kunder"], ["forlorad", "Förlorade"],
@@ -19,7 +19,7 @@ export const daysSince = (value: string, now = Date.now()) => Math.max(0, Math.f
 export const daysLabel = (days: number) => days === 0 ? "i dag" : days === 1 ? "sedan i går" : `i ${days} dagar`;
 export const kronor = (ore: number) => new Intl.NumberFormat("sv-SE", { style: "currency", currency: "SEK", maximumFractionDigits: 0 }).format(ore / 100);
 
-export function buildTasks({ leads, support, views }: Omit<BaseData, "sales">, now = Date.now()): Task[] {
+export function buildTasks({ leads, support, views, newMail }: Omit<BaseData, "sales">, now = Date.now()): Task[] {
   const tasks: Task[] = [];
   for (const lead of leads ?? []) {
     if (isOwnLead(lead)) continue;
@@ -31,9 +31,11 @@ export function buildTasks({ leads, support, views }: Omit<BaseData, "sales">, n
       tasks.push({ id: `lead:${lead.id}`, rank: 80 - Math.min(days, 300) / 10, tone: days > 2 ? "warning" : "neutral", title: `Svara ${who}`, detail: `Har väntat ${daysLabel(days)}.`, to: `/admin/leads?lead=${lead.id}` });
     }
   }
+  if (newMail) tasks.push({ id: "mail:new", rank: 70, tone: "neutral", title: newMail === 1 ? "Läs 1 nytt mejl" : `Läs ${newMail} nya mejl`, detail: "Till info@auroramedia.se.", to: "/admin/mejl" });
   if (support) {
+    const newCases = support.counts.new - (newMail ?? 0);
     if (support.counts.overdue) tasks.push({ id: "support:overdue", rank: 85, tone: "warning", title: `${support.counts.overdue} ärenden har passerat sitt datum`, detail: "Öppna och välj nästa steg.", to: "/admin/arenden" });
-    if (support.counts.new) tasks.push({ id: "support:new", rank: 65, tone: "neutral", title: `Läs ${support.counts.new} nya ärenden`, detail: "Support och feedback från dina produkter.", to: "/admin/arenden?status=new" });
+    if (newCases > 0) tasks.push({ id: "support:new", rank: 65, tone: "neutral", title: `Läs ${newCases} nya ärenden`, detail: "Support och feedback från dina produkter.", to: "/admin/arenden?status=new" });
     for (const source of support.sources) if (source.active && source.connection_state === "error") tasks.push({ id: `source:${source.id}`, rank: 60, tone: "warning", title: `${source.label} hämtas inte`, detail: "Nya ärenden därifrån kan saknas.", to: "/admin/arenden#kallor" });
   }
   for (const view of views ?? []) {
@@ -54,7 +56,7 @@ export function googleRows(views: ProjectView[]) {
 }
 
 /** Plain text, so the report can go into a mail or a note. Missing sources are named, never shown as zero. */
-export function reportText({ leads, support, views, sales }: BaseData, days: number, now = Date.now()): string {
+export function reportText({ leads, support, views, sales, newMail }: BaseData, days: number, now = Date.now()): string {
   const date = new Intl.DateTimeFormat("sv-SE", { dateStyle: "long", timeZone: "Europe/Stockholm" }).format(now);
   const lines = [`Rapport Aurora Media, ${date}`, `Period: ${days} dagar`, "", "FÖRSÄLJNING"];
   if (sales) {
@@ -73,7 +75,7 @@ export function reportText({ leads, support, views, sales }: BaseData, days: num
     lines.push(`Totalt: ${numberLabel(total.value)} (${total.covered} projekt med samma period)`);
     for (const row of googleRows(views)) lines.push(`${row.name}: ${numberLabel(row.clicks.current)} klick (${changeLabel(row.clicks).label})`);
   } else lines.push("Projekten kunde inte hämtas.");
-  const tasks = buildTasks({ leads, support, views }, now).slice(0, 8);
+  const tasks = buildTasks({ leads, support, views, newMail }, now).slice(0, 8);
   lines.push("", "GÖR FÖRST", ...(tasks.length ? tasks.map((task, index) => `${index + 1}. ${task.title}. ${task.detail}`) : ["Inget väntar i de källor som svarade."]));
   return lines.join("\n");
 }

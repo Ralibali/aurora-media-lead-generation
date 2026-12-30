@@ -10,9 +10,9 @@ import "@/styles/admin-base.css";
 const names = { leads: "Förfrågningar", support: "Ärenden", portfolio: "Projekt" } as const;
 
 export default function AdminDashboard() {
-  const { leads, support, views, sales, errors, loading, reload } = useAdminBase();
+  const { leads, support, views, sales, newMail, errors, loading, reload } = useAdminBase();
   const [all, setAll] = useState(false);
-  const tasks = useMemo(() => buildTasks({ leads, support, views }), [leads, support, views]);
+  const tasks = useMemo(() => buildTasks({ leads, support, views, newMail }), [leads, support, views, newMail]);
   const waiting = leads?.filter(lead => lead.status === "ny" && !isOwnLead(lead)).length;
   const clicks = views ? sumMetric(views, "gsc", "clicks") : null;
   const sites = views?.filter(view => view.project.stage === "live" && view.project.url) ?? [];
@@ -25,7 +25,8 @@ export default function AdminDashboard() {
       <section aria-label="Läget just nu" className="ab-tiles">
         <Link className="ab-tile" to="/admin/salj"><span>Försäljning i månaden</span><strong>{month ? kronor(month.net) : "–"}</strong><small>{month ? `${month.count} betalningar` : loading ? "Hämtar…" : "Stripe-kopplingen är inte igång"}</small></Link>
         <Link className="ab-tile" to="/admin/leads?view=new"><span>Väntar på svar</span><strong>{waiting ?? "–"}</strong><small>förfrågningar från kunder</small></Link>
-        <Link className="ab-tile" to="/admin/arenden?status=new"><span>Nya ärenden</span><strong>{support?.counts.new ?? "–"}</strong><small>support och feedback</small></Link>
+        <Link className="ab-tile" to="/admin/mejl"><span>Nya mejl</span><strong>{newMail ?? "–"}</strong><small>till info@auroramedia.se</small></Link>
+        <Link className="ab-tile" to="/admin/arenden?status=new"><span>Nya ärenden</span><strong>{support ? support.counts.new - (newMail ?? 0) : "–"}</strong><small>support och feedback</small></Link>
         <Link className="ab-tile" to="/admin/rapporter"><span>Klick från Google</span><strong>{clicks ? numberLabel(clicks.value) : "–"}</strong><small>28 dagar, {clicks?.covered ?? 0} projekt</small></Link>
         <Link className="ab-tile" to="/admin/projekt"><span>Sajter som svarar</span><strong>{views ? `${answering}/${sites.length}` : "–"}</strong><small>av de publicerade</small></Link>
       </section>

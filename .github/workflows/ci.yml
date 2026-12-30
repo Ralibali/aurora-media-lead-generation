@@ -73,9 +73,9 @@ jobs:
       - name: Check private support administration and ingestion
         run: deno check --no-lock supabase/functions/admin-support/index.ts supabase/functions/support-ingest/index.ts
       - name: Check private support mailbox
-        run: deno check --config supabase/functions/admin-support-mailbox/deno.json supabase/functions/admin-support-mailbox/index.ts
+        run: deno check --config supabase/functions/admin-support-mailbox/deno.json --lock=config/admin-support-mailbox.deno.lock supabase/functions/admin-support-mailbox/index.ts
       - name: Test private mailbox protocol and safety
-        run: deno test --allow-net=127.0.0.1 --allow-read --allow-env --allow-sys=hostname --config supabase/functions/admin-support-mailbox/deno.json supabase/functions/admin-support-mailbox/mailbox.test.ts
+        run: deno test --allow-net=127.0.0.1 --allow-read --allow-env --allow-sys=hostname --config supabase/functions/admin-support-mailbox/deno.json --lock=config/admin-support-mailbox.deno.lock --frozen supabase/functions/admin-support-mailbox/mailbox.test.ts
       - name: Test central support permissions and synchronization
         run: node scripts/test-support-db.mjs
       - name: Test mailbox watermark and permissions

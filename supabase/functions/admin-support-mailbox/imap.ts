@@ -7,7 +7,7 @@ import type { SupportIngestEvent } from '../_shared/support-types.ts';
 const htmlToText = compile({ wordwrap: false, selectors: [{ selector: 'img', format: 'skip' }, { selector: 'a', options: { ignoreHref: true } }], limits: { maxInputLength: BODY_BYTES, maxDepth: 20, maxChildNodes: 1000 } });
 
 /** Fixed destination and strict TLS: no request field can choose a host, user, port or mailbox. */
-export function titanClient(password: string) {
+export function mailClient(password: string) {
   return new ImapFlow({
     host: MAILBOX.host, port: MAILBOX.port, secure: true,
     auth: { user: MAILBOX.address, pass: password },
@@ -19,7 +19,7 @@ export function titanClient(password: string) {
   });
 }
 
-export async function readMailbox(password: string, cursor: MailboxCursor, now = new Date(), makeClient = titanClient) {
+export async function readMailbox(password: string, cursor: MailboxCursor, now = new Date(), makeClient = mailClient) {
   const client = makeClient(password);
   // Avoid EventEmitter's unhandled 'error' output; awaited commands still reject.
   client.on('error', () => {});

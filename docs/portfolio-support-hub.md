@@ -54,7 +54,7 @@ To pause a connection, disable its private source configuration and central row.
 
 ## Email
 
-The mailbox form in `/admin/arenden` connects only `info@auroramedia.se` to Titan
+The mailbox form in `/admin/arenden` connects only `info@auroramedia.se` to Oderland (`mail.auroramedia.se`)
 over verified TLS on port 993. The owner enters the password in the masked form;
 it is stored in Vault and never returned by the status API. The fixed host,
 account and INBOX cannot be selected by a request. The worker only reads messages
@@ -67,7 +67,7 @@ cursor unchanged so retries deduplicate already imported messages. Long bodies
 are explicitly marked as shortened. Attachments stay in the original mailbox.
 
 The connection is disabled until the owner saves a credential. Code deployment
-and protocol-fixture tests do not prove that a real Titan account has connected.
+and protocol-fixture tests do not prove that the real mail account has connected.
 Read back a successful import and its checkpoint after owner configuration.
 
 ## Verification
