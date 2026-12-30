@@ -1,162 +1,53 @@
-import { useCallback, useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ExternalLink, ArrowUpRight } from "lucide-react";
-import FollowupQueue from "./FollowupQueue";
-import AdminShell, { adminFetch, AdminStatus } from "./AdminShell";
-import PortfolioDashboard from "./PortfolioDashboard";
-import SupportOverview from "./SupportOverview";
+import { ArrowUpRight, FileText, GitPullRequest, Radar, RefreshCw, Tags } from "lucide-react";
+import AdminShell from "./AdminShell";
+import { buildTasks, isOwnLead, kronor } from "@/lib/adminBase";
+import { changeLabel, healthPresentation, metric, numberLabel, sumMetric, timeLabel } from "@/lib/portfolioPresentation";
+import { useAdminBase } from "@/lib/useAdminBase";
+import "@/styles/admin-base.css";
 
-type Overview = {
-  overview: {
-    leads_total: number; leads_karta: number; leads_kontakt: number; leads_genomlysning: number;
-    leads_7d: number; leads_30d: number;
-    leads_kontakt_7d?: number; leads_kontakt_30d?: number;
-    cta_clicks_30d: number; faq_searches_30d: number; faq_zero_results_30d: number; ai_karta_clicks_30d: number;
-  };
-  recent_leads: { id: string; name: string; company: string | null; email: string; source: string; created_at: string }[];
-  analytics: {
-    top_cta: { label: string; count: number }[];
-    top_pages: { label: string; count: number }[];
-    top_faq_queries: { label: string; count: number }[];
-    faq_cta: { label: string; count: number }[];
-    ai_karta_top: { label: string; count: number }[];
-  };
-};
-
-const card: React.CSSProperties = {
-  background: "#fff",
-  border: "1px solid var(--linje)",
-  borderRadius: 12,
-  padding: 20,
-};
-
-const Stat = ({ label, val, sub }: { label: string; val: string | number; sub?: string }) => (
-  <div style={card}>
-    <p className="vk-mono" style={{ color: "var(--granbark-mut)", margin: 0, overflowWrap: "anywhere" }}>{label}</p>
-    <p style={{ fontFamily: "var(--font-mono)", fontSize: 32, fontWeight: 700, margin: "6px 0 0", letterSpacing: "-0.01em" }}>
-      {val}
-    </p>
-    {sub && <p style={{ fontSize: 12, color: "var(--granbark-mut)", margin: "4px 0 0" }}>{sub}</p>}
-  </div>
-);
-
-const List = ({ title, items }: { title: string; items: { label: string; count: number }[] }) => (
-  <div style={card}>
-    <p className="vk-mono" style={{ color: "var(--granbark-mut)", margin: 0 }}>{title}</p>
-    <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
-      {items.length === 0 ? (
-        <p style={{ fontSize: 13, color: "var(--granbark-mut)", margin: 0 }}>Ingen data ännu.</p>
-      ) : items.slice(0, 8).map((r) => (
-        <div key={r.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, fontSize: 13 }}>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.label || "—"}</span>
-          <span style={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}>{r.count}</span>
-        </div>
-      ))}
-    </div>
-  </div>
-);
+const names = { leads: "Förfrågningar", support: "Ärenden", portfolio: "Projekt" } as const;
 
 export default function AdminDashboard() {
-  const [data, setData] = useState<Overview | null>(null);
-  const [err, setErr] = useState<unknown>(null);
-  const [tick, setTick] = useState(0);
-  const retry = useCallback(() => { setErr(null); setData(null); setTick((t) => t + 1); }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    adminFetch("admin-overview", { method: "POST" })
-      .then((d) => { if (!cancelled) setData(d); })
-      .catch((e) => { if (!cancelled) setErr(e); });
-    return () => { cancelled = true; };
-  }, [tick]);
-
-  const isEmpty = !!data && !data.overview;
-
-  return (
-    <AdminShell title="Översikt" kicker="Admin · dashboard">
-      <SupportOverview />
-      <PortfolioDashboard />
-      <h2 style={{ marginTop: 36, marginBottom: 16, fontSize: 22, fontWeight: 650 }}>Aurora Media · leads och uppföljning</h2>
-      <FollowupQueue />
-      <AdminStatus loading={!data && !err} error={err} empty={isEmpty} onRetry={retry} />
-
-      {data?.overview && (
-        <>
-          <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-            <Stat label="Leads totalt" val={data.overview.leads_total} sub={`${data.overview.leads_7d} senaste 7 d`} />
-            <Stat label="AI-karta" val={data.overview.leads_karta} />
-            <Stat
-              label="Kontaktförfrågningar"
-              val={data.overview.leads_kontakt}
-              sub={
-                data.overview.leads_kontakt_7d !== undefined
-                  ? `${data.overview.leads_kontakt_7d} · 7 d  ·  ${data.overview.leads_kontakt_30d ?? 0} · 30 d`
-                  : undefined
-              }
-            />
-            <Stat label="Önskar genomgång" val={data.overview.leads_genomlysning} />
-            <Stat label="CTA-klick (30d)" val={data.overview.cta_clicks_30d} />
-            <Stat label="FAQ-sökningar (30d)" val={data.overview.faq_searches_30d} sub={`${data.overview.faq_zero_results_30d} utan träff`} />
-            <Stat label="AI-karta klick (30d)" val={data.overview.ai_karta_clicks_30d} />
-          </div>
-
-          <div style={{ marginTop: 22, display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
-            <List title="Topp CTA-knappar" items={data.analytics.top_cta} />
-            <List title="Topp sidor (klick)" items={data.analytics.top_pages} />
-            <List title="Topp FAQ-sökningar" items={data.analytics.top_faq_queries} />
-            <List title="AI-karta events" items={data.analytics.ai_karta_top} />
-          </div>
-
-          <div style={{ marginTop: 22, ...card }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <p className="vk-mono" style={{ color: "var(--granbark-mut)", margin: 0 }}>Senaste leads</p>
-              <Link to="/admin/leads" style={{ fontSize: 12, color: "var(--gran)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 4 }}>
-                Se alla <ArrowUpRight size={12} />
-              </Link>
-            </div>
-            <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-              {data.recent_leads.map((l) => (
-                <div key={l.id} style={{ display: "grid", gridTemplateColumns: "80px 1fr auto", gap: 12, fontSize: 13, alignItems: "baseline" }}>
-                  <span className="vk-mono" style={{ color: "var(--granbark-mut)", fontSize: 11 }}>
-                    {new Date(l.created_at).toLocaleDateString("sv-SE")}
-                  </span>
-                  <span>
-                    <strong>{l.name}</strong>{l.company ? ` · ${l.company}` : ""} <span style={{ color: "var(--granbark-mut)" }}>· {l.email}</span>
-                  </span>
-                  <span className="vk-mono" style={{ fontSize: 10, color: "var(--granbark-mut)", textTransform: "uppercase" }}>{l.source}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ marginTop: 22, ...card, background: "#14171A", color: "#fff", borderColor: "#14171A" }}>
-            <p className="vk-mono" style={{ opacity: 0.55, margin: 0 }}>Extern analys</p>
-            <p style={{ marginTop: 6, fontSize: 15 }}>
-              Google Analytics 4 visar besökare, källor och toppsidor i realtid.
-            </p>
-            <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <a
-                href="https://analytics.google.com/"
-                target="_blank"
-                rel="noreferrer"
-                className="vk-btn vk-btn-primary"
-                style={{ textDecoration: "none" }}
-              >
-                Öppna Google Analytics 4 <ExternalLink size={14} />
-              </a>
-              <a
-                href="https://search.google.com/search-console"
-                target="_blank"
-                rel="noreferrer"
-                className="vk-btn vk-btn-ghost"
-                style={{ textDecoration: "none", background: "transparent", color: "#fff", borderColor: "rgba(255,255,255,.2)" }}
-              >
-                Search Console <ExternalLink size={14} />
-              </a>
-            </div>
-          </div>
-        </>
-      )}
-    </AdminShell>
-  );
+  const { leads, support, views, sales, errors, loading, reload } = useAdminBase();
+  const [all, setAll] = useState(false);
+  const tasks = useMemo(() => buildTasks({ leads, support, views }), [leads, support, views]);
+  const waiting = leads?.filter(lead => lead.status === "ny" && !isOwnLead(lead)).length;
+  const clicks = views ? sumMetric(views, "gsc", "clicks") : null;
+  const sites = views?.filter(view => view.project.stage === "live" && view.project.url) ?? [];
+  const answering = sites.filter(view => ["good", "neutral"].includes(healthPresentation(view).tone) && view.check?.status === "healthy").length;
+  const month = sales?.months[sales.months.length - 1];
+  const failed = (Object.keys(names) as (keyof typeof names)[]).filter(key => errors[key]);
+  return <AdminShell title="Idag" kicker={new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Stockholm" }).format(new Date())}>
+    <div className="ab">
+      {failed.length > 0 && <div className="ab-warn" role="alert">Kunde inte hämta: {failed.map(key => names[key].toLowerCase()).join(", ")}. Listan kan sakna saker. <button className="ab-btn" onClick={reload}>Försök igen</button></div>}
+      <section aria-label="Läget just nu" className="ab-tiles">
+        <Link className="ab-tile" to="/admin/salj"><span>Försäljning i månaden</span><strong>{month ? kronor(month.net) : "–"}</strong><small>{month ? `${month.count} betalningar` : loading ? "Hämtar…" : "Stripe-kopplingen är inte igång"}</small></Link>
+        <Link className="ab-tile" to="/admin/leads?view=new"><span>Väntar på svar</span><strong>{waiting ?? "–"}</strong><small>förfrågningar från kunder</small></Link>
+        <Link className="ab-tile" to="/admin/arenden?status=new"><span>Nya ärenden</span><strong>{support?.counts.new ?? "–"}</strong><small>support och feedback</small></Link>
+        <Link className="ab-tile" to="/admin/rapporter"><span>Klick från Google</span><strong>{clicks ? numberLabel(clicks.value) : "–"}</strong><small>28 dagar, {clicks?.covered ?? 0} projekt</small></Link>
+        <Link className="ab-tile" to="/admin/projekt"><span>Sajter som svarar</span><strong>{views ? `${answering}/${sites.length}` : "–"}</strong><small>av de publicerade</small></Link>
+      </section>
+      <section aria-labelledby="ab-first">
+        <div className="ab-head"><h2 id="ab-first">Gör det här först</h2><button className="ab-btn" onClick={reload} disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Uppdatera</button></div>
+        {tasks.length ? <ul className="ab-tasks">{(all ? tasks : tasks.slice(0, 6)).map(task => <li key={task.id}><Link className="ab-task" to={task.to}><i className={`ab-dot ab-dot-${task.tone}`} aria-hidden="true" /><span><strong>{task.title}</strong><span className="ab-muted">{task.detail}</span></span><ArrowUpRight size={18} aria-hidden="true" /></Link></li>)}</ul>
+          : <p className="ab-card">{loading ? "Hämtar dina uppgifter…" : failed.length ? "Inga uppgifter i de källor som svarade." : "Inget väntar på dig just nu."}</p>}
+        {tasks.length > 6 && <button className="ab-btn" style={{ marginTop: 10 }} onClick={() => setAll(!all)}>{all ? "Visa färre" : `Visa alla ${tasks.length}`}</button>}
+      </section>
+      <nav className="ab-actions" aria-label="Snabbval">
+        <Link className="ab-btn ab-btn-main" to="/admin/salj#offert"><Tags size={17} />Skriv en offert</Link>
+        <Link className="ab-btn" to="/admin/prospektering"><Radar size={17} />Hitta kunder</Link>
+        <Link className="ab-btn" to="/admin/rapporter"><FileText size={17} />Hämta rapport</Link>
+        <Link className="ab-btn" to="/admin/utveckling"><GitPullRequest size={17} />Se utveckling</Link>
+      </nav>
+      {sites.length > 0 && <section className="ab-card" aria-labelledby="ab-projects">
+        <div className="ab-head"><h2 id="ab-projects">Dina sajter</h2><Link className="ab-btn" to="/admin/projekt">Alla projekt</Link></div>
+        {[...sites].sort((a, b) => (metric(b.gsc, "clicks").current ?? -1) - (metric(a.gsc, "clicks").current ?? -1)).slice(0, 12).map(view => {
+          const health = healthPresentation(view), pair = metric(view.gsc, "clicks"), change = changeLabel(pair);
+          return <div className="ab-row" key={view.project.id}><span><i className={`ab-dot ab-dot-${health.tone}`} style={{ display: "inline-block", marginRight: 9 }} aria-hidden="true" /><strong>{view.project.name}</strong><span className="ab-muted" style={{ display: "block" }} title={view.check ? timeLabel(view.check.checkedAt) : undefined}>{health.label}</span></span><span>{pair.current === null ? <span className="ab-muted">Ingen Google-data</span> : <>{numberLabel(pair.current)} klick<span style={{ display: "block", fontSize: 13 }} className={change.direction === "up" ? "ab-up" : change.direction === "down" ? "ab-down" : "ab-muted"}>{change.label}</span></>}</span></div>;
+        })}
+      </section>}
+    </div>
+  </AdminShell>;
 }

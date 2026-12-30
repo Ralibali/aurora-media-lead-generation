@@ -3,6 +3,9 @@ import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
+  Tags,
+  FolderKanban,
+  GitPullRequest,
   FileText,
   Search,
   Mail,
@@ -29,6 +32,7 @@ import {
 import { setSEOMeta } from "@/lib/seoHelpers";
 import { getFunctionUrl } from "@/lib/functionUrl";
 import "@/styles/verkstad.css";
+import "@/styles/admin-base.css";
 
 
 import { AdminError, type AdminErrorKind } from "@/lib/adminClient";
@@ -131,42 +135,57 @@ export function AdminStatus({
   return null;
 }
 
-const NAV = [
-  { to: "/admin", label: "Översikt", icon: LayoutDashboard, end: true },
-  { to: "/admin/projekt", label: "Alla projekt", icon: PackageCheck },
-  { to: "/admin/arenden", label: "Support och feedback", icon: Inbox },
-  { to: "/portal", label: "Aurora-tjänster", icon: PackageCheck },
-  { to: "/admin/leads", label: "Leads", icon: Users },
-  { to: "/admin/text-generator", label: "Textgenerator", icon: Sparkles },
-  { to: "/admin/content", label: "Innehåll", icon: FileText },
-  { to: "/admin/seo", label: "SEO", icon: Search },
-  { to: "/admin/email", label: "E-post", icon: Mail },
-  { to: "/admin/faq-rapport", label: "FAQ-rapport", icon: BarChart3 },
-  { to: "/admin/prospektering", label: "Prospektering", icon: Radar },
-  { to: "/admin/whatsapp", label: "Aurora Inbox", icon: MessageCircle },
-  { to: "/admin/butiker", label: "Butiker", icon: ShoppingBag },
-  { to: "/admin/commerce", label: "Commerce Ops", icon: ShoppingBag },
-  { to: "/admin/commerce-agent", label: "Commerce Agent", icon: PackageSearch },
-  { to: "/admin/accessibility", label: "Accessibility Care", icon: Accessibility },
-  { to: "/admin/ai-visibility", label: "AI Visibility", icon: Radar },
-  { to: "/admin/voice-pilots", label: "Voice Pilots", icon: MessageCircle },
-  { to: "/admin/website-guardian", label: "Aurora Watch", icon: ShieldAlert },
-  { to: "/admin/integrationer", label: "Integrationer", icon: PlugZap },
-  { to: "/admin/coworkers", label: "AI Coworkers", icon: Bot },
-  { to: "/admin/ai-kontoret", label: "AI-KONTORET", icon: PackageCheck },
-  { to: "/admin/ai-kontoret/forhandsgranskning", label: "Förhandsgranska PDF", icon: FileText },
+type NavLinkItem = { to: string; label: string; icon: typeof AlertTriangle };
+const NAV: { group: string; items: NavLinkItem[] }[] = [
+  { group: "Sälj", items: [
+    { to: "/admin/salj", label: "Sälj och offert", icon: Tags },
+    { to: "/admin/leads", label: "Förfrågningar", icon: Users },
+    { to: "/admin/prospektering", label: "Hitta kunder", icon: Radar },
+    { to: "/admin/butiker", label: "Butiker", icon: ShoppingBag },
+    { to: "/admin/ai-kontoret", label: "AI-KONTORET", icon: PackageCheck },
+    { to: "/admin/whatsapp", label: "Aurora Inbox", icon: MessageCircle },
+  ] },
+  { group: "Kunder", items: [
+    { to: "/admin/arenden", label: "Ärenden", icon: Inbox },
+    { to: "/portal", label: "Aurora-tjänster", icon: PackageCheck },
+    { to: "/admin/website-guardian", label: "Aurora Watch", icon: ShieldAlert },
+    { to: "/admin/accessibility", label: "Accessibility Care", icon: Accessibility },
+    { to: "/admin/ai-visibility", label: "AI Visibility", icon: Radar },
+    { to: "/admin/voice-pilots", label: "Voice Pilots", icon: MessageCircle },
+  ] },
+  { group: "Projekt", items: [
+    { to: "/admin/projekt", label: "Alla projekt", icon: FolderKanban },
+    { to: "/admin/utveckling", label: "Utveckling", icon: GitPullRequest },
+  ] },
+  { group: "Rapporter", items: [
+    { to: "/admin/rapporter", label: "Rapporter", icon: BarChart3 },
+    { to: "/admin/seo", label: "SEO", icon: Search },
+    { to: "/admin/faq-rapport", label: "FAQ-rapport", icon: BarChart3 },
+  ] },
+  { group: "Innehåll", items: [
+    { to: "/admin/content", label: "Innehåll", icon: FileText },
+    { to: "/admin/text-generator", label: "Textgenerator", icon: Sparkles },
+    { to: "/admin/email", label: "E-post", icon: Mail },
+    { to: "/admin/ai-kontoret/forhandsgranskning", label: "Förhandsgranska PDF", icon: FileText },
+  ] },
+  { group: "Fler verktyg", items: [
+    { to: "/admin/commerce", label: "Commerce Ops", icon: ShoppingBag },
+    { to: "/admin/commerce-agent", label: "Commerce Agent", icon: PackageSearch },
+    { to: "/admin/integrationer", label: "Integrationer", icon: PlugZap },
+    { to: "/admin/coworkers", label: "AI Coworkers", icon: Bot },
+  ] },
 ];
+const HOME: NavLinkItem = { to: "/admin", label: "Idag", icon: LayoutDashboard };
+// Alltid synligt längst ned på mobilen.
+const TABS: NavLinkItem[] = [HOME, { to: "/admin/salj", label: "Sälj", icon: Tags }, { to: "/admin/arenden", label: "Ärenden", icon: Inbox }, { to: "/admin/projekt", label: "Projekt", icon: FolderKanban }, { to: "/admin/rapporter", label: "Rapporter", icon: BarChart3 }];
 
-// Snabbmeny — visas överst i mobil-drawern för åtkomst med få klick.
-const QUICK = [
-  { to: "/admin/projekt", label: "Projekt", icon: PackageCheck },
-  { to: "/admin/arenden", label: "Ärenden", icon: Inbox },
-  { to: "/admin/leads", label: "Leads", icon: Users },
-  { to: "/admin/text-generator", label: "Text", icon: Sparkles },
-  { to: "/admin/content", label: "Innehåll", icon: FileText },
-  { to: "/admin/seo", label: "SEO", icon: Search },
-];
-
+function AdminNav({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
+  const link = (item: NavLinkItem) => <NavLink key={item.to} to={item.to} end onClick={onNavigate}><item.icon size={16} aria-hidden="true" />{item.label}</NavLink>;
+  return <nav className="ab-nav" aria-label="Admin">
+    {link(HOME)}
+    {NAV.map(({ group, items }) => <details key={group} open={group === "Sälj" || items.some(item => item.to === pathname)}><summary>{group}</summary>{items.map(link)}</details>)}
+  </nav>;
+}
 
 type Props = { children: ReactNode; title: string; kicker?: string };
 
@@ -217,37 +236,6 @@ function AdminLayout({
     document.body.style.overflow = open ? "hidden" : "";
     return () => { document.body.style.overflow = ""; };
   }, [open, isMobile]);
-
-  const NavItems = ({ compact = false }: { compact?: boolean }) => (
-    <>
-      {NAV.map((item) => {
-        const active = item.end ? pathname === item.to : pathname.startsWith(item.to);
-        return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={() => setOpen(false)}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: compact ? "12px 14px" : "10px 12px",
-              borderRadius: 8,
-              fontSize: 14,
-              color: active ? "#fff" : "rgba(255,255,255,.65)",
-              background: active ? "rgba(255,255,255,.08)" : "transparent",
-              textDecoration: "none",
-              fontWeight: active ? 600 : 400,
-            }}
-          >
-            <item.icon size={16} />
-            {item.label}
-          </NavLink>
-        );
-      })}
-    </>
-  );
 
   const Brand = () => (
     <div style={{ padding: "0 8px 20px" }}>
@@ -358,65 +346,7 @@ function AdminLayout({
             </button>
           </div>
 
-          {/* Snabbmeny */}
-          <div>
-            <p style={{
-              fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.12em",
-              opacity: 0.5, margin: "0 0 8px", padding: "0 4px",
-            }}>
-              SNABBÅTKOMST
-            </p>
-            <div
-              role="navigation"
-              aria-label="Snabbmeny"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, 1fr)",
-                gap: 8,
-              }}
-            >
-              {QUICK.map((q) => {
-                const active = pathname === q.to || (q.to !== "/admin" && pathname.startsWith(q.to));
-                return (
-                  <NavLink
-                    key={q.to}
-                    to={q.to}
-                    onClick={() => setOpen(false)}
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "flex-start",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      minHeight: 72,
-                      padding: "12px 14px",
-                      borderRadius: 12,
-                      textDecoration: "none",
-                      color: "#fff",
-                      background: active
-                        ? "linear-gradient(135deg, rgba(120,200,170,.22), rgba(120,200,170,.08))"
-                        : "rgba(255,255,255,.06)",
-                      border: `1px solid ${active ? "rgba(120,200,170,.45)" : "rgba(255,255,255,.08)"}`,
-                    }}
-                  >
-                    <q.icon size={20} />
-                    <span style={{ fontSize: 13, fontWeight: 600, letterSpacing: ".01em" }}>{q.label}</span>
-                  </NavLink>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Full nav */}
-          <div style={{ display: "grid", gap: 4 }}>
-            <p style={{
-              fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.12em",
-              opacity: 0.5, margin: "0 0 4px", padding: "0 4px",
-            }}>
-              ALLA SEKTIONER
-            </p>
-            <NavItems compact />
-          </div>
+          <AdminNav pathname={pathname} onNavigate={() => setOpen(false)} />
 
           <div style={{ flex: 1 }} />
           <LogoutBtn />
@@ -425,12 +355,13 @@ function AdminLayout({
 
 
         <main style={{ minWidth: 0, flex: 1 }}>
-          <div className="vk-wrap" style={{ paddingBlock: 24, paddingInline: 16 }}>
+          <div className="vk-wrap" style={{ paddingBlock: "24px 104px", paddingInline: 16 }}>
             <p className="vk-mono" style={{ color: "var(--granbark-mut)", fontSize: 12 }}>{kicker}</p>
             <h1 style={{ marginTop: 6, fontSize: "clamp(24px, 6vw, 32px)", lineHeight: 1.15 }}>{title}</h1>
             <div style={{ marginTop: 20 }}>{children}</div>
           </div>
         </main>
+        <nav className="ab-tabbar" aria-label="Genvägar">{TABS.map(item => <NavLink key={item.to} to={item.to} end><item.icon size={20} aria-hidden="true" />{item.label}</NavLink>)}</nav>
       </div>
     );
   }
@@ -445,13 +376,14 @@ function AdminLayout({
           position: "sticky",
           top: 0,
           height: "100vh",
+          overflowY: "auto",
           display: "flex",
           flexDirection: "column",
           gap: 6,
         }}
       >
         <Brand />
-        <NavItems />
+        <AdminNav pathname={pathname} onNavigate={() => {}} />
         <div style={{ flex: 1 }} />
         <LogoutBtn />
       </aside>
