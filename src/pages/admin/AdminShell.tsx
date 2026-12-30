@@ -146,6 +146,7 @@ const NAV: { group: string; items: NavLinkItem[] }[] = [
     { to: "/admin/whatsapp", label: "Aurora Inbox", icon: MessageCircle },
   ] },
   { group: "Kunder", items: [
+    { to: "/admin/mejl", label: "Mejl", icon: Mail },
     { to: "/admin/arenden", label: "Ärenden", icon: Inbox },
     { to: "/portal", label: "Aurora-tjänster", icon: PackageCheck },
     { to: "/admin/website-guardian", label: "Aurora Watch", icon: ShieldAlert },
@@ -177,7 +178,7 @@ const NAV: { group: string; items: NavLinkItem[] }[] = [
 ];
 const HOME: NavLinkItem = { to: "/admin", label: "Idag", icon: LayoutDashboard };
 // Alltid synligt längst ned på mobilen.
-const TABS: NavLinkItem[] = [HOME, { to: "/admin/salj", label: "Sälj", icon: Tags }, { to: "/admin/arenden", label: "Ärenden", icon: Inbox }, { to: "/admin/projekt", label: "Projekt", icon: FolderKanban }, { to: "/admin/rapporter", label: "Rapporter", icon: BarChart3 }];
+const TABS: NavLinkItem[] = [HOME, { to: "/admin/salj", label: "Sälj", icon: Tags }, { to: "/admin/mejl", label: "Mejl", icon: Mail }, { to: "/admin/arenden", label: "Ärenden", icon: Inbox }, { to: "/admin/rapporter", label: "Rapporter", icon: BarChart3 }];
 
 function AdminNav({ pathname, onNavigate }: { pathname: string; onNavigate: () => void }) {
   const link = (item: NavLinkItem) => <NavLink key={item.to} to={item.to} end onClick={onNavigate}><item.icon size={16} aria-hidden="true" />{item.label}</NavLink>;

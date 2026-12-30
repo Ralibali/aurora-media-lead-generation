@@ -14,6 +14,7 @@ const isPortfolio = (value: PortfolioResponse) => Array.isArray(value?.projects)
 export function useAdminBase(rangeDays: 7 | 28 | 90 = 28) {
   const [leads, setLeads] = useState<BaseLead[] | null>(null);
   const [support, setSupport] = useState<SupportListResponse | null>(null);
+  const [newMail, setNewMail] = useState<number | null>(null);
   const [portfolio, setPortfolio] = useState<PortfolioResponse | null>(null);
   const [sales, setSales] = useState<SalesSummary | null>(null);
   const [errors, setErrors] = useState<SourceErrors>({});
@@ -35,9 +36,9 @@ export function useAdminBase(rangeDays: 7 | 28 | 90 = 28) {
       if (live) setLeads(data.leads);
     });
     void load("support", async () => {
-      const data = await post("admin-support", { action: "list", limit: 1 });
-      if (!isSupportResponse(data)) throw new Error("Ärendena gav ett oväntat svar.");
-      if (live) setSupport(data);
+      const [data, mail] = await Promise.all([post("admin-support", { action: "list", limit: 1 }), post("admin-support", { action: "list", limit: 1, kind: "email" })]);
+      if (!isSupportResponse(data) || !isSupportResponse(mail)) throw new Error("Ärendena gav ett oväntat svar.");
+      if (live) { setSupport(data); setNewMail(mail.counts.new); }
     });
     void load("sales", async () => {
       const data = await post("admin-sales", {});
@@ -65,6 +66,6 @@ export function useAdminBase(rangeDays: 7 | 28 | 90 = 28) {
     return () => { live = false; };
   }, [rangeDays, tick]);
 
-  const data: BaseData = { leads, support, sales, views: portfolio ? projectViews(portfolio, rangeDays) : null };
+  const data: BaseData = { leads, support, sales, newMail, views: portfolio ? projectViews(portfolio, rangeDays) : null };
   return { ...data, errors, loading: pending > 0, reload, setLeads };
 }

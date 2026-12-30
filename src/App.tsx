@@ -59,6 +59,7 @@ const Leads = lazy(() => import("./pages/admin/Leads"));
 const TextGenerator = lazy(() => import("./pages/admin/TextGenerator"));
 const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
 const AdminSales = lazy(() => import("./pages/admin/Sales"));
+const AdminMail = lazy(() => import("./pages/admin/Mail"));
 const AdminReports = lazy(() => import("./pages/admin/Reports"));
 const AdminDevelopment = lazy(() => import("./pages/admin/Development"));
 const AdminProjects = lazy(() => import("./pages/admin/Projects"));
@@ -726,6 +727,7 @@ export const RoutedApp = () => (
               <Route element={<AdminBoundary />}>
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/salj" element={<AdminSales />} />
+                <Route path="/admin/mejl" element={<AdminMail />} />
                 <Route path="/admin/rapporter" element={<AdminReports />} />
                 <Route path="/admin/utveckling" element={<AdminDevelopment />} />
                 <Route path="/admin/projekt" element={<AdminProjects />} />

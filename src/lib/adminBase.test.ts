@@ -20,6 +20,10 @@ describe("owner base", () => {
     expect(tasks.map(task => task.id)).toEqual(["down:a", "follow:due", "lead:ny", "support:new", "gsc:a"]);
     expect(tasks[2].detail).toBe("Har väntat i 27 dagar.");
   });
+  it("counts mail on its own, not twice as cases", () => {
+    const tasks = buildTasks({ leads: [], support, views: [], newMail: 5 }, now);
+    expect(tasks.map(task => task.title)).toEqual(["Läs 5 nya mejl", "Läs 30 nya ärenden"]);
+  });
   it("recognises own test submissions only", () => {
     expect(isOwnLead({ email: "Info@AuroraMedia.se " })).toBe(true);
     expect(isOwnLead({ email: "chef@inteauroramedia.se" })).toBe(false);

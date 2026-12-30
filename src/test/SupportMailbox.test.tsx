@@ -37,6 +37,6 @@ describe('Private mailbox connection', () => {
     expect(await screen.findByText('Inte ansluten')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hämta mejl nu' })).toBeDisabled();
     expect(screen.getByText(/högst de senaste 100 mejlen/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Öppna webbmejlen' })).toHaveAttribute('href', 'https://app.titan.email/');
+    expect(screen.getByRole('link', { name: 'Öppna webbmejlen' })).toHaveAttribute('href', 'https://webmail.auroramedia.se/');
   });
 });

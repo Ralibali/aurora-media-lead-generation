@@ -111,7 +111,8 @@ describe('central support workspace', () => {
     const project = await screen.findByLabelText('Tillhör projekt');
     await waitFor(() => expect(within(project).getAllByRole('option')).toHaveLength(2));
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Öppna originalsystem/ })).not.toBeInTheDocument();
+    // The hostile address from the source must never reach the link.
+    expect(screen.getByRole('link', { name: /Öppna originalsystem/ })).toHaveAttribute('href', 'https://webmail.auroramedia.se/');
     fireEvent.change(project, { target: { value: 'project-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Spara handläggning' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([, init]) => { const body = JSON.parse(String(init?.body)); return body.action === 'update' && body.patch.project_id === 'project-2'; })).toBe(true));
