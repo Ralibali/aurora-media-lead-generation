@@ -238,16 +238,7 @@ function AdminLayout({
     return () => { document.body.style.overflow = ""; };
   }, [open, isMobile]);
 
-  const Brand = () => (
-    <div style={{ padding: "0 8px 20px" }}>
-      <p style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.1em", color: "#fff", opacity: 0.75, margin: 0 }}>
-        AURORA MEDIA
-      </p>
-      <p style={{ fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.1em", color: "#fff", opacity: 0.75, margin: "4px 0 0" }}>
-        ADMIN
-      </p>
-    </div>
-  );
+  const Brand = () => <p className="ab-brand">Aurora Media</p>;
 
   const LogoutBtn = () => (
     <button
@@ -259,7 +250,7 @@ function AdminLayout({
         padding: "10px 12px",
         borderRadius: 8,
         fontSize: 13,
-        color: "rgba(255,255,255,.5)",
+        color: "rgba(255,255,255,.75)",
         background: "transparent",
         border: 0,
         cursor: "pointer",
@@ -278,7 +269,7 @@ function AdminLayout({
             position: "sticky",
             top: 0,
             zIndex: 30,
-            background: "#14171A",
+            background: "#1F1B1C",
             color: "#fff",
             display: "flex",
             alignItems: "center",
@@ -287,12 +278,7 @@ function AdminLayout({
             borderBottom: "1px solid rgba(255,255,255,.08)",
           }}
         >
-          <div>
-            <p style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.1em", color: "#fff", opacity: 0.75, margin: 0 }}>
-              AURORA · ADMIN
-            </p>
-            <p style={{ color: "#fff", margin: "2px 0 0", fontSize: 15, fontWeight: 600 }}>{title}</p>
-          </div>
+          <Brand />
           <button
             onClick={() => setOpen(true)}
             aria-label="Öppna meny"
@@ -319,7 +305,7 @@ function AdminLayout({
             left: 0,
             bottom: 0,
             width: "min(320px, 88vw)",
-            background: "#14171A",
+            background: "#1F1B1C",
             color: "#fff",
             padding: "20px 16px",
             display: "flex",
@@ -357,8 +343,8 @@ function AdminLayout({
 
         <main style={{ minWidth: 0, flex: 1 }}>
           <div className="vk-wrap" style={{ paddingBlock: "24px 104px", paddingInline: 16 }}>
-            <p className="vk-mono" style={{ color: "var(--granbark-mut)", fontSize: 12 }}>{kicker}</p>
-            <h1 style={{ marginTop: 6, fontSize: "clamp(24px, 6vw, 32px)", lineHeight: 1.15 }}>{title}</h1>
+            <h1 className="ab-title">{title}</h1>
+            <p className="ab-kicker">{kicker}</p>
             <div style={{ marginTop: 20 }}>{children}</div>
           </div>
         </main>
@@ -371,7 +357,7 @@ function AdminLayout({
     <div className="verkstad" style={{ minHeight: "100vh", display: "grid", gridTemplateColumns: "220px 1fr" }}>
       <aside
         style={{
-          background: "#14171A",
+          background: "#1F1B1C",
           color: "#fff",
           padding: "28px 16px",
           position: "sticky",
@@ -390,8 +376,8 @@ function AdminLayout({
       </aside>
       <main style={{ minWidth: 0 }}>
         <div className="vk-wrap" style={{ paddingBlock: 40 }}>
-          <p className="vk-mono" style={{ color: "var(--granbark-mut)" }}>{kicker}</p>
-          <h1 style={{ marginTop: 8, fontSize: "clamp(32px, 4vw, 44px)" }}>{title}</h1>
+          <h1 className="ab-title">{title}</h1>
+          <p className="ab-kicker">{kicker}</p>
           <div style={{ marginTop: 28 }}>{children}</div>
         </div>
       </main>

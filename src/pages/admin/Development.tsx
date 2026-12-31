@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ExternalLink, RefreshCw } from "lucide-react";
+import { Figure } from "@/components/admin/Figure";
 import AdminShell from "./AdminShell";
 import { daysLabel, daysSince, groupPulls, type Repo } from "@/lib/adminBase";
 import "@/styles/admin-base.css";
@@ -31,7 +32,7 @@ export default function Development() {
   const shown = repos?.reduce((sum, repo) => sum + repo.pulls.length, 0) ?? 0;
   return <AdminShell title="Utveckling" kicker="Vad som byggs just nu"><div className="ab">
     {error && <div className="ab-warn" role="alert">{error}</div>}
-    <section className="ab-tiles" aria-label="Sammanfattning"><div className="ab-tile"><span>Öppna ändringar</span><strong>{repos ? total : "–"}</strong><small>i alla publika projekt</small></div><div className="ab-tile"><span>Varav utkast</span><strong>{repos ? drafts : "–"}</strong><small>{total > shown ? `av de ${shown} senaste` : "inte klara att slå ihop"}</small></div><div className="ab-tile"><span>Aktiva projekt</span><strong>{repos ? repos.filter(repo => daysSince(repo.pushedAt) <= 7).length : "–"}</strong><small>ändrade senaste veckan</small></div></section>
+    <section className="ab-tiles" aria-label="Sammanfattning"><div className="ab-tile"><span>Öppna ändringar</span><strong><Figure value={repos ? total : null} /></strong><small>i alla publika projekt</small></div><div className="ab-tile"><span>Varav utkast</span><strong><Figure value={repos ? drafts : null} /></strong><small>{total > shown ? `av de ${shown} senaste` : "inte klara att slå ihop"}</small></div><div className="ab-tile"><span>Aktiva projekt</span><strong><Figure value={repos ? repos.filter(repo => daysSince(repo.pushedAt) <= 7).length : null} /></strong><small>ändrade senaste veckan</small></div></section>
     <div className="ab-head" style={{ margin: 0 }}><h2>Projekt</h2><button className="ab-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Uppdatera</button></div>
     {!repos && loading && <p className="ab-card" role="status">Hämtar från GitHub…</p>}
     <div className="ab-cols">{active.map(repo => <section className="ab-card" key={repo.name}><div className="ab-head" style={{ marginBottom: 6 }}><h3 style={{ overflowWrap: "anywhere" }}>{repo.name}</h3><a className="ab-btn" href={`${repo.url}/pulls`} target="_blank" rel="noopener noreferrer" aria-label={`Öppna ${repo.name} på GitHub`}><ExternalLink size={15} /></a></div><p className="ab-muted">Senast ändrat {daysSince(repo.pushedAt) === 0 ? "i dag" : `för ${daysSince(repo.pushedAt)} dagar sedan`}</p>
