@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, FileText, GitPullRequest, Radar, RefreshCw, Tags } from "lucide-react";
+import NextTask from "@/components/admin/NextTask";
+import { Figure, Kronor } from "@/components/admin/Figure";
+import { ChevronRight, FileText, GitPullRequest, Radar, RefreshCw, Tags } from "lucide-react";
 import AdminShell from "./AdminShell";
-import { buildTasks, isOwnLead, kronor } from "@/lib/adminBase";
+import { buildTasks, isOwnLead } from "@/lib/adminBase";
 import { changeLabel, healthPresentation, metric, numberLabel, sumMetric, timeLabel } from "@/lib/portfolioPresentation";
 import { useAdminBase } from "@/lib/useAdminBase";
 import "@/styles/admin-base.css";
@@ -22,20 +24,20 @@ export default function AdminDashboard() {
   return <AdminShell title="Idag" kicker={new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Stockholm" }).format(new Date())}>
     <div className="ab">
       {failed.length > 0 && <div className="ab-warn" role="alert">Kunde inte hämta: {failed.map(key => names[key].toLowerCase()).join(", ")}. Listan kan sakna saker. <button className="ab-btn" onClick={reload}>Försök igen</button></div>}
+      <NextTask tasks={tasks.slice(0, 6)} empty={loading ? "Hämtar dina uppgifter…" : failed.length ? "Inga uppgifter i de källor som svarade." : "Inget väntar på dig just nu."} />
       <section aria-label="Läget just nu" className="ab-tiles">
-        <Link className="ab-tile" to="/admin/salj"><span>Försäljning i månaden</span><strong>{month ? kronor(month.net) : "–"}</strong><small>{month ? `${month.count} betalningar` : loading ? "Hämtar…" : "Stripe-kopplingen är inte igång"}</small></Link>
-        <Link className="ab-tile" to="/admin/leads?view=new"><span>Väntar på svar</span><strong>{waiting ?? "–"}</strong><small>förfrågningar från kunder</small></Link>
-        <Link className="ab-tile" to="/admin/mejl"><span>Nya mejl</span><strong>{newMail ?? "–"}</strong><small>till info@auroramedia.se</small></Link>
-        <Link className="ab-tile" to="/admin/arenden?status=new"><span>Nya ärenden</span><strong>{support ? support.counts.new - (newMail ?? 0) : "–"}</strong><small>support och feedback</small></Link>
-        <Link className="ab-tile" to="/admin/rapporter"><span>Klick från Google</span><strong>{clicks ? numberLabel(clicks.value) : "–"}</strong><small>28 dagar, {clicks?.covered ?? 0} projekt</small></Link>
+        <Link className="ab-tile" to="/admin/salj"><span>Försäljning i månaden</span><strong>{month ? <Kronor ore={month.net} /> : "–"}</strong><small>{month ? `${month.count} betalningar` : loading ? "Hämtar…" : "Stripe-kopplingen är inte igång"}</small></Link>
+        <Link className="ab-tile" to="/admin/leads?view=new"><span>Väntar på svar</span><strong><Figure value={waiting} /></strong><small>förfrågningar från kunder</small></Link>
+        <Link className="ab-tile" to="/admin/mejl"><span>Nya mejl</span><strong><Figure value={newMail} /></strong><small>till info@auroramedia.se</small></Link>
+        <Link className="ab-tile" to="/admin/arenden?status=new"><span>Nya ärenden</span><strong><Figure value={support ? support.counts.new - (newMail ?? 0) : null} /></strong><small>support och feedback</small></Link>
+        <Link className="ab-tile" to="/admin/rapporter"><span>Klick från Google</span><strong><Figure value={clicks?.value} /></strong><small>28 dagar, {clicks?.covered ?? 0} projekt</small></Link>
         <Link className="ab-tile" to="/admin/projekt"><span>Sajter som svarar</span><strong>{views ? `${answering}/${sites.length}` : "–"}</strong><small>av de publicerade</small></Link>
       </section>
-      <section aria-labelledby="ab-first">
-        <div className="ab-head"><h2 id="ab-first">Gör det här först</h2><button className="ab-btn" onClick={reload} disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Uppdatera</button></div>
-        {tasks.length ? <ul className="ab-tasks">{(all ? tasks : tasks.slice(0, 6)).map(task => <li key={task.id}><Link className="ab-task" to={task.to}><i className={`ab-dot ab-dot-${task.tone}`} aria-hidden="true" /><span><strong>{task.title}</strong><span className="ab-muted">{task.detail}</span></span><ArrowUpRight size={18} aria-hidden="true" /></Link></li>)}</ul>
-          : <p className="ab-card">{loading ? "Hämtar dina uppgifter…" : failed.length ? "Inga uppgifter i de källor som svarade." : "Inget väntar på dig just nu."}</p>}
-        {tasks.length > 6 && <button className="ab-btn" style={{ marginTop: 10 }} onClick={() => setAll(!all)}>{all ? "Visa färre" : `Visa alla ${tasks.length}`}</button>}
-      </section>
+      {tasks.length > 0 && <section aria-labelledby="ab-first">
+        <div className="ab-head"><h2 id="ab-first">Allt som väntar</h2><button className="ab-btn" onClick={reload} disabled={loading}><RefreshCw size={16} className={loading ? "animate-spin" : ""} />Uppdatera</button></div>
+        <ul className="ab-tasks">{(all ? tasks : tasks.slice(0, 6)).map(task => <li key={task.id}><Link className="ab-task" to={task.to}><i className={`ab-dot ab-dot-${task.tone}`} aria-hidden="true" /><span><strong>{task.title}</strong><span className="ab-muted">{task.detail}</span></span><ChevronRight size={18} aria-hidden="true" /></Link></li>)}</ul>
+        {tasks.length > 6 && <button className="ab-btn" style={{ marginTop: 12 }} aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Visa färre" : `Visa alla ${tasks.length}`}</button>}
+      </section>}
       <nav className="ab-actions" aria-label="Snabbval">
         <Link className="ab-btn ab-btn-main" to="/admin/salj#offert"><Tags size={17} />Skriv en offert</Link>
         <Link className="ab-btn" to="/admin/prospektering"><Radar size={17} />Hitta kunder</Link>
