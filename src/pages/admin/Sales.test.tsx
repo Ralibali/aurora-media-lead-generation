@@ -97,4 +97,54 @@ describe("offertens mottagare", () => {
     expectReset();
     expect(screen.getByLabelText("Kundens namn")).toHaveValue("");
   });
+
+  it.each([
+    ["e-postadress", { email: "updated@fixture.invalid" }],
+    ["namn", { name: "Uppdaterad testkund" }],
+  ])("spärrar gammal offert när kontaktfältet %s ändras på samma mottagare", (_field, updatedFields) => {
+    const updated = { ...first, ...updatedFields };
+    const view = render(show());
+    select(first.name);
+    customize();
+    fireEvent.change(offer(), { target: { value: "Ersatt offerttext till Alfa" } });
+
+    admin.leads = [updated, secondUnique];
+    view.rerender(show());
+    expect(screen.queryByRole("button", { name: "Kopiera" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Öppna i mejlen" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Texten till kunden")).not.toBeInTheDocument();
+
+    select(updated.name);
+    expectReset();
+    expect(email()?.startsWith(`mailto:${encodeURIComponent(updated.email)}?`)).toBe(true);
+    expect(offer().value).not.toContain("Alfa");
+  });
+
+  it("behåller spärren om en ändrad mottagare sedan återfår samma adress", () => {
+    const view = render(show());
+    select(first.name);
+    customize();
+
+    admin.leads = [{ ...first, email: "updated@fixture.invalid" }, secondUnique];
+    view.rerender(show());
+    admin.leads = [first, secondUnique];
+    view.rerender(show());
+    expect(screen.queryByRole("link", { name: "Öppna i mejlen" })).not.toBeInTheDocument();
+
+    select(first.name);
+    expectReset();
+  });
+
+  it("behåller offertens inledning och pris när enbart kundens status ändras", () => {
+    const view = render(show());
+    select(first.name);
+    customize();
+
+    admin.leads = [{ ...first, status: "mote_bokat" }, secondUnique];
+    view.rerender(show());
+    expect(intro()).toHaveValue(introduction);
+    expect(price()).toHaveValue(customPrice);
+    expect(offer().value).toContain(introduction);
+    expect(email()).toMatch(/^mailto:first%40fixture\.invalid\?/);
+  });
 });
