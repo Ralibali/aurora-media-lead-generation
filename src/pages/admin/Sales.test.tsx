@@ -135,6 +135,32 @@ describe("offertens mottagare", () => {
     expectReset();
   });
 
+  it.each([
+    ["saknas", [secondUnique]],
+    ["har ändrad adress och status Kund", [{ ...first, email: "updated@fixture.invalid", status: "kund" }, secondUnique]],
+    ["har status Förlorad", [{ ...first, status: "forlorad" }, secondUnique]],
+  ] as const)("kräver omval när en mottagare först %s och sedan återkommer", (_state, updatedLeads) => {
+    const view = render(show());
+    select(first.name);
+    customize();
+    fireEvent.change(offer(), { target: { value: "Ersatt offerttext till Alfa" } });
+
+    admin.leads = [...updatedLeads];
+    view.rerender(show());
+    expect(screen.queryByRole("link", { name: "Öppna i mejlen" })).not.toBeInTheDocument();
+
+    admin.leads = [first, secondUnique];
+    view.rerender(show());
+    expect(screen.queryByRole("button", { name: "Kopiera" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Öppna i mejlen" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Texten till kunden")).not.toBeInTheDocument();
+
+    select(first.name);
+    expectReset();
+    expect(offer().value).not.toContain("Alfa");
+    expect(email()).toMatch(/^mailto:first%40fixture\.invalid\?/);
+  });
+
   it("behåller offertens inledning och pris när enbart kundens status ändras", () => {
     const view = render(show());
     select(first.name);
