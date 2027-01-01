@@ -70,9 +70,9 @@ export default function Sales() {
     setDraft(null);
   };
   useEffect(() => {
-    if (!contactChanged || !recipient || recipient.invalidated) return;
+    if (!recipientUnavailable || !recipient || recipient.invalidated) return;
     setRecipient(current => current === recipient ? { ...recipient, invalidated: true } : current);
-  }, [contactChanged, recipient]);
+  }, [recipientUnavailable, recipient]);
   const pickLead = (id: string) => {
     const selected = recipients.find(item => recipientKey(item) === id);
     setRecipient(selected ? { key: id, name: selected.name, email: selected.email, invalidated: false } : null);
