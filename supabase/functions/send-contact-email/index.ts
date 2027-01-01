@@ -1,9 +1,10 @@
 import { CONTACT_CONTEXT_MAX } from "../_shared/contactLimits.ts";
 // Edge Function: send-contact-email
 // Receives contact form submissions, saves them to the `leads` table,
-// and emails info@auroramedia.se (+ optional internal BCC) via Resend.
+// and notifies the project owner through Lovable. Existing customer receipts use Resend.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { notifyOwner } from "npm:@lovable.dev/email-js@0.12.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -355,77 +356,33 @@ Deno.serve(async (req: Request) => {
       },
     });
 
-    // Använd den fullständiga lead-etiketten i ämnesraden om den finns,
-    // annars fall tillbaka på paket-värdet.
     const subjectLabel = leadLabel || `Intresserad av: ${paket}`;
-    const subject = `Ny förfrågan – ${subjectLabel} – ${name}`;
-    const html = `
-      <h2>Ny projektförfrågan</h2>
-      <p style="font-size:14px;padding:8px 12px;background:#f3f6f4;border-left:3px solid #1f7a5e;display:inline-block;border-radius:4px;">
-        <strong>${escape(leadLabel || `Intresserad av: ${paket}`)}</strong>
-      </p>
-      ${
-        internalNote
-          ? `
-      <p style="font-size:13px;padding:10px 12px;margin-top:8px;background:#fff8e1;border-left:3px solid #d97706;border-radius:4px;">
-        <strong>Intern notering:</strong><br/>${escape(internalNote)}
-      </p>`
-          : ""
-      }
-      <p><strong>Namn:</strong> ${escape(name)}</p>
-      <p><strong>E-post:</strong> ${escape(email)}</p>
-      <p><strong>Företag:</strong> ${escape(company || "—")}</p>
-      <p><strong>Paket (värde):</strong> ${escape(paket)}</p>
-      ${platform ? `<p><strong>Plattform:</strong> ${escape(platform)}</p>` : ""}
-      <hr />
-      <p style="white-space: pre-wrap;">${escape(message)}</p>
-      ${leadId ? `<p style="margin-top:16px;font-size:12px;color:#666;">Lead-ID: ${escape(leadId)} · sparad i adminpanelen (/admin/leads)</p>` : ""}
-    `;
+    const notification = await notifyOwner(
+      {
+        subject: "Ny kontaktförfrågan – Aurora Media",
+        text: [
+          `Namn: ${name}`,
+          `E-post: ${email}`,
+          `Företag: ${company || "—"}`,
+          `Ärende: ${subjectLabel}`,
+          ...(platform ? [`Plattform: ${platform}`] : []),
+          ...(internalNote ? [`Underlag: ${internalNote}`] : []),
+          "", message, "",
+          "Förfrågan finns även på https://auroramedia.se/admin/leads",
+          `Förfrågnings-ID: ${leadId}`,
+        ].join("\n"),
+        replyTo: email,
+      },
+      { apiKey: Deno.env.get("LOVABLE_API_KEY"), idempotencyKey: `contact-${leadId}` },
+    );
+    // This project has no email-log tool; retain only the send result, never form data.
+    console.log("owner notification", JSON.stringify(notification));
 
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-
     if (!RESEND_API_KEY) {
-      console.log("[send-contact-email] RESEND_API_KEY not set – logging only", {
-        queued: false,
-        saved: Boolean(leadId),
-      });
       return new Response(
-        JSON.stringify({ ok: true, queued: false, leadId, automation_forwarded: automationForwarded }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // Ägarens kontaktförfrågningar samlas i den gemensamma inkorgen.
-    const res = await fetch("https://api.resend.com/emails", {
-      signal: AbortSignal.timeout(10000),
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: "Aurora Media <noreply@auroramedia.se>",
-        to: ["info@auroramedia.se"],
-        reply_to: email,
-        subject,
-        html,
-      }),
-    }).catch((error) => {
-      console.error("[send-contact-email] notification failed", error);
-      return null;
-    });
-
-    if (!res?.ok) {
-      console.error("[send-contact-email] notification unavailable", res?.status);
-      return new Response(
-        JSON.stringify({ ok: true, leadId, notification_sent: false, automation_forwarded: automationForwarded }),
-        {
-          status: 200,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
+        JSON.stringify({ ok: true, leadId, notification_sent: notification.sent, automation_forwarded: automationForwarded }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 
@@ -476,7 +433,7 @@ Deno.serve(async (req: Request) => {
       console.error("[send-contact-email] auto-reply threw", e);
     }
 
-    return new Response(JSON.stringify({ ok: true, leadId, automation_forwarded: automationForwarded }), {
+    return new Response(JSON.stringify({ ok: true, leadId, notification_sent: notification.sent, automation_forwarded: automationForwarded }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

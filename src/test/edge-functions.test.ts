@@ -8,7 +8,9 @@ import { dirname, resolve } from "node:path";
 // All network I/O is mocked; these tests cannot write to a live database or send mail.
 async function handler(name: string, client: unknown, environment: Record<string, string> = {}) {
   const sourceFile = resolve(__dirname, `../../supabase/functions/${name}/index.ts`);
-  const source = (await readFile(sourceFile, "utf8")).replace(/^import \{ createClient \} from [^\n]+;/m, "const createClient = () => globalThis.__auroraTestClient;");
+  const source = (await readFile(sourceFile, "utf8"))
+    .replace(/^import \{ createClient \} from [^\n]+;/m, "const createClient = () => globalThis.__auroraTestClient;")
+    .replace(/^import \{ notifyOwner \} from [^\n]+;/m, "const notifyOwner = (...args) => globalThis.__auroraNotifyOwner(...args);");
   const compiled = await build({ stdin: { contents: source, sourcefile: sourceFile, resolveDir: dirname(sourceFile), loader: "ts" }, bundle: true, write: false, format: "esm", platform: "node", logLevel: "silent" });
   let serve: (request: Request) => Promise<Response>;
   vi.stubGlobal("__auroraTestClient", client);
@@ -16,7 +18,11 @@ async function handler(name: string, client: unknown, environment: Record<string
   await import(/* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString("base64")}#${Math.random()}`);
   return (body: unknown, headers: Record<string, string> = {}, url = "https://local.invalid/function") => serve(new Request(url, { method: "POST", headers: { "Content-Type": "application/json", origin: "https://auroramedia.se", "x-forwarded-for": "local-test", ...headers }, body: JSON.stringify(body) }));
 }
-beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => {}); });
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.stubGlobal("__auroraNotifyOwner", vi.fn(async () => ({ sent: false, reason: "local-test", message: "No live mail in tests" })));
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const contact = { name: "Alex", email: "test@example.test", message: "Vi vill samla våra rapporter i ett eget system.", _renderedAt: Date.now() - 5000 };
 function contactDb(saveFails: boolean) {
@@ -39,19 +45,41 @@ describe("contact handler receipts", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ ok: true, leadId: "local-lead", notification_sent: false });
   });
-  it("routes owner contact to the central inbox while keeping the customer's receipt", async () => {
-    const fetch = vi.fn(async () => new Response("{}", { status: 200 }));
-    vi.stubGlobal("fetch", fetch);
-    const submit = await handler("send-contact-email", contactDb(false), {
-      RESEND_API_KEY: "local-test-key", INTERNAL_LEADS_EMAIL: "former-admin@example.test",
-    });
+  it("emails the owner once with the saved request and a reply address, without a sender domain", async () => {
+    const notify = vi.fn(async () => ({ sent: true }));
+    vi.stubGlobal("__auroraNotifyOwner", notify);
+    const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+    const submit = await handler("send-contact-email", contactDb(false), { LOVABLE_API_KEY: "local-test-key" });
+    expect(await (await submit(contact)).json()).toMatchObject({ ok: true, notification_sent: true });
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: "Ny kontaktförfrågan – Aurora Media", replyTo: contact.email, text: expect.stringContaining(contact.message) }),
+      { apiKey: "local-test-key", idempotencyKey: "contact-local-lead" },
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("does not email blocked bot submissions or failed saves", async () => {
+    const notify = vi.fn(); vi.stubGlobal("__auroraNotifyOwner", notify);
+    const submit = await handler("send-contact-email", contactDb(true));
+    await submit({ ...contact, website: "bot" });
+    await submit(contact);
+    expect(notify).not.toHaveBeenCalled();
+  });
+  it("does not send a second email for a duplicate saved request", async () => {
+    const notify = vi.fn(); vi.stubGlobal("__auroraNotifyOwner", notify);
+    const chain = { select: () => chain, eq: () => chain, gte: () => chain, limit: async () => ({ data: [{ id: "existing-lead" }] }) };
+    const submit = await handler("send-contact-email", { rpc: async () => ({ data: true }), from: () => chain });
+    expect(await (await submit(contact)).json()).toMatchObject({ ok: true, deduplicated: true, leadId: "existing-lead" });
+    expect(notify).not.toHaveBeenCalled();
+  });
+  it("preserves the existing customer receipt without a second owner email", async () => {
+    const fetch = vi.fn(async () => new Response("{}", { status: 200 })); vi.stubGlobal("fetch", fetch);
+    const submit = await handler("send-contact-email", contactDb(false), { RESEND_API_KEY: "local-test-key" });
     expect((await submit(contact)).status).toBe(200);
-    const envelopes = (fetch.mock.calls as unknown as Array<[unknown, RequestInit]>).map((call) => JSON.parse(String(call[1].body)));
-    expect(envelopes).toHaveLength(2);
-    expect(envelopes[0].to).toEqual(["info@auroramedia.se"]);
-    expect(envelopes[0]).not.toHaveProperty("bcc");
-    expect(envelopes[1].to).toEqual([contact.email]);
-    expect(envelopes[1].reply_to).toBe("info@auroramedia.se");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const envelope = JSON.parse(String((fetch.mock.calls as unknown as Array<[unknown, RequestInit]>)[0][1].body));
+    expect(envelope.to).toEqual([contact.email]);
+    expect(envelope.reply_to).toBe("info@auroramedia.se");
   });
 });
 describe("AI map handler integrity", () => {
