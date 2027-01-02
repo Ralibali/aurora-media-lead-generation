@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import CopyButton from "@/components/admin/CopyButton";
 import { Kronor } from "@/components/admin/Figure";
@@ -19,6 +19,9 @@ const OFFERS: Offer[] = [
   ...aiPackages.map(item => ({ id: item.id, name: item.name, price: item.price, monthly: item.monthly, from: false, scope: item.setup ? `${item.scope}\nUppstart: ${item.setup} kr exkl. moms, en gång.` : item.scope })),
 ];
 const price = (offer: Offer) => `${offer.from ? "från " : ""}${new Intl.NumberFormat("sv-SE").format(offer.price)} kr${offer.monthly ? "/mån" : ""}`;
+const recipientKey = (lead: BaseLead) => `${lead.source}:${lead.id}`;
+const unavailableRecipient = "unavailable";
+type Recipient = Pick<BaseLead, "name" | "email"> & { key: string; invalidated: boolean };
 
 function Money({ sales, error, loading }: { sales: SalesSummary | null; error?: string; loading: boolean }) {
   const [month, setMonth] = useState("");
@@ -44,19 +47,42 @@ function Money({ sales, error, loading }: { sales: SalesSummary | null; error?: 
 export default function Sales() {
   const { leads, sales, errors, loading, reload, setLeads } = useAdminBase();
   const [offerId, setOfferId] = useState(OFFERS[0].id);
-  const [leadId, setLeadId] = useState("");
-  const [name, setName] = useState("");
+  const [recipient, setRecipient] = useState<Recipient | null>(null);
+  const [manualName, setManualName] = useState("");
   const [note, setNote] = useState("");
   const [custom, setCustom] = useState<number | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState("");
   const offer = OFFERS.find(item => item.id === offerId) ?? OFFERS[0];
   const real = useMemo(() => leads?.filter(lead => !isOwnLead(lead)) ?? [], [leads]);
-  const lead = real.find(item => item.id === leadId);
+  const recipients = real.filter(item => !["kund", "forlorad"].includes(item.status));
+  const matched = recipients.find(item => recipientKey(item) === recipient?.key);
+  const contactChanged = !!(recipient && matched && (recipient.name !== matched.name || recipient.email !== matched.email));
+  const recipientUnavailable = !!recipient && (!matched || contactChanged || recipient.invalidated);
+  const lead = recipientUnavailable ? undefined : matched;
+  const recipientValue = recipientUnavailable ? unavailableRecipient : recipient?.key ?? "";
   const amount = custom ?? offer.price;
-  const text = draft ?? offerText(offer, { name, price: amount, note });
+  const text = draft ?? offerText(offer, { name: lead?.name ?? manualName, price: amount, note });
   const choose = (id: string) => { setOfferId(id); setCustom(null); setDraft(null); document.getElementById("offert")?.scrollIntoView({ behavior: "smooth" }); };
-  const pickLead = (id: string) => { setLeadId(id); setName(real.find(item => item.id === id)?.name ?? ""); setDraft(null); };
+  const resetRecipientDraft = () => {
+    setNote("");
+    setCustom(null);
+    setDraft(null);
+  };
+  useEffect(() => {
+    if (!recipientUnavailable || !recipient || recipient.invalidated) return;
+    setRecipient(current => current === recipient ? { ...recipient, invalidated: true } : current);
+  }, [recipientUnavailable, recipient]);
+  const pickLead = (id: string) => {
+    const selected = recipients.find(item => recipientKey(item) === id);
+    setRecipient(selected ? { key: id, name: selected.name, email: selected.email, invalidated: false } : null);
+    setManualName("");
+    resetRecipientDraft();
+  };
+  const changeManualName = (name: string) => {
+    setManualName(name);
+    resetRecipientDraft();
+  };
 
   const move = async (item: BaseLead, status: string, followup?: string) => {
     const place = (patch: Partial<BaseLead>) => setLeads(previous => previous?.map(row => row.id === item.id && row.source === item.source ? { ...row, ...patch } : row) ?? null);
@@ -81,15 +107,21 @@ export default function Sales() {
     <section id="offert" className="ab-card" aria-labelledby="ab-offer"><h2 id="ab-offer">Skriv en offert</h2><p className="ab-muted" style={{ margin: "4px 0 16px" }}>Inget skickas härifrån. Du läser igenom och skickar själv.</p>
       <div className="ab-cols"><div style={{ display: "grid", gap: 14 }}>
         <label className="ab-field">Vad säljer du?<select value={offerId} onChange={event => { setOfferId(event.target.value); setCustom(null); setDraft(null); }}>{OFFERS.map(item => <option key={item.id} value={item.id}>{item.name}, {price(item)}</option>)}</select></label>
-        <label className="ab-field">Till vem?<select value={leadId} onChange={event => pickLead(event.target.value)}><option value="">Någon annan</option>{real.filter(item => !["kund", "forlorad"].includes(item.status)).map(item => <option key={`${item.source}:${item.id}`} value={item.id}>{item.company ? `${item.company}, ${item.name}` : item.name}</option>)}</select></label>
-        {!lead && <label className="ab-field">Kundens namn<input value={name} onChange={event => { setName(event.target.value); setDraft(null); }} /></label>}
-        <label className="ab-field">Pris i kronor, exkl. moms<input type="number" min={0} inputMode="numeric" value={amount} onChange={event => { setCustom(Math.max(0, Number(event.target.value))); setDraft(null); }} /></label>
-        <label className="ab-field">Egen inledning<textarea rows={3} value={note} placeholder="Tack för samtalet i dag…" onChange={event => { setNote(event.target.value); setDraft(null); }} /></label>
-      </div><div style={{ display: "grid", gap: 12 }}>
+        <label className="ab-field">Till vem?<select value={recipientValue} onChange={event => pickLead(event.target.value)}>
+          <option value="">Någon annan</option>
+          {recipientUnavailable && <option value={unavailableRecipient} disabled>Välj mottagare igen</option>}
+          {recipients.map(item => <option key={recipientKey(item)} value={recipientKey(item)}>{item.company ? `${item.company}, ${item.name}` : item.name}</option>)}
+        </select></label>
+        {recipientUnavailable ? <p className="ab-warn" role="status">Välj mottagare för att fortsätta med offerten.</p> : <>
+          {!lead && <label className="ab-field">Kundens namn<input value={manualName} onChange={event => changeManualName(event.target.value)} /></label>}
+          <label className="ab-field">Pris i kronor, exkl. moms<input type="number" min={0} inputMode="numeric" value={amount} onChange={event => { setCustom(Math.max(0, Number(event.target.value))); setDraft(null); }} /></label>
+          <label className="ab-field">Egen inledning<textarea rows={3} value={note} placeholder="Tack för samtalet i dag…" onChange={event => { setNote(event.target.value); setDraft(null); }} /></label>
+        </>}
+      </div>{!recipientUnavailable && <div style={{ display: "grid", gap: 12 }}>
         <label className="ab-field">Texten till kunden<textarea rows={17} value={text} onChange={event => setDraft(event.target.value)} /></label>
         <div className="ab-actions"><CopyButton text={text} /><a className="ab-btn" href={`mailto:${lead ? encodeURIComponent(lead.email) : ""}?subject=${encodeURIComponent(`Offert: ${offer.name}`)}&body=${encodeURIComponent(text)}`}><Mail size={16} />Öppna i mejlen</a>{lead && lead.status !== "offert_skickad" && <button className="ab-btn" disabled={!!saving} onClick={sent}>Jag har skickat den</button>}</div>
         {lead && <p className="ab-muted">”Jag har skickat den” flyttar {lead.company || lead.name} till Offert skickad och påminner dig om fem dagar.</p>}
-      </div></div>
+      </div>}</div>
     </section>
     <Money sales={sales} error={errors.sales} loading={loading} />
     <section aria-labelledby="ab-catalog"><div className="ab-head"><h2 id="ab-catalog">Allt du säljer</h2></div>
