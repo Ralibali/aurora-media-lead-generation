@@ -74,6 +74,59 @@ describe("admin login", () => {
     expect(screen.getByText("Skyddat innehåll")).toBeInTheDocument();
     expect(localStorage.getItem(KEY)).toContain("am1:test");
   });
+  it.each([
+    ["503", () => Response.json({}, { status: 503 })],
+    ["403", () => Response.json({}, { status: 403 })],
+    ["201 with ok", () => Response.json({ ok: true }, { status: 201 })],
+    ["202 with ok", () => Response.json({ ok: true }, { status: 202 })],
+    ["aborted", () => { throw new DOMException("Aborted", "AbortError"); }],
+    ["unexpected JSON", () => Response.json({ accepted: true })],
+  ] as const)("keeps the session without claiming validity after a %s probe", async (_name, probeResponse) => {
+    localStorage.setItem(KEY, JSON.stringify(session));
+    const client = await open();
+    const fetch = vi.mocked(window.fetch);
+    fetch.mockResolvedValueOnce(Response.json({ protected: "Syntetiskt svar" }, { status: 401 }));
+    fetch.mockImplementationOnce(async () => probeResponse());
+
+    await expect(client.adminFetch("list-leads")).rejects.toMatchObject({
+      message: "Kunde inte verifiera sessionen. Försök igen.", path: "list-leads", status: 401,
+    });
+    expect(fetch.mock.calls.slice(-2).map(([url]) => String(url).split("/").at(-1))).toEqual(["list-leads", "admin-session"]);
+    expect(screen.getByText("Skyddat innehåll")).toBeInTheDocument();
+    expect(localStorage.getItem(KEY)).toContain("am1:test");
+  });
+  it("keeps an independently authenticated session when one function refuses it", async () => {
+    const client = await open();
+    client.setAdminCredential("syntetisk-personlig-session");
+    const fetch = vi.mocked(window.fetch);
+    fetch.mockResolvedValueOnce(Response.json({}, { status: 401 }));
+    fetch.mockResolvedValueOnce(Response.json({ ok: true }));
+    await expect(client.adminFetch("list-leads")).rejects.toMatchObject({ status: 401, kind: "server" });
+    expect(client.getAdminCredential()).toBe("syntetisk-personlig-session");
+  });
+  it.each([
+    ["after signing out", true, 200],
+    ["after starting another session with the same token", false, 401],
+  ] as const)("discards a late session decision %s", async (_name, logout, status) => {
+    localStorage.setItem(KEY, JSON.stringify(session));
+    const client = await open();
+    const fetch = vi.mocked(window.fetch);
+    fetch.mockResolvedValueOnce(Response.json({}, { status: 401 }));
+    let reply: (response: Response) => void = () => {};
+    let probeStarted: () => void = () => {};
+    const started = new Promise<void>(resolve => { probeStarted = resolve; });
+    const probe = new Promise<Response>(resolve => { reply = resolve; });
+    fetch.mockImplementationOnce(() => { probeStarted(); return probe; });
+    const result = client.adminFetch("list-leads");
+    await started;
+    if (logout) client.endAdminSession();
+    else client.saveAdminSession(session, true);
+    reply(Response.json({ ok: status === 200 }, { status }));
+
+    await expect(result).rejects.toThrow("Sessionen har ändrats");
+    expect(client.getAdminCredential()).toBe(logout ? "" : session.token);
+    expect(localStorage.getItem(KEY) !== null).toBe(!logout);
+  });
   it("still works while an older server function is live", async () => {
     withSession = false; await open(); login("ratt");
     await screen.findByText("Skyddat innehåll");
