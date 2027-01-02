@@ -4,7 +4,7 @@ import { VOICE_VERTICALS, voicePilotMetrics, type VoiceVertical } from "@/lib/vo
 import AdminShell, { adminFetch, AdminStatus } from "./AdminShell";
 
 type Pilot={id:string;customer_name:string;vertical:VoiceVertical;use_case:string;status:string;setup_price_sek:number;monthly_price_sek:number;runtime_provider:string;integration_target:string|null;opening_hours:string|null;handoff_number:string|null;retention_days:number;external_pilot_id:string|null;notes:string|null};
-type Call={id:string;pilot_id:string;duration_seconds:number;outcome:string;automated:boolean;cost_ore:number|null;occurred_at:string};
+type Call={summary:string|null;id:string;pilot_id:string;duration_seconds:number;outcome:string;automated:boolean;cost_ore:number|null;occurred_at:string};
 type Data={pilots:Pilot[];calls:Call[];runtimeConfigured:boolean};
 
 const card:React.CSSProperties={background:"#fff",border:"1px solid var(--linje)",borderRadius:12,padding:18};
@@ -72,7 +72,11 @@ export default function VoicePilots(){
             </div>
           </section>
 
-          <section style={card}><p className="vk-mono">PILOTBEVIS</p><p style={{fontSize:13,color:"var(--granbark-mut)"}}>Automation {Math.round(metrics.automationRate*100)}% · Handoff {Math.round(metrics.handoffRate*100)}% · {metrics.minutes} samtalsminuter. Måtten kommer endast från registrerade pilotutfall.</p><div style={{display:"grid",gap:7,marginTop:10}}>{calls.slice(0,20).map(c=><div key={c.id} style={{border:"1px solid var(--linje)",borderRadius:8,padding:10,fontSize:12}}><strong>{c.outcome}</strong><span style={{float:"right"}}>{Math.round(c.duration_seconds/60)} min</span><div style={{marginTop:4,color:"var(--granbark-mut)"}}>{c.automated?"Automatiserat":"Mänsklig/överlämnad"} · {new Date(c.occurred_at).toLocaleString("sv-SE")}</div></div>)}</div></section>
+          <section style={card}><p className="vk-mono">PILOTBEVIS</p><p style={{fontSize:13,color:"var(--granbark-mut)"}}>Automation {Math.round(metrics.automationRate*100)}% · Handoff {Math.round(metrics.handoffRate*100)}% · {metrics.minutes} samtalsminuter. Måtten kommer endast från registrerade pilotutfall.</p><div style={{display:"grid",gap:7,marginTop:10}}>{calls.slice(0,20).map(c=><div key={c.id} style={{border:"1px solid var(--linje)",borderRadius:8,padding:10,fontSize:12}}><strong>{c.outcome}</strong><span style={{float:"right"}}>{Math.round(c.duration_seconds/60)} min</span><div style={{marginTop:4,color:"var(--granbark-mut)"}}>{c.automated?"Automatiserat":"Mänsklig/överlämnad"} · {new Date(c.occurred_at).toLocaleString("sv-SE")}</div>
+            {selected.vertical === "service" && ["approved","live"].includes(selected.status) &&
+             c.summary?.trim() && ["lead_captured","booking_request","handoff"].includes(c.outcome) &&
+             <ReviewedRoofCall key={JSON.stringify([c.id,c.summary,selected.id,selected.customer_name])} call={c} company={selected.customer_name} />}
+          </div>)}</div></section>
         </div>}
       </div>
     </>}
@@ -81,3 +85,41 @@ export default function VoicePilots(){
 
 function Guard({title,items,good=false}:{title:string;items:string[];good?:boolean}){return <div style={{border:"1px solid "+(good?"#217A4B33":"#B4531A33"),borderRadius:10,padding:12,background:good?"#217A4B08":"#B4531A08"}}><strong style={{fontSize:12}}>{title}</strong><ul style={{fontSize:12,lineHeight:1.7,paddingLeft:18,marginBottom:0}}>{items.map(i=><li key={i}>{i}</li>)}</ul></div>}
 function Metric({label,value,icon:Icon}:{label:string;value:string;icon:typeof PhoneCall}){return <div style={{...card,padding:14}}><Icon size={16}/><span style={{display:"block",fontSize:11,color:"var(--granbark-mut)",marginTop:6}}>{label}</span><strong style={{display:"block",fontSize:22,marginTop:3}}>{value}</strong></div>}
+
+function ReviewedRoofCall({call,company}: {call:Call;company:string}) {
+  const [approved, approve] = useState(false);
+  const [status, setStatus] = useState<"idle"|"saving"|"done"|"error">("idle");
+  async function submit() {
+    if (!approved || status === "saving" || status === "done") return;
+    setStatus("saving");
+    try {
+      const result = await adminFetch("admin-voice-pilots", {
+        method:"POST",
+        body: JSON.stringify({
+          action: "import_roof_call", pilot_id: call.pilot_id, call_id: call.id,
+          reviewed_summary: call.summary, callback_approved: true,
+        }),
+      });
+      if (!result || typeof result !== "object" || !("imported" in result) || result.imported !== true) throw new Error();
+      setStatus("done");
+    } catch {
+      approve(false);
+      setStatus("error");
+    }
+  }
+  if (status === "done") return <p role="status">Ärendet finns i Takflödet. Ingen kontakt har tagits.</p>;
+  return <details style={{marginTop:10}}>
+    <summary style={{cursor:"pointer"}}>Granska för Takflödet</summary>
+    <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{call.summary}</p>
+    <label>
+      <input type="checkbox" checked={approved} disabled={status==="saving"}
+        onChange={event=>approve(event.target.checked)} />
+      Jag har granskat texten för {company} och bekräftar att kunden vill bli kontaktad om ärendet.
+    </label>
+    <p>Bara sammanfattningen förs över. Ingen tid bokas och inget meddelande skickas.</p>
+    <button className="vk-btn" type="button" disabled={!approved || status==="saving"} onClick={submit}>
+      {status==="saving" ? "Kontrollerar…" : "Lägg i Takflödet"}
+    </button>
+    {status==="error" && <p role="alert">Överföringen kunde inte bekräftas. Uppdatera sidan och kontrollera pilotens företagskoppling och sammanfattning.</p>}
+  </details>;
+}

@@ -4,4 +4,5 @@ export const AURORA_PRODUCTS = [
   {id:'connect',name:'Aurora Connect',description:'AI-receptionist, kunskapsbas och samtalsuppföljning.',offer:'/ai-receptionist',entry:'/portal/connect',admin:'/admin/voice-pilots'},
   {id:'local-boost',name:'Aurora Local Boost',description:'Platser, lokala sökresultat, recensioner och månadsrapporter.',offer:'/lokal-synlighet',entry:'/portal/local-boost',admin:'/admin/seo'},
   {id:'papers',name:'Aurora Papers',description:'Kvitton, fakturor, granskning och CSV-export.',offer:null,entry:'/portal/papers',admin:null},
+  {id:'takflodet',name:'Takflödet',description:'Förfrågningar, besiktningar och offertuppföljning för takföretag. För pilotkunder.',offer:null,entry:'/portal/takflodet',admin:null},
 ] as const;

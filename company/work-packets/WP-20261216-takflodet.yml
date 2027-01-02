@@ -1,0 +1,21 @@
+id: WP-20261216-takflodet
+company: Aurora Media AB
+objective: "Gör det möjligt för en takfirma att prova en förfrågan från första kontakt till uppföljd offert."
+why_now: "Ägaren bad 16 december att bygga det som behövs före försäljning."
+evidence:
+  - "VERIFIED FACT: Takflödet har visats med fiktiva ärenden och fyra steg i ett separat exempel."
+  - "HYPOTHESIS: En delad lista med ansvarig och nästa datum förenklar uppföljning."
+  - "UNKNOWN: Efterfrågan, betalningsvilja och tidsbesparing hos takföretag."
+owner: Aurora Media CEO
+skill: site-revenue-experiment
+skill_version: "1.0"
+authority: PREPARE
+usage_level: "Avskild pilot i kundportalen. Inga utskick, prisändringar eller produktionsändringar."
+definition_of_done:
+  - "Ett ärende kan registreras, tilldelas, flyttas, följas upp och återöppnas på mobil och dator."
+  - "Uppföljningslistan räknas för svenskt datum. Företagens data är åtskilda och demodata stannar i minnet."
+  - "Dubbletter från samma formulär och konkurrerande sparningar provas lokalt."
+expected_artifact: src/modules/takflodet/
+measurement:
+  primary: "Kan en pilotanvändare hitta nästa ärende och markera det uppföljt utan instruktioner?"
+  secondary: "Andel öppna ärenden med försenad uppföljning före och efter test, vid tillräckligt underlag."

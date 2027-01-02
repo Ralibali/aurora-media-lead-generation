@@ -138,6 +138,24 @@ Deno.serve(async (req) => {
       return json(await list());
     }
 
+    if (action === "import_roof_call") {
+      // Only a signed-in administrator may review a call. The private database
+      // route selects the recipient and checks that this exact text is current.
+      const {pilot_id, call_id, reviewed_summary, callback_approved} = body;
+      if (typeof pilot_id !== "string" || !UUID.test(pilot_id) ||
+          typeof call_id !== "string" || !UUID.test(call_id) ||
+          typeof reviewed_summary !== "string" || !reviewed_summary.trim() ||
+          reviewed_summary.length > 3000 || callback_approved !== true) {
+        return json({error: "voice_review_required"}, 400);
+      }
+      const { data: id, error } = await db.rpc("roof_import_voice", {
+        p_pilot: pilot_id, p_call: call_id,
+        p_reviewed_summary: reviewed_summary, p_callback_approved: true,
+      });
+      if (error || !id) return json({error:"roof_import_not_available"}, 409);
+      return json({imported: true});
+    }
+
     if (action === "record_call") {
       const pilotId = clean(body.pilot_id, 80);
       const outcome = clean(body.outcome, 30);

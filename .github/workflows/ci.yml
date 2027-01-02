@@ -84,5 +84,7 @@ jobs:
         run: node scripts/test-support-relay.mjs
       - name: Test portfolio management version conflicts
         run: node scripts/test-portfolio-management-db.mjs
+      - name: Test Takflödet company isolation and form delivery
+        run: node scripts/test-roof-db.mjs
       - run: npm run test:guardian-db
       - run: npm run build
